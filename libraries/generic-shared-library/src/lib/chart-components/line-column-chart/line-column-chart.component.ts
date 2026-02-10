@@ -16,20 +16,20 @@ import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } fro
 })
 export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
+  protected myChart!: echarts.ECharts;
   public hasError = false;
   public errorMessage = '';
-  private unSubscribe$: Subject<void> = new Subject();
-  private currentInput: HTMLInputElement | null = null;
-  private currentDataIndex: number | null = null;
-  private chartData: any = null;
-  private editable: boolean[] = [];
-  private currentFilters: any = {}; // Store current filters for reuse
+  protected unSubscribe$: Subject<void> = new Subject();
+  protected currentInput: HTMLInputElement | null = null;
+  protected currentDataIndex: number | null = null;
+  protected chartData: any = null;
+  protected editable: boolean[] = [];
+  protected currentFilters: any = {}; // Store current filters for reuse
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService,
-    private renderer: Renderer2
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService,
+    protected renderer: Renderer2
   ) { }
 
   ngAfterViewInit(): void {
@@ -71,7 +71,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private loadAndRenderChart(filters?: any): any {
+  protected loadAndRenderChart(filters?: any): any {
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
@@ -160,7 +160,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this.unSubscribe$))
   }
 
-  private renderChart(fullData: any): void {
+  protected renderChart(fullData: any): void {
     if (!fullData) return;
 
     const xAxisData = this.resolvePath(fullData, this.data.xAxis);
@@ -286,7 +286,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private handleLabelClick(params: any): void {
+  protected handleLabelClick(params: any): void {
     console.log('Handle Label Click:', {
       editableLineValues: this.data.editableLineValues,
       editable: this.editable[params.dataIndex],
@@ -416,7 +416,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private removeInput(): void {
+  protected removeInput(): void {
     if (this.currentInput) {
       this.renderer.removeChild(this.currentInput.parentNode, this.currentInput);
       this.currentInput = null;
@@ -424,7 +424,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private resolvePath(obj: any, path: string): any {
+  protected resolvePath(obj: any, path: string): any {
     try {
       return path.split('.').reduce((acc, part) => acc && acc[part], obj);
     } catch (e) {
@@ -433,7 +433,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private resizeChart = () => {
+  protected resizeChart = () => {
     this.myChart?.resize();
   };
 

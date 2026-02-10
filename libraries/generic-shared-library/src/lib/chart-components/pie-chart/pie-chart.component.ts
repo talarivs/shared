@@ -10,8 +10,8 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 })
 export class PieChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
-  private resizeHandler = () => this.myChart?.resize();
+  protected myChart!: echarts.ECharts;
+  protected resizeHandler = () => this.myChart?.resize();
 
   protected configService = inject(ConfigService);
   protected globalFilterService = inject(GlobalFilterService);
@@ -28,7 +28,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -49,7 +49,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private renderChart(chartData?: [{ name: string; value: number }]): void {
+  protected renderChart(chartData?: [{ name: string; value: number }]): void {
     const option = {
       title: {
         left: 'center'
@@ -85,11 +85,11 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     }, 1000);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
 

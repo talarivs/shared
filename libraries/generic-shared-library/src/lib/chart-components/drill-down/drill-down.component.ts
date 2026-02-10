@@ -41,14 +41,14 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
   get widgetId(): string {
     return this._widgetId || this.data?.widgetId;
   }
-  private _widgetId!: string;
+  protected _widgetId!: string;
 
   flattenedRows: any[] = [];
   visibleColumns: any[] = [];
   totalColumnWidth = 0;
   rawData: any;
   showTotalLevels: number[] = [];
-  private filterSub!: Subscription;
+  protected filterSub!: Subscription;
 
   @ViewChild('treeCell', { static: true }) treeCell!: TemplateRef<any>;
   @ViewChild('percentageCell', { static: true })
@@ -63,10 +63,10 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
   customerNameKeys: Set<string> = new Set();
   engineModelKeys: Set<string> = new Set();
   customerSpecKeys: Set<string> = new Set();
-  private unSubscribe$: Subject<void> = new Subject();
+  protected unSubscribe$: Subject<void> = new Subject();
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) {
 
   }
@@ -132,7 +132,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private loadAndRenderChart(filters?: any): any {
+  protected loadAndRenderChart(filters?: any): any {
     this.highlightedCells = [];
     this.customerSpec = [];
     this.customerNameKeys.clear();

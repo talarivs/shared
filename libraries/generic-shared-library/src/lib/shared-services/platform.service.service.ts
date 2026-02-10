@@ -7,9 +7,9 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class PlatformService {
-   private apiUrl = 'http://localhost:8880/spriced/platform/dvm/DVM-MAP';
+   protected apiUrl = 'http://localhost:8880/spriced/platform/dvm/DVM-MAP';
 
-  constructor(private http: HttpClient) {}
+  constructor(protected http: HttpClient) {}
 
   // Existing (local file) method
   getDashboardConfig(filePath: string): Observable<any> {

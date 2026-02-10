@@ -13,9 +13,9 @@ import { formatStatOneDecimal } from '../../utils/format.utils';
 })
 export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
-  private resizeHandler = () => this.myChart?.resize();
-  private unSubscribe$: Subject<void> = new Subject();
+  protected myChart!: echarts.ECharts;
+  protected resizeHandler = () => this.myChart?.resize();
+  protected unSubscribe$: Subject<void> = new Subject();
   filter: any;
   @Input() set widgetId(val: string) {
     this._widgetId = val;
@@ -23,14 +23,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   get widgetId(): string {
     return this._widgetId || this.data?.widgetId;
   }
-  private _widgetId!: string;
-  private filterSub!: Subscription;
-  private selectedBubbleIndex: number | null = null;
-  private selectedDataIndex: number | null = null;
+  protected _widgetId!: string;
+  protected filterSub!: Subscription;
+  protected selectedBubbleIndex: number | null = null;
+  protected selectedDataIndex: number | null = null;
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) { }
 
   ngAfterViewInit(): void {
@@ -43,7 +43,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
@@ -72,7 +72,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private renderChart(chartData?: any, view = ''): void {
+  protected renderChart(chartData?: any, view = ''): void {
     let config: any;
     let scatterSizes: number[] = [];
     // let uniqueBubbles: any;
@@ -415,7 +415,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private lightenColor(hex: string, percent: number) {
+  protected lightenColor(hex: string, percent: number) {
     const num = parseInt(hex.replace('#', ''), 16);
     const amt = Math.round(2.55 * percent);
     const R = (num >> 16) + amt;
@@ -626,11 +626,11 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     chart.setOption(option);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
 

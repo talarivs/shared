@@ -12,11 +12,11 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 })
 export class LineChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
+  protected myChart!: echarts.ECharts;
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -29,7 +29,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
@@ -50,7 +50,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private renderChart(chartData?: { category: string[]; value: number[] }): void {
+  protected renderChart(chartData?: { category: string[]; value: number[] }): void {
     const option = {
       tooltip: { trigger: 'axis' },
       xAxis: {
@@ -75,11 +75,11 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => this.myChart.hideLoading(), 1000);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
 

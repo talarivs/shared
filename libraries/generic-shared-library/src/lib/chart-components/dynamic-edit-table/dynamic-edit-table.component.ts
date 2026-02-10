@@ -32,19 +32,19 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
   isAddRecordDisabled = false;
   isTableLocked = false;
 
-  private filterSub?: Subscription;
+  protected filterSub?: Subscription;
 
   get isEditable(): boolean {
     return this.data?.isEditable && !this.isTableLocked;
   }
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService,
-    private http: HttpClient,
-    private dialogService: ConfirmationDialogService,
-    private snackBar: MatSnackBar,
-    private router: Router
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService,
+    protected http: HttpClient,
+    protected dialogService: ConfirmationDialogService,
+    protected snackBar: MatSnackBar,
+    protected router: Router
   ) { }
 
   ngOnInit(): void {
@@ -90,7 +90,7 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
     }
   }
 
-  private checkRenderCondition(filters: any): void {
+  protected checkRenderCondition(filters: any): void {
     const condition = this.data?.renderCondition;
     if (!condition) {
       this.shouldRender = true;
@@ -112,7 +112,7 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
     }
   }
 
-  private checkShowAddButton(filters: any): void {
+  protected checkShowAddButton(filters: any): void {
     const condition = this.data?.addRowCondition;
     if (condition && condition.filter && condition.is) {
       const requiredValues = Array.isArray(condition.is) ? condition.is : [condition.is];
@@ -138,7 +138,7 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
     }
   }
 
-  private formatFileName(name: string | null): string {
+  protected formatFileName(name: string | null): string {
     if (!name) return '';
     const lastDotIndex = name.lastIndexOf('.');
     const baseName = lastDotIndex > 0 ? name.substring(0, lastDotIndex) : name;
@@ -153,7 +153,7 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
     return this.multipleTables.map(table => table.tableData);
   }
 
-   private loadAndRenderTable(filters?: any): void {
+   protected loadAndRenderTable(filters?: any): void {
     if (!this.data?.apiUrl) return;
     this.loading = true;
 

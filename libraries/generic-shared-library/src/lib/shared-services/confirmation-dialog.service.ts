@@ -9,7 +9,7 @@ import { ConfirmationDialogComponent, ConfirmationDialogData } from '../global-c
 })
 export class ConfirmationDialogService {
 
-  constructor(private dialog: MatDialog) { }
+  constructor(protected dialog: MatDialog) { }
 
   public open(data: ConfirmationDialogData): Observable<boolean> {
     const dialogRef = this.dialog.open(ConfirmationDialogComponent, {

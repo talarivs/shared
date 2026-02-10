@@ -11,13 +11,13 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 })
 export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
+  protected myChart!: echarts.ECharts;
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
    ) {
-    this.globalFilterService.filter$.subscribe((filters) => {
+    this.globalFilterService.filter$.subscribe((filters: {}) => {
       if (Object.keys(filters).length !== 0) {
         this.loadAndRenderChart(filters);
       }
@@ -28,7 +28,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -49,7 +49,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private renderChart(chartData?: { points: any[] }): void {
+  protected renderChart(chartData?: { points: any[] }): void {
 
     const option = {
       tooltip: {
@@ -99,10 +99,10 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   }
 
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.resizeChart);
   }
-  private resizeChart = () => {
+  protected resizeChart = () => {
     this.myChart?.resize();
   };
 

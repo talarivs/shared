@@ -40,10 +40,10 @@ export class SideNavbarComponent {
    isChatRoute: boolean = false;
 
   constructor(
-    private http: HttpClient,
-    private keycloakService: KeycloakService,
-    private router: Router,
-    @Optional() @Inject(ENVIRONMENT_CONFIG) private envConfig: EnvironmentConfig
+    protected http: HttpClient,
+    protected keycloakService: KeycloakService,
+    protected router: Router,
+    @Optional() @Inject(ENVIRONMENT_CONFIG) protected envConfig: EnvironmentConfig
   ) {
     this.logo = this.envConfig?.COMPANY_LOGO_SRC || '';
     this.companyText = this.envConfig?.COMPANY_LOGO_TEXT || '';

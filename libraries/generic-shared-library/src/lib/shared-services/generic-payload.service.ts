@@ -6,7 +6,7 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class GenericPayloadService {
-  constructor(private http: HttpClient) {}
+  constructor(protected http: HttpClient) {}
 
   buildPayload(requestParamFilters: any, staticFilters: any[] = []): any {
     const dynamicFilters = Object.entries(requestParamFilters)

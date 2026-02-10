@@ -32,28 +32,28 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   @ViewChild('legendContainer')
-  private legendContainerRef!: ElementRef<HTMLDivElement>;
+  protected legendContainerRef!: ElementRef<HTMLDivElement>;
   public showLeftArrow = false;
   public showRightArrow = false;
-  private unSubscribe$: Subject<void> = new Subject();
+  protected unSubscribe$: Subject<void> = new Subject();
 
   get widgetId(): string {
     return this._widgetId || this.data?.widgetId;
   }
 
-  private _widgetId!: string;
-  private myChart!: echarts.ECharts;
-  private filterSub!: Subscription;
-  private originalTreemapData: any;
-  private selectedCustomer: string | null = null;
+  protected _widgetId!: string;
+  protected myChart!: echarts.ECharts;
+  protected filterSub!: Subscription;
+  protected originalTreemapData: any;
+  protected selectedCustomer: string | null = null;
   public hasError = false;
   public errorMessage = '';
   public legendItems: { name: string; color: string }[] = [];
   public activeLegend: string | null = null;
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) { }
 
   ngAfterViewChecked(): void {
@@ -140,7 +140,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.showRightArrow = scrollWidth - scrollLeft - clientWidth > 1;
   }
 
-  private loadAndRenderChart(filters?: any): any {
+  protected loadAndRenderChart(filters?: any): any {
     const chartDom = document.getElementById(this.widgetId);
     if (!chartDom) return;
 
@@ -158,7 +158,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this.unSubscribe$));
   }
 
-  private renderChart(treeData: any): void {
+  protected renderChart(treeData: any): void {
     // Add parent label logic
     treeData.forEach((parent: any) => {
       const maxChild = parent.children?.reduce(
@@ -291,7 +291,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private hasOnlyNonPositiveValues(treeData: any[]): boolean {
+  protected hasOnlyNonPositiveValues(treeData: any[]): boolean {
     const allValues: number[] = [];
 
     const traverse = (nodes: any[]) => {
@@ -309,7 +309,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     return allValues.length > 0 && allValues.every((val) => val <= 0);
   }
 
-  private setupChartClickEvent(): void {
+  protected setupChartClickEvent(): void {
     this.myChart.off('click');
 
     this.myChart.on('click', (params: any) => {
@@ -345,7 +345,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private highlightNode(name: string): void {
+  protected highlightNode(name: string): void {
     const updated = JSON.parse(JSON.stringify(this.originalTreemapData));
 
     updated.forEach((parent: any) => {
@@ -357,7 +357,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: [{ type: 'treemap', data: updated }] });
   }
 
-  private resetHighlight(): void {
+  protected resetHighlight(): void {
     this.selectedCustomer = null;
 
     if (!this.originalTreemapData) {
@@ -374,7 +374,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: [{ type: 'treemap', data: reset }] });
   }
 
-  private resolvePath(obj: any, path: string): any {
+  protected resolvePath(obj: any, path: string): any {
     try {
       return path.split('.').reduce((acc, part) => acc && acc[part], obj);
     } catch {

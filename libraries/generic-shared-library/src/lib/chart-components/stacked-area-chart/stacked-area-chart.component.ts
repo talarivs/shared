@@ -12,12 +12,12 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 })
 export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
-  private resizeHandler = () => this.myChart?.resize();
+  protected myChart!: echarts.ECharts;
+  protected resizeHandler = () => this.myChart?.resize();
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
  ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -30,7 +30,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -52,7 +52,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   }
 
 
-  private renderChart(chartData?: { category: string[]; series: any[] }): void {
+  protected renderChart(chartData?: { category: string[]; series: any[] }): void {
     const series = chartData?.series.map((s: any) => ({
       name: s.name,
       type: s.type || 'line',
@@ -91,11 +91,11 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     }, 1000);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
 

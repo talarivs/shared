@@ -13,15 +13,15 @@ import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWi
 })
 export class WaterfallStackChartComponent {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
-  private subscription!: Subscription;
-  private unSubscribe$: Subject<void> = new Subject();
+  protected myChart!: echarts.ECharts;
+  protected subscription!: Subscription;
+  protected unSubscribe$: Subject<void> = new Subject();
 
-  private resizeHandler = () => this.myChart?.resize();
+  protected resizeHandler = () => this.myChart?.resize();
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) { }
 
   ngAfterViewInit(): void {
@@ -42,7 +42,7 @@ export class WaterfallStackChartComponent {
       });
   }
 
-  private loadAndRenderChart(filters?: any): any {
+  protected loadAndRenderChart(filters?: any): any {
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
@@ -55,7 +55,7 @@ export class WaterfallStackChartComponent {
       .pipe(takeUntil(this.unSubscribe$))
   }
 
-  private renderChart(chartData?: { category: string[]; series: any[] }): void {
+  protected renderChart(chartData?: { category: string[]; series: any[] }): void {
     const apiResponse: any = chartData;
 
     const categories = [
@@ -377,7 +377,7 @@ export class WaterfallStackChartComponent {
   }
 
 
-  private renderTooltipChart(params: any, popover: any) {
+  protected renderTooltipChart(params: any, popover: any) {
     const tooltipDom = document.getElementById('tooltip-chart');
     if (!tooltipDom) return;
 
@@ -433,14 +433,13 @@ export class WaterfallStackChartComponent {
   }
 
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
-
   ngOnDestroy(): void {
     this.unSubscribe$.next();
     this.unSubscribe$.complete();

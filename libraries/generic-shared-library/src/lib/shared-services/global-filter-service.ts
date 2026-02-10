@@ -6,15 +6,15 @@ import { Observable, Subject } from 'rxjs';
   providedIn: 'root',
 })
 export class GlobalFilterService {
-  private filters: any = {
+  protected filters: any = {
     queryParams: {},
     requestParams: {},
   };
-  constructor(private http: HttpClient) { }
-  private widgetId: string | null = null;
-  private filterSubject = new Subject<any>();
-  private currentSelectedFilter = new Subject<any>();
-  private selectedFilters: { [key: string]: string | null } = {};
+  constructor(protected http: HttpClient) { }
+  protected widgetId: string | null = null;
+  protected filterSubject = new Subject<any>();
+  protected currentSelectedFilter = new Subject<any>();
+  protected selectedFilters: { [key: string]: string | null } = {};
 
   filter$ = this.filterSubject.asObservable();
   currentFilter$ = this.currentSelectedFilter.asObservable();

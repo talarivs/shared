@@ -14,15 +14,15 @@ import { CommonModule } from '@angular/common';
 })
 export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
-  private subscription!: Subscription;
-  private resizeHandler = () => this.myChart?.resize();
+  protected myChart!: echarts.ECharts;
+  protected subscription!: Subscription;
+  protected resizeHandler = () => this.myChart?.resize();
   public hasError = false;
   public errorMessage = '';
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -36,7 +36,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
    this.loadAndRenderChart();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
   const chartDom = document.getElementById(this.data.widgetId);
   if (!chartDom) return;
 
@@ -74,7 +74,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
 }
 
 
-  private renderChart(chartData?: { category: string[]; series: any[] }): void {
+  protected renderChart(chartData?: { category: string[]; series: any[] }): void {
 
     const option = {
       title: {
@@ -116,11 +116,11 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     }, 1000);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
 

@@ -13,11 +13,11 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 export class StackBarChartComponent implements AfterViewInit, OnDestroy {
 
   @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
-  private myChart!: echarts.ECharts;
+  protected myChart!: echarts.ECharts;
 
   constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -31,7 +31,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => this.loadAndRenderChart(), 0);
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
     if (!chartDom) {
       console.warn('Chart DOM not found:', this.data?.widgetId);
@@ -61,7 +61,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     this.addResizeListener();
   }
 
-  private initChart(chartData?: { category: string[]; series: any[] }): void {
+  protected initChart(chartData?: { category: string[]; series: any[] }): void {
     if (!chartData) {
       console.warn('No chart data found for widget:', this.data?.widgetId);
       return;
@@ -85,11 +85,11 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.hideLoading();
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     window.addEventListener('resize', this.handleResize);
   }
 
-  private handleResize = (): void => {
+  protected handleResize = (): void => {
     this.myChart?.resize();
   };
 

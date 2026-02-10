@@ -11,11 +11,11 @@ import { ConfigService } from '../../shared-services/config.service';
 })
 export class CountComponent  {
   @Input() data!: any;
-  private myChart!: echarts.ECharts;
+  protected myChart!: echarts.ECharts;
 
-  private subscription!: Subscription;
+  protected subscription!: Subscription;
 
-  constructor(private configService: ConfigService) { }
+  constructor(protected configService: ConfigService) { }
 
   // ngAfterViewInit(): void {
   //   const chartDom = document.getElementById(this.data.widgetId);

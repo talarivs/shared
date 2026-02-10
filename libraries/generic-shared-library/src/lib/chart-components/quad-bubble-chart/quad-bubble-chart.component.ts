@@ -25,7 +25,7 @@ const ecStat: any = ecStatRaw;
 })
 export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-  private chart!: echarts.ECharts;
+  protected chart!: echarts.ECharts;
 
   ngAfterViewInit(): void {
     const chartDom = document.getElementById(this.data.widgetId);
@@ -36,7 +36,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private renderChart(): void {
+  protected renderChart(): void {
     echarts.registerTransform(ecStat.transform.clustering);
 
     const raw = this.resolvePath(this.data, this.data.series);
@@ -117,7 +117,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     this.chart.setOption(option);
   }
 
-  private getQuadrantAreas(): any[] {
+  protected getQuadrantAreas(): any[] {
     return (this.data.quadrantBackgrounds || []).map((quad: any) => ([
       {
         name: '',
@@ -132,11 +132,11 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     ]));
   }
 
-  private resolvePath(obj: any, path: string): any {
+  protected resolvePath(obj: any, path: string): any {
     return path.split('.').reduce((o, key) => (o ? o[key] : undefined), obj);
   }
 
-  private resizeChart = () => {
+  protected resizeChart = () => {
     this.chart?.resize();
   };
 

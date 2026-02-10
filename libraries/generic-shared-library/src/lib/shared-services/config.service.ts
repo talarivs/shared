@@ -9,15 +9,15 @@ import { Router } from '@angular/router';
 })
 export class ConfigService {
 
-  private router = inject(Router);
+  protected router = inject(Router);
 
-  constructor(private http: HttpClient) { }
+  constructor(protected http: HttpClient) { }
 
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
   }
 
-  private buildPayload(requestParamFilters: any): any {
+  protected buildPayload(requestParamFilters: any): any {
     const currentPath = this.router.url.split('?')[0]; // Remove query params
     const dashboardName = currentPath.startsWith('/') ? currentPath.substring(1) : currentPath;
     if (
@@ -123,7 +123,7 @@ export class ConfigService {
     };
   }
 
-  private buildQueryParams(queryParamFilters: any): HttpParams {
+  protected buildQueryParams(queryParamFilters: any): HttpParams {
     let params = new HttpParams();
     for (const key in queryParamFilters) {
       const value = queryParamFilters[key];

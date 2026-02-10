@@ -36,7 +36,7 @@ export class EditableTableComponent {
     return this._widgetId || this.data?.widgetId;
   }
 
-  private _widgetId!: string;
+  protected _widgetId!: string;
   form: FormGroup;
   isLoading = false;
   lastAction: string | null = null; // Track last action
@@ -49,17 +49,17 @@ export class EditableTableComponent {
   inputsVisible = false;
   editedPercentage: { [barKey: string]: number } = {};
   editedNotes: { [noteKey: string]: string } = {};
-  private unSubscribe$ = new Subject<void>();
+  protected unSubscribe$ = new Subject<void>();
   public formatDecimalWithCommas = formatDecimalWithCommas;
-  private currentFilters: any = {};
-  private lastEditedYear: string | null = null;
-  private originalPercentages: { [key: string]: number } = {};
-  private editedYears = new Set<string>(); // keeps track of edited years in opportunity  
+  protected currentFilters: any = {};
+  protected lastEditedYear: string | null = null;
+  protected originalPercentages: { [key: string]: number } = {};
+  protected editedYears = new Set<string>(); // keeps track of edited years in opportunity  
 
   constructor(
-    private fb: FormBuilder,
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    protected fb: FormBuilder,
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService
   ) {
     this.form = this.fb.group({});
   }
@@ -132,7 +132,7 @@ export class EditableTableComponent {
       .pipe(takeUntil(this.unSubscribe$))
   }
 
-  private updateFormWithApiResponse(res: any) {
+  protected updateFormWithApiResponse(res: any) {
     const percentage = res?.totalOpportunity?.percentage || [];
     const priceList = res?.totalOpportunity?.priceList || [];
     const notesList = res?.totalOpportunity?.notesList || [];

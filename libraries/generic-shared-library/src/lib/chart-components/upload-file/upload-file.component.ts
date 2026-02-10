@@ -37,9 +37,9 @@ export class UploadFileComponent implements OnInit, OnDestroy {
   uploadedFileNames: string[] = [];
   isUploadDisabled = false;
 
-  private filterSub?: Subscription;
+  protected filterSub?: Subscription;
 
-  constructor(private globalFilterService: GlobalFilterService, private http: HttpClient, private dialogService: ConfirmationDialogService, private snackBar: MatSnackBar, private router: Router) { }
+  constructor(protected globalFilterService: GlobalFilterService, protected http: HttpClient, protected dialogService: ConfirmationDialogService, protected snackBar: MatSnackBar, protected router: Router) { }
 
   ngOnInit(): void {
     this.filterSub = this.globalFilterService.filter$.subscribe(filters => {
@@ -50,7 +50,7 @@ export class UploadFileComponent implements OnInit, OnDestroy {
     this.checkRenderCondition(this.currentFilters);
   }
 
-  private checkRenderCondition(filters: any): void {
+  protected checkRenderCondition(filters: any): void {
     const condition = this.data?.renderCondition;
     if (!condition) {
       this.shouldRender = true;
@@ -102,7 +102,7 @@ export class UploadFileComponent implements OnInit, OnDestroy {
     this.filesSelected.emit(this.files);
   }
 
-  private addFiles(newFiles: File[]): void {
+  protected addFiles(newFiles: File[]): void {
     if (!this.multiple) {
       this.files = [newFiles[0]];
     } else {

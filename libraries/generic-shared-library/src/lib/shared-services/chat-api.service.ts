@@ -12,11 +12,11 @@ const AGENT_API_URL = environment.agentApiUrl;
   providedIn: 'root'
 })
 export class ChatApiService {
-  private _sessionId: string | null = null;
+  protected _sessionId: string | null = null;
 
   constructor(
-    private http: HttpClient,
-    private keycloakService: KeycloakService
+    protected http: HttpClient,
+    protected keycloakService: KeycloakService
   ) { }
 
   /**
