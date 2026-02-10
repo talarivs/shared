@@ -236,79 +236,78 @@ createPayload(filters: { [key: string]: any } = {}, entity: string = '', filterN
 }
 
 
-getApi(url: string, filters?: any, data?: any, method = 'post'): Observable<any> {
-    const queryParamsForHttp = { ...(filters?.queryParams || {}) };
-    const rawQueryString = filters?.rawQueryString;
+getApi(
+  url: string,
+  filters?: any,
+  data?: any,
+  method: 'post' | 'get' = 'post'
+): Observable<any> {
 
-    if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
-      const embeddedParts = [];
-      for (const paramName of data.embeddedParams) {
-        if (queryParamsForHttp[paramName]) {
-          embeddedParts.push(queryParamsForHttp[paramName]);
-          delete queryParamsForHttp[paramName]; // Remove from query params copy
-        }
-      }
-      if (embeddedParts.length > 0) {
-        // Ensure there are no trailing slashes on the base url
-        const baseUrl = url.endsWith('/') ? url.slice(0, -1) : url;
-        url = [baseUrl, ...embeddedParts].join('/');
-      }
-    }
-    let payload;
-    if (data?.skipDefaultPayload) {
-      if (data.customPayload) {
-    const requestParams = { ...(filters?.requestParams || {}) };
-    // Wrap workflow_id in extra array before merging
-    for (const key in requestParams) {
-        if (key === 'workflow_id' && Array.isArray(requestParams[key])) {
-            requestParams[key] = [ [...requestParams[key]] ];
-        }
-    }
-    payload = { ...data.customPayload, ...requestParams };
-}
- else {
-        const requestParams = { ...(filters?.requestParams || {}) };
-        if (requestParams.filter) {
-          const { filter, ...otherParams } = requestParams;
-          const filterPayload = Array.isArray(filter) ? (filter[0] || {}) : filter;
-          payload = { ...otherParams, ...filterPayload };
-        } else {
-          payload = requestParams;
-        }
-        if (Object.keys(payload).length === 0) {
-          payload = null;
-        }
-      }
-    } else {
-      payload = {
-        functionName: data?.functionName || '',
-        version: data?.version || '1.0',
-        requestData: {
-          filter: this.createPayload(
-            filters?.requestParams || {},
-            data?.entity || '',
-            "filterA"
-            // data?.orderBy || {}
-          )
-        }
-      };
-    }
-  
-    const useQueryParams = data?.useQueryParam !== false;
-    let queryParams = new HttpParams();
+  const queryParamsForHttp = { ...(filters?.queryParams || {}) };
+  const rawQueryString = filters?.rawQueryString;
 
-    if (useQueryParams) {
-      if (rawQueryString) {
-        url = `${url}?${rawQueryString}`;
-      } else {
-        queryParams = this.buildQueryParams(queryParamsForHttp);
+  //  Embed query params into URL path
+  if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
+    const embeddedParts: string[] = [];
+
+    for (const paramName of data.embeddedParams) {
+      if (queryParamsForHttp[paramName]) {
+        embeddedParts.push(queryParamsForHttp[paramName]);
+        delete queryParamsForHttp[paramName];
       }
     }
-  
-    return method === 'post'
-      ? this.http.post<any>(url, payload, { params: queryParams })
-      : this.http.get<any>(url, { params: queryParams });
+
+    if (embeddedParts.length > 0) {
+      const baseUrl = url.endsWith('/') ? url.slice(0, -1) : url;
+      url = [baseUrl, ...embeddedParts].join('/');
+    }
   }
+
+  //  PAYLOAD LOGIC
+  let payload: any = null;
+
+  if (data?.skipDefaultPayload) {
+    //  Do NOT use base payload
+    // Send only custom payload or empty object
+    payload = data?.customPayload || {};
+  } else {
+    //  USE BASE PAYLOAD
+    payload = {
+      requestData: {
+        ...(filters?.requestParams || {}),
+        ...(data?.customPayload || {})
+      },
+      responseList: [],
+      entity: data?.entity || 'default_entity',
+      workflowId: data?.workflowId || 'default_workflow',
+      endpoints: [
+        {
+          functionName: data?.functionName || 'DefaultService',
+          version: data?.version || '1.0'
+        }
+      ],
+      communicationType: 'rest',
+      version: '1.0'
+    };
+  }
+
+  // Query Params
+  const useQueryParams = data?.useQueryParam !== false;
+  let queryParams = new HttpParams();
+
+  if (useQueryParams) {
+    if (rawQueryString) {
+      url = `${url}?${rawQueryString}`;
+    } else {
+      queryParams = this.buildQueryParams(queryParamsForHttp);
+    }
+  }
+
+  // API Call
+  return method === 'post'
+    ? this.http.post<any>(url, payload, { params: queryParams })
+    : this.http.get<any>(url, { params: queryParams });
+}
 
   getDropdownOptions(url: string, payload: any): Observable<any> {
     return this.http.post(url, payload);
