@@ -49,7 +49,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
       this.configService.getConfig(this.data.apiUrl, filters).subscribe({
-        next: (res) => this.initChart(res?.data),
+        next: (res) => this.initChart(res?.data || res),
         error: () => this.myChart.hideLoading(),
       });
     } else {
@@ -69,29 +69,53 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     let categories: string[] = [];
     let seriesData: any[] = [];
 
-    // Check for old format (category + series)
-    if (chartData.category && chartData.series) {
-      categories = chartData.category;
-      seriesData = chartData.series.map((s: any) => ({
-        name: s.name,
-        type: 'bar',
-        stack: 'total',
-        emphasis: { focus: 'series' },
-        data: s.data,
-      }));
+    // 1. GENERIC FLAT ARRAY FORMAT (Configurable Keys)
+    const dataKey = this.data?.dataKey; // e.g. "engineModels"
+    const seriesKey = this.data?.seriesKey; // e.g. "engineModel"
+
+    if (dataKey && chartData[dataKey] && Array.isArray(chartData[dataKey])) {
+      const flatData = chartData[dataKey];
+
+      // A. Extract Unique Categories (X-Axis) -> "Q4 2023"
+      // We use a Set to ensure uniqueness and sort them naturally
+      const uniqueCategories = Array.from(
+        new Set(flatData.map((d: any) => `${d.quarter} ${d.year}`)),
+      );
+      categories = uniqueCategories;
+
+      // B. Extract Unique Series Names -> "QSK 60", "CPG", etc.
+      const uniqueSeriesNames = Array.from(
+        new Set(flatData.map((d: any) => d[seriesKey] || 'Unknown')),
+      );
+
+      // C. Map Data to Series (handling potential missing points)
+      seriesData = uniqueSeriesNames.map((name: any) => {
+        const seriesPoints = categories.map((cat) => {
+          // Find point matching this series AND this category
+          const point = flatData.find(
+            (d: any) => d[seriesKey] === name && `${d.quarter} ${d.year}` === cat,
+          );
+          return point ? point.value : 0;
+        });
+
+        return {
+          name: name,
+          type: 'bar',
+          stack: 'total',
+          emphasis: { focus: 'series' },
+          data: seriesPoints,
+        };
+      });
     }
-    // Handle new Dictionary Format
-    else {
+
+    // 2. BACKWARD COMPATIBILITY: Dictionary Format
+    else if (!chartData.category && !chartData.series) {
       const seriesNames = Object.keys(chartData);
       if (seriesNames.length > 0) {
-        // 1. Extract Categories from the first series
-        // Assumes all series have aligned data points (same quarters/years)
         const firstSeriesData = chartData[seriesNames[0]];
         if (Array.isArray(firstSeriesData)) {
           categories = firstSeriesData.map((item: any) => `${item.quarter} ${item.year}`);
         }
-
-        // 2. Build Series
         seriesData = seriesNames.map((name) => {
           const rawData = chartData[name];
           return {
@@ -105,16 +129,29 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
       }
     }
 
+    // 3. BACKWARD COMPATIBILITY: Standard Format (category + series)
+    else if (chartData.category && chartData.series) {
+      categories = chartData.category;
+      seriesData = chartData.series.map((s: any) => ({
+        name: s.name,
+        type: 'bar',
+        stack: 'total',
+        emphasis: { focus: 'series' },
+        data: s.data,
+      }));
+    }
+
     const option = {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       legend: {
         data: seriesData.map((s) => s.name),
         bottom: 0,
+        type: 'scroll', // In case of many engine models
       },
       grid: {
         left: '3%',
         right: '4%',
-        bottom: '10%', // logic for legend space
+        bottom: '10%',
         containLabel: true,
       },
       xAxis: { type: 'category', data: categories },
@@ -123,7 +160,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     };
 
     if (this.myChart) {
-      this.myChart.setOption(option);
+      this.myChart.setOption(option, true); // true = not merge, basically clear old
       this.myChart.hideLoading();
     }
   }
