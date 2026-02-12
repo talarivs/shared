@@ -3,6 +3,7 @@ import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 
 @Component({
   selector: 'app-stack-bar-chart',
@@ -17,10 +18,14 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
-      if (Object.keys(filters).length !== 0) {
-        this.loadAndRenderChart(filters);
+      // Check if this update is targeted
+      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (Object.keys(filters).length !== 0) {
+          this.loadAndRenderChart(filters);
+        }
       }
     });
   }
@@ -174,14 +179,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected updateFilterSelection(params: any): void {
-    if (this.data?.filterKey) {
-      this.globalFilterService.updateFilterSelection(
-        this.data.filterKey,
-        [params.name],
-        false,
-        this.data.widgetId,
-      );
-    }
+    this.chartFilterHandler.updateFilterSelection(this.data, params.name);
   }
 
   protected addResizeListener(): void {
