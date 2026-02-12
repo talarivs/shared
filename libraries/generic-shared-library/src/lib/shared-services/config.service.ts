@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 
@@ -196,9 +196,11 @@ export class ConfigService {
       url = `${baseUrl}${path}`;
     }
 
-    return method === 'post'
-      ? this.http.post<any>(url, payload, { params: queryParams })
-      : this.http.get(url, { params: queryParams });
+    return (
+      method === 'post'
+        ? this.http.post<any>(url, payload, { params: queryParams })
+        : this.http.get(url, { params: queryParams })
+    ).pipe(map((res) => this.unwrapResponse(res)));
   }
 
   createPayload(
@@ -333,13 +335,22 @@ export class ConfigService {
     }
 
     // API Call
-    return method === 'post'
-      ? this.http.post<any>(url, payload, { params: queryParams })
-      : this.http.get<any>(url, { params: queryParams });
+    return (
+      method === 'post'
+        ? this.http.post<any>(url, payload, { params: queryParams })
+        : this.http.get<any>(url, { params: queryParams })
+    ).pipe(map((res) => this.unwrapResponse(res)));
   }
 
   getDropdownOptions(url: string, payload: any): Observable<any> {
-    return this.http.post(url, payload);
+    return this.http.post(url, payload).pipe(map((res) => this.unwrapResponse(res)));
+  }
+
+  protected unwrapResponse(response: any): any {
+    if (response?.responseList?.length > 0) {
+      return response.responseList[0];
+    }
+    return response;
   }
 
   getData(url: string) {

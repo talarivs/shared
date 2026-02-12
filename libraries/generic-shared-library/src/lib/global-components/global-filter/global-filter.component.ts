@@ -140,7 +140,7 @@ export class GlobalFilterComponent {
           },
         ],
         communicationType: 'rest',
-        version: '1.0',
+        version: this.config?.version || '1.0',
       };
       if (apiUrl) {
         this.configService.getDropdownOptions(apiUrl, payload).subscribe((res) => {
@@ -384,7 +384,7 @@ export class GlobalFilterComponent {
         },
       ],
       communicationType: 'rest',
-      version: '1.0',
+      version: this.config?.version || '1.0',
     };
 
     this.configService.getDropdownOptions(this.config.apiUrl, payload).subscribe((res) => {
@@ -426,7 +426,7 @@ export class GlobalFilterComponent {
         },
       ],
       communicationType: 'rest',
-      version: '1.0',
+      version: this.config?.version || '1.0',
     };
     this.globalFilterService.downloadExcel(url, payload).subscribe({
       next: (blob: Blob) => {
