@@ -10,7 +10,7 @@ export class GlobalFilterService {
     queryParams: {},
     requestParams: {},
   };
-  constructor(protected http: HttpClient) { }
+  constructor(protected http: HttpClient) {}
   protected widgetId: string | null = null;
   protected filterSubject = new Subject<any>();
   protected currentSelectedFilter = new Subject<any>();
@@ -25,33 +25,44 @@ export class GlobalFilterService {
     return this.selectedFilters[key] === value;
   }
   updateFilterSelection(
-    key: string,
+    keyOrKeys: string | string[],
     values: any[],
     isQueryParam = false,
     widgetId?: string,
-    emit: boolean = true
-    ): void {
-    // console.log('[GlobalFilterService] updateFilterSelection called with:', { key, values, isQueryParam });
-    this.selectedFilters[key] = values?.[0] || null;
+    emit: boolean = true,
+    filterListener?: string,
+  ): void {
+    const keys = Array.isArray(keyOrKeys)
+      ? keyOrKeys
+      : (keyOrKeys || '')
+          .split(',')
+          .map((k) => k.trim())
+          .filter((k) => k);
 
-    if (isQueryParam) {
-      this.filters.queryParams[key] = values;
-    } else {
-      this.filters.requestParams[key] = values;
-    }
+    keys.forEach((key) => {
+      // console.log('[GlobalFilterService] updateFilterSelection called with:', { key, values, isQueryParam });
+      this.selectedFilters[key] = values?.[0] || null;
+
+      if (isQueryParam) {
+        this.filters.queryParams[key] = values;
+      } else {
+        this.filters.requestParams[key] = values;
+      }
+    });
+
     this.widgetId = widgetId || null;
     if (emit) {
       const filterData = {
         ...this.filters,
         widgetId: this.widgetId,
-        changedFilterKey: key
+        changedFilterKey: keys.length === 1 ? keys[0] : keys,
+        filterListener,
       };
       // console.log('[GlobalFilterService] Emitting filter data:', filterData);
       this.filterSubject.next(filterData);
-      this.currentSelectedFilter.next({ key });
+      this.currentSelectedFilter.next({ key: keys });
+    }
   }
-  }
-
 
   resetFilterSelection(key: string, isQueryParam = false): void {
     delete this.selectedFilters[key];
@@ -85,7 +96,12 @@ export class GlobalFilterService {
   }
 
   clearAllFilters() {
-    this.filterSubject.next({ queryParams: {}, requestParams: {}, widgetId: null, changedFilterKey: null });
+    this.filterSubject.next({
+      queryParams: {},
+      requestParams: {},
+      widgetId: null,
+      changedFilterKey: null,
+    });
     this.selectedFilters = {};
     this.currentSelectedFilter.next('');
   }
@@ -93,11 +109,10 @@ export class GlobalFilterService {
   initialTrigger() {
     this.filterSubject.next({ queryParams: {}, requestParams: {}, widgetId: null });
   }
- downloadExcel(apiUrl: string, filterPayload: any): Observable<Blob> {
-  return this.http.post(apiUrl, filterPayload, {
-    responseType: 'blob',
-    withCredentials: false   // 👈 STOPS interceptor from reading undefined cookie
-  });
-}
-
+  downloadExcel(apiUrl: string, filterPayload: any): Observable<Blob> {
+    return this.http.post(apiUrl, filterPayload, {
+      responseType: 'blob',
+      withCredentials: false, // 👈 STOPS interceptor from reading undefined cookie
+    });
+  }
 }

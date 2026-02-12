@@ -2,7 +2,7 @@
   <!-- Make Top Toolbar Fixed -->
   <mat-toolbar class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
 
-    style="background-image: linear-gradient(to right, rgb(216, 45, 45), #8b0000); position: fixed; top: 0; left: 0; right: 0; z-index: 1001; color: white; padding: 0.5rem;">
+    style="background-image: linear-gradient(to right, rgba(0, 34, 71, 0.803), #00172d); position: fixed; top: 0; left: 0; right: 0; z-index: 1001; color: white; padding: 0.5rem;">
     
     <div class="d-flex align-items-center">
         <img [src]="logo" alt="Logo" style="height: 30px; margin-right: 0.5rem;">
@@ -51,12 +51,57 @@
       </div>
       <div>
         <mat-nav-list>
-          <a mat-list-item *ngFor="let item of menuItems" class="menuItems flex items-center text-white block px-4" 
-            [routerLink]="item.path" [ngClass]="{'justify-center': isCollapsed}" [matTooltip]="item.name" [matTooltipPosition]="'right'">
-            <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
-            <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name
-              }}</span>
-          </a>
+          <ng-container *ngFor="let item of menuItems">
+            <!-- Menu item without children -->
+            <a mat-list-item *ngIf="!hasChildren(item)"
+               class="menuItems flex items-center text-white block px-4"
+               [routerLink]="item.path"
+               [ngClass]="{'justify-center': isCollapsed}"
+               [matTooltip]="item.name"
+               [matTooltipPosition]="'right'">
+              <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
+              <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name }}</span>
+            </a>
+
+            <!-- Menu item with children -->
+            <ng-container *ngIf="hasChildren(item)">
+              <a mat-list-item
+                 class="menuItems flex items-center text-white block px-4 parent-menu"
+                 [ngClass]="{'justify-center': isCollapsed}"
+                 [matTooltip]="item.name"
+                 [matTooltipPosition]="'right'"
+                 (click)="toggleSubmenu(item.name, $event)">
+                <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
+                <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name }}</span>
+                <mat-icon *ngIf="!isCollapsed" class="expand-icon" style="color: white; margin-left: auto;">
+                  {{ isMenuExpanded(item.name) ? 'expand_less' : 'expand_more' }}
+                </mat-icon>
+              </a>
+
+              <!-- Children submenu -->
+              <div class="submenu" *ngIf="isMenuExpanded(item.name) && !isCollapsed">
+                <a mat-list-item *ngFor="let child of item.children"
+                   class="menuItems child-menu flex items-center text-white block"
+                   [routerLink]="'/' + child.path"
+                   [matTooltip]="child.name"
+                   [matTooltipPosition]="'right'">
+                  <mat-icon style="color: white; font-size: 18px;" class="pt-2 child-icon">{{ child.icon }}</mat-icon>
+                  <span style="padding-left: 10px; font-weight: 400; color: white; font-size: 14px;">{{ child.name }}</span>
+                </a>
+              </div>
+
+              <!-- Collapsed state: show children as tooltips on hover -->
+              <div class="submenu-collapsed" *ngIf="isMenuExpanded(item.name) && isCollapsed">
+                <a mat-list-item *ngFor="let child of item.children"
+                   class="menuItems child-menu flex items-center text-white justify-center"
+                   [routerLink]="'/' + child.path"
+                   [matTooltip]="child.name"
+                   [matTooltipPosition]="'right'">
+                  <mat-icon style="color: white; font-size: 16px;">{{ child.icon }}</mat-icon>
+                </a>
+              </div>
+            </ng-container>
+          </ng-container>
         </mat-nav-list>
       </div>
     </mat-sidenav>

@@ -3,6 +3,7 @@ import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 
 @Component({
   selector: 'app-stack-bar-chart',
@@ -17,10 +18,14 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
-      if (Object.keys(filters).length !== 0) {
-        this.loadAndRenderChart(filters);
+      // Check if this update is targeted
+      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (Object.keys(filters).length !== 0) {
+          this.loadAndRenderChart(filters);
+        }
       }
     });
   }
@@ -162,7 +167,19 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     if (this.myChart) {
       this.myChart.setOption(option, true); // true = not merge, basically clear old
       this.myChart.hideLoading();
+      this.setupChartClickEvent();
     }
+  }
+
+  protected setupChartClickEvent(): void {
+    this.myChart.off('click');
+    this.myChart.on('click', (params: any) => {
+      this.updateFilterSelection(params);
+    });
+  }
+
+  protected updateFilterSelection(params: any): void {
+    this.chartFilterHandler.updateFilterSelection(this.data, params.name);
   }
 
   protected addResizeListener(): void {

@@ -2,11 +2,12 @@ import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/cor
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 
 @Component({
   selector: 'app-pie-chart',
   templateUrl: './pie-chart.component.html',
-  styleUrls: ['./pie-chart.component.scss']
+  styleUrls: ['./pie-chart.component.scss'],
 })
 export class PieChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
@@ -15,11 +16,14 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
   protected configService = inject(ConfigService);
   protected globalFilterService = inject(GlobalFilterService);
+  protected chartFilterHandler = inject(ChartFilterHandlerService);
 
   constructor() {
     this.globalFilterService.filter$.subscribe((filters) => {
-      if (Object.keys(filters).length !== 0) {
-        this.loadAndRenderChart(filters);
+      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (Object.keys(filters).length !== 0) {
+          this.loadAndRenderChart(filters);
+        }
       }
     });
   }
@@ -45,18 +49,18 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       },
       error: () => {
         this.myChart.showLoading();
-      }
+      },
     });
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
     const option = {
       title: {
-        left: 'center'
+        left: 'center',
       },
       tooltip: {
         trigger: 'item',
-        formatter: '{a} <br/>{b} : {c} ({d}%)'
+        formatter: '{a} <br/>{b} : {c} ({d}%)',
       },
       legend: {
         orient: 'vertical',
@@ -72,26 +76,35 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
             itemStyle: {
               shadowBlur: 10,
               shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.5)'
-            }
-          }
-        }
-      ]
+              shadowColor: 'rgba(0, 0, 0, 0.5)',
+            },
+          },
+        },
+      ],
     };
 
     this.myChart.setOption(option);
     setTimeout(() => {
       this.myChart.hideLoading();
     }, 1000);
+
+    this.setupChartClickEvent();
   }
 
   protected addResizeListener(): void {
-    window.addEventListener('resize', this.handleResize);
+    window.addEventListener('resize', this.resizeHandler);
   }
 
-  protected handleResize = (): void => {
-    this.myChart?.resize();
-  };
+  protected setupChartClickEvent(): void {
+    this.myChart.off('click');
+    this.myChart.on('click', (params: any) => {
+      this.updateFilterSelection(params);
+    });
+  }
+
+  protected updateFilterSelection(params: any): void {
+    this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+  }
 
   ngOnDestroy(): void {
     window.removeEventListener('resize', this.resizeHandler);
