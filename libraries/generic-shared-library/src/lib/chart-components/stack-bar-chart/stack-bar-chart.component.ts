@@ -162,6 +162,25 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     if (this.myChart) {
       this.myChart.setOption(option, true); // true = not merge, basically clear old
       this.myChart.hideLoading();
+      this.setupChartClickEvent();
+    }
+  }
+
+  protected setupChartClickEvent(): void {
+    this.myChart.off('click');
+    this.myChart.on('click', (params: any) => {
+      this.updateFilterSelection(params);
+    });
+  }
+
+  protected updateFilterSelection(params: any): void {
+    if (this.data?.filterKey) {
+      this.globalFilterService.updateFilterSelection(
+        this.data.filterKey,
+        [params.name],
+        false,
+        this.data.widgetId,
+      );
     }
   }
 
