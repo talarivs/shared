@@ -5,7 +5,7 @@ import { GlobalFilterService } from './global-filter-service';
   providedIn: 'root',
 })
 export class ChartFilterHandlerService {
-  constructor(private globalFilterService: GlobalFilterService) {}
+  constructor(protected globalFilterService: GlobalFilterService) {}
 
   /**
    * Checks if the chart should reload based on the filter event.
