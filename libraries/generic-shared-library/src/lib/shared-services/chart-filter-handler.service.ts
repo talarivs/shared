@@ -15,7 +15,11 @@ export class ChartFilterHandlerService {
    */
   shouldReload(filters: any, widgetId: string): boolean {
     if (filters?.filterListener) {
-      const listeners = filters.filterListener.split(',').map((s: string) => s.trim());
+      const listenerData = filters.filterListener;
+      const listeners = Array.isArray(listenerData)
+        ? listenerData
+        : listenerData.split(',').map((s: string) => s.trim());
+
       return listeners.includes(widgetId);
     }
     return true;
@@ -28,20 +32,72 @@ export class ChartFilterHandlerService {
    * 2. Extracts listener config (supporting typo).
    * 3. Calls GlobalFilterService to update filter state.
    */
-  updateFilterSelection(data: any, name: string | any[]): void {
+  updateFilterSelection(data: any, name: string | any | any[]): void {
     if (!data?.filterKey) return;
 
     // Support both spellings: filterListener and filterListner
     const listener = data?.filterListener || data?.filterListner;
 
-    // Pass keys directly to service (service now handles multiple keys)
-    this.globalFilterService.updateFilterSelection(
-      data.filterKey,
-      Array.isArray(name) ? name : [name], // Ensure value is array
-      false,
-      data.widgetId,
-      true,
-      listener,
-    );
+    // Normalize filter keys to an array
+    const filterKeys: string[] = Array.isArray(data.filterKey)
+      ? data.filterKey
+      : (data.filterKey || '')
+          .split(',')
+          .map((k: string) => k.trim())
+          .filter((k: string) => k);
+
+    // Determine if we should toggle OFF (remove) or ON (update)
+    // Rule: If ALL keys are currently selected with the same value, then we remove them.
+    // Otherwise, we update/set them.
+    let allSelected = true;
+
+    // We need to store the values we intend to set so we don't re-calculate them
+    const keyValues: { [key: string]: any } = {};
+
+    for (const key of filterKeys) {
+      // Extract value:
+      // If 'name' is an object and has the key, use that.
+      // Otherwise fallback to 'name' itself (primitive case).
+      let value = name;
+      if (name && typeof name === 'object' && !Array.isArray(name) && key in name) {
+        value = name[key];
+      }
+
+      keyValues[key] = value;
+
+      // Check if currently selected
+      if (!this.globalFilterService.isSelected(key, value)) {
+        allSelected = false;
+      }
+    }
+
+    if (allSelected) {
+      // Toggle OFF: Remove all filters
+      filterKeys.forEach((key, index) => {
+        const isLast = index === filterKeys.length - 1;
+        if (isLast) {
+          this.globalFilterService.resetFilterSelection(key, false);
+        } else {
+          this.globalFilterService.deleteKey(key, false);
+        }
+      });
+    } else {
+      // Toggle ON: Update all filters
+      filterKeys.forEach((key, index) => {
+        const val = keyValues[key];
+        const isLast = index === filterKeys.length - 1;
+        // We call updateFilterSelection for each key individually.
+        // emit only on last.
+        // Pass 'listener' to respect dashboard config (targeted updates).
+        this.globalFilterService.updateFilterSelection(
+          key,
+          val,
+          false,
+          data.widgetId,
+          isLast,
+          listener,
+        );
+      });
+    }
   }
 }
