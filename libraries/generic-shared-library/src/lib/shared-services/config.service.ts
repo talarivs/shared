@@ -149,6 +149,7 @@ export class ConfigService {
     return params;
   }
 
+
   getConfig(
     url: string,
     data?: any,
@@ -158,6 +159,7 @@ export class ConfigService {
   ): Observable<any> {
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
+
 
     // Embed Query Params into URL
     if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
@@ -173,6 +175,7 @@ export class ConfigService {
         url = [baseUrl, ...embeddedParts].join('/');
       }
     }
+
 
     // Payload Logic
     let payload: any = null;
@@ -223,6 +226,7 @@ export class ConfigService {
 
     if (!!isTable) {
       // Table specific logic if needed in future
+
     }
 
     // Prepend Base URL if relative
@@ -403,7 +407,10 @@ export class ConfigService {
 
   protected unwrapResponse(response: any): any {
     if (response?.responseList?.length > 0) {
-      return response.responseList[0];
+      const firstItem = response.responseList[0];
+      if (firstItem?.data?.length > 0) {
+        return firstItem.data[0];
+      }
     }
     return response;
   }

@@ -1,0 +1,58 @@
+<div class="legend-container" *ngIf="!!dataSource?.length && data?.showLegend">
+  <div class="legend-item" (click)="filterByLegend('impact drivers')"
+    [class.active]="activeLegend?.toLowerCase() === 'impact drivers'">
+    <div class="legend-color-box" style="background-color: #DCEAF7;"></div>
+    <span>Impact drivers</span>
+  </div>
+  <div class="legend-item" (click)="filterByLegend('non-impact drivers')"
+    [class.active]="activeLegend?.toLowerCase() === 'non-impact drivers'">
+    <div class="legend-color-box" style="background-color: #f2f2f2;"></div>
+    <span>Non Impact drivers</span>
+  </div>
+</div>
+<div class="card table-wrapper">
+  <div class="table-spinner-overlay" *ngIf="isLoading">
+    <mat-spinner diameter="40"></mat-spinner>
+  </div>
+
+  <div [ngClass]="!data?.isPagination ? 'table-container' : ''" *ngIf="!!dataSource?.length">
+    <!-- Grouped header row (year headers) - clickable for filtering -->
+    <div class="grouped-header-row" *ngIf="hasGroupedHeaders">
+      <ng-container *ngFor="let group of headerGroups">
+        <span class="grouped-header-cell"
+              [style.flex]="group.colspan"
+              [class.selected-header]="isGroupHeaderSelected(group.label)"
+              [class.clickable-header]="!!group.label"
+              (click)="onGroupHeaderClick(group, $event)">{{ group.label }}</span>
+      </ng-container>
+    </div>
+
+    <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table">
+      <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
+        <th class="tableheader clickable-header" mat-header-cell *matHeaderCellDef
+            [class.selected-header]="isColumnHeaderSelected(column)"
+            (click)="onColumnHeaderClick(column, $event)"> {{ columnLabels[column] }} </th>
+        <td class="tablebody" mat-cell *matCellDef="let row"
+            (click)="onCellClick(row, column, $event)"
+            [class.selected-cell]="isCellSelected(row, column)"
+            [class.highlighted-column]="isColumnHighlighted(column)">
+          {{ row[column] }}
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns; let i = index"
+          [ngClass]="{
+            'common-background': row.option_impact_drivers?.toLowerCase() === 'impact drivers',
+            'non-common-background': row.option_impact_drivers?.toLowerCase() === 'non-impact drivers',
+            'even-row': i % 2 === 0,
+            'odd-row': i % 2 !== 0
+          }">
+      </tr>
+
+    </table>
+    @if (!!data?.isPagination && !!dataSource.length ) {
+    <app-paginator (pageChange)="onPageChange($event)" #paginatorComp></app-paginator>
+    }
+  </div>
+</div>
