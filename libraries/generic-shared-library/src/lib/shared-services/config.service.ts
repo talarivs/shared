@@ -229,8 +229,9 @@ export class ConfigService {
 
     }
 
-    // Prepend Base URL if relative
-    if (!url.startsWith('assets')) {
+    // Prepend Base URL if relative (skip for local assets)
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
@@ -377,8 +378,9 @@ export class ConfigService {
       }
     }
 
-    // Prepend Base URL if relative
-    if (!url.startsWith('assets')) {
+    // Prepend Base URL if relative (skip for local assets)
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
@@ -395,7 +397,8 @@ export class ConfigService {
   }
 
   getDropdownOptions(url: string, payload: any): Observable<any> {
-    if (!url.startsWith('assets')) {
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
