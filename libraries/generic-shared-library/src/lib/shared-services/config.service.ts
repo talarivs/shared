@@ -176,12 +176,18 @@ export class ConfigService {
 
     // Payload Logic
     let payload: any = null;
+    // Use defaultPayload only if no dynamic requestParams are provided
+    const hasRequestParams =
+      filters?.requestParams && Object.keys(filters.requestParams).length > 0;
+    const defaultRequestData =
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+
     if (data?.skipDefaultPayload) {
       payload = data?.customPayload || {};
     } else {
       payload = {
         requestData: {
-          ...(data?.defaultRequesData || {}),
+          ...(!hasRequestParams ? defaultRequestData : {}),
           ...(filters?.requestParams || {}),
           ...(data?.customPayload || {}),
         },
@@ -323,6 +329,12 @@ export class ConfigService {
     //  PAYLOAD LOGIC
     let payload: any = null;
 
+    // Use defaultPayload only if no dynamic requestParams are provided
+    const hasRequestParams =
+      filters?.requestParams && Object.keys(filters.requestParams).length > 0;
+    const defaultRequestData =
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+
     if (data?.skipDefaultPayload) {
       //  Do NOT use base payload
       // Send only custom payload or empty object
@@ -331,7 +343,7 @@ export class ConfigService {
       //  USE BASE PAYLOAD
       payload = {
         requestData: {
-          ...(data?.defaultRequesData || {}),
+          ...(!hasRequestParams ? defaultRequestData : {}),
           ...(filters?.requestParams || {}),
           ...(data?.customPayload || {}),
         },
