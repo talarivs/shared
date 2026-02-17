@@ -1,0 +1,618 @@
+import { AfterViewInit, Component, Input, OnDestroy, ViewChild } from '@angular/core';
+import { MatTableModule } from '@angular/material/table';
+// Use relative imports within the same library (libs/shared-lib-platform)
+import { ConfigService } from '../../shared-services/config.service';
+import { CommonModule } from '@angular/common';
+
+import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { takeUntil } from 'rxjs/internal/operators/takeUntil';
+import { debounceTime, Subject, Subscription, switchMap, tap } from 'rxjs';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { PageEvent } from '@angular/material/paginator';
+import { CustomPayloadService } from '../../../../../../../../projects/my-app/src/app/shared/dashboard-payload-services/custom-payload.service';
+import { HttpClient } from '@angular/common/http';
+import { PaginatorComponent } from '../../global-components/paginator/paginator.component';
+
+// Import utility functions
+import {
+  matchValue,
+  findMatchingCategories,
+  buildCategoryFilterData,
+  type MatchMode,
+} from './../../utils/filter.utils';
+
+import {
+  paginate,
+} from './../../utils/data-transform.utils';
+
+
+
+@Component({
+  selector: 'generic-table',
+  standalone: true,
+  imports: [
+    MatTableModule,
+    CommonModule,
+    MatProgressSpinnerModule,
+    PaginatorComponent,
+  ],
+  templateUrl: './generic-table.html',
+  styleUrl: './generic-table.scss'
+})
+export class GenericTable implements AfterViewInit, OnDestroy {
+  @Input() data!: any;
+  displayedColumns: string[] = [];
+  filter: any;
+  isLoading = true;
+  columnLabels: { [key: string]: string } = {};
+  dataSource: any[] = [];
+  private unSubscribe$: Subject<void> = new Subject();
+  @Input() set widgetId(val: string) {
+    this._widgetId = val;
+  }
+  get widgetId(): string {
+    return this._widgetId || this.data?.widgetId;
+  }
+  private _widgetId!: string;
+  pagedData: any[] = [];
+  private originalDataSource: any[] = [];
+  activeLegend: string | null = null;
+
+  private pageSize: number = 6;
+  private pageIndex: number = 0;
+
+  // Cell selection properties (supports multiple selection with Ctrl+click)
+  selectedCells: { row: any; column: string }[] = [];
+
+  // Grouped header properties
+  headerGroups: { label: string; colspan: number; columns: string[] }[] = [];
+  hasGroupedHeaders = false;
+
+  // Header selection properties (for clickable headers)
+  selectedGroupHeaders: Set<string> = new Set();
+  selectedColumnHeaders: Set<string> = new Set();
+
+  // Cross-filtering properties
+  private legendFilterSub!: Subscription;
+
+  @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
+
+  constructor(
+    private configService: CustomPayloadService,
+    private globalFilterService: GlobalFilterService,
+    private chartFilterHandler: ChartFilterHandlerService,
+    private http: HttpClient
+  ) {
+    // Subscribe to cross-filter events from other widgets (charts)
+    this.subscribeToCrossFilterEvents();
+  }
+
+  /**
+   * Subscribe to cross-filter events from charts.
+   * This enables bidirectional filtering between charts and tables.
+   */
+  private subscribeToCrossFilterEvents(): void {
+    this.legendFilterSub = this.globalFilterService.filter$.subscribe((filters: any) => {
+      // Skip if data not yet available
+      if (!this.data?.widgetId) return;
+
+      // Only handle legend sync events
+      if (!filters?.legendSync) return;
+
+      // Check if this widget should respond to the filter
+      if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) return;
+
+      // Build event object for handleExternalLegendFilter
+      const filterListener = filters.filterListener || '';
+      const listeners = filterListener.split(',').map((s: string) => s.trim());
+
+      // Get legend names from indices if not provided directly
+      let selectedLegends = filters.selectedLegends || [];
+      if (selectedLegends.length === 0 && filters.selectedIndices?.length > 0 && filters.seriesNames) {
+        selectedLegends = filters.selectedIndices
+          .map((i: number) => filters.seriesNames[i])
+          .filter(Boolean);
+      }
+
+      this.handleExternalLegendFilter({
+        sourceWidgetId: filters.sourceWidgetId,
+        selectedLegends: selectedLegends,
+        selectedIndices: filters.selectedIndices || [],
+        selectedColors: filters.selectedColors || [],
+        targetWidgetIds: listeners,
+        visitedWidgetIds: filters.visitedWidgetIds || [],
+        isCategoryFilter: filters.isCategoryFilter || false
+      });
+    });
+  }
+
+  ngAfterViewInit(): void {
+    // Check for inline data first (for POC/mock data support)
+    if (this.data?.tableData) {
+      this.initTableWithData(this.data.tableData);
+      return;
+    }
+
+    // Check for mock JSON file URL (for POC - uses GET request)
+    if (this.data?.mockDataUrl) {
+      this.loadMockData(this.data.mockDataUrl);
+      return;
+    }
+
+    // Otherwise, use API
+    this.globalFilterService.filter$
+      .pipe(takeUntil(this.unSubscribe$),
+      debounceTime(2000),
+        tap(() => {
+          this.isLoading = true;
+        }),
+        switchMap((filters) => this.loadAndRenderChart(filters))
+      )
+      .subscribe({
+        next: (res: any) => {
+          let tableData = res?.options || [];
+          this.isLoading = false;
+          // Compute difference if not already present
+          tableData = tableData.map((row: any) => ({
+            ...row,
+            difference: Number((row.proposed_option_price - row.current_option_price).toFixed(3)),
+          }));
+
+          // Sort by difference in descending order
+          tableData.sort((a: any, b: any) => b.difference - a.difference);
+          this.originalDataSource = tableData;
+          this.dataSource = [...this.originalDataSource];
+          if (!!this.data?.isPagination) {
+            this.setPagedData();
+          }
+
+          this.displayedColumns =
+            this.data?.headerColumns?.map((col: any) => col.key) || [];
+          this.columnLabels = Object.fromEntries(
+            this.data?.headerColumns?.map((col: any) => [col.key, col.label]) ||
+              []
+          );
+
+          setTimeout(() => {
+               this.paginatorComp?.updatePagination(
+              this.dataSource.length,
+              this.pageIndex,
+              // this.pageSize
+            );
+          }, 200);
+        },
+        error: (err) => {
+          this.isLoading = false;
+          console.error('Error loading table data', err);
+        },
+      });
+  }
+
+  // Initialize table with inline data (for POC/mock data)
+  private initTableWithData(tableData: any[]): void {
+    this.isLoading = false;
+    // Set pageSize from config if provided
+    if (this.data?.pageSize) {
+      this.pageSize = this.data.pageSize;
+    }
+    this.originalDataSource = tableData;
+    this.dataSource = [...this.originalDataSource];
+
+    if (!!this.data?.isPagination) {
+      this.setPagedData();
+    }
+
+    this.displayedColumns =
+      this.data?.headerColumns?.map((col: any) => col.key) || [];
+    this.columnLabels = Object.fromEntries(
+      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || []
+    );
+
+    // Initialize grouped headers if configured
+    this.initGroupedHeaders();
+
+    setTimeout(() => {
+      this.paginatorComp?.updatePagination(
+        this.dataSource.length,
+        this.pageIndex,
+        // this.pageSize
+      );
+    }, 200);
+  }
+
+  // Initialize grouped headers from config
+  private initGroupedHeaders(): void {
+    if (this.data?.headerGroups && Array.isArray(this.data.headerGroups)) {
+      this.hasGroupedHeaders = true;
+      this.headerGroups = this.data.headerGroups.map((group: any) => ({
+        label: group.label,
+        colspan: group.columns?.length || 1,
+        columns: group.columns || []
+      }));
+    }
+  }
+
+  // Cell selection methods (supports Ctrl+click for multiple selection)
+  onCellClick(row: any, column: string, event: MouseEvent): void {
+    const cellIndex = this.selectedCells.findIndex(
+      cell => cell.row === row && cell.column === column
+    );
+    const isAlreadySelected = cellIndex !== -1;
+
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl+click: toggle selection (add or remove from selection)
+      if (isAlreadySelected) {
+        this.selectedCells.splice(cellIndex, 1);
+      } else {
+        this.selectedCells.push({ row, column });
+      }
+    } else {
+      // Normal click: single selection
+      if (isAlreadySelected && this.selectedCells.length === 1) {
+        // Deselect if clicking the only selected cell
+        this.selectedCells = [];
+      } else {
+        // Select only this cell
+        this.selectedCells = [{ row, column }];
+      }
+    }
+
+    // Emit filter based on all selected cells
+    if (this.selectedCells.length === 0) {
+      this.emitLegendFilter([]);
+    } else {
+      this.emitFilterFromSelectedCells();
+    }
+  }
+
+  // Collect all filter values from selected cells (uses crossFilterColumns config)
+  private emitFilterFromSelectedCells(): void {
+    const filterValues: string[] = [];
+    // Get crossFilterColumns from config, default to empty array
+    const crossFilterColumns: string[] = this.data?.crossFilterColumns || [];
+
+    this.selectedCells.forEach(cell => {
+      const row = cell.row;
+
+      // Add values from all configured crossFilterColumns
+      crossFilterColumns.forEach(colKey => {
+        const value = row[colKey];
+        if (value && !filterValues.includes(value)) {
+          filterValues.push(value);
+        }
+      });
+
+      // Also add the clicked cell value if not already included
+      const cellValue = row[cell.column];
+      if (cellValue && !filterValues.includes(cellValue)) {
+        filterValues.push(cellValue);
+      }
+    });
+
+    this.emitLegendFilter(filterValues);
+  }
+
+  isCellSelected(row: any, column: string): boolean {
+    return this.selectedCells.some(cell => cell.row === row && cell.column === column);
+  }
+
+  // Group header click handler (e.g., 2023, 2024, 2025)
+  onGroupHeaderClick(group: { label: string; colspan: number; columns: string[] }, event: MouseEvent): void {
+    if (!group.label) return; // Don't handle empty labels
+
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl+click: toggle selection
+      if (this.selectedGroupHeaders.has(group.label)) {
+        this.selectedGroupHeaders.delete(group.label);
+      } else {
+        this.selectedGroupHeaders.add(group.label);
+      }
+    } else {
+      // Normal click: single selection
+      if (this.selectedGroupHeaders.size === 1 && this.selectedGroupHeaders.has(group.label)) {
+        this.selectedGroupHeaders.clear();
+      } else {
+        this.selectedGroupHeaders.clear();
+        this.selectedGroupHeaders.add(group.label);
+      }
+    }
+
+    // Clear other selections
+    this.selectedCells = [];
+    this.selectedColumnHeaders.clear();
+
+    // Emit filter with group label and all column keys in this group
+    this.emitHeaderFilter();
+  }
+
+  isGroupHeaderSelected(label: string): boolean {
+    return this.selectedGroupHeaders.has(label);
+  }
+
+  // Column header click handler (e.g., Q4, Q1, Q2)
+  onColumnHeaderClick(column: string, event: MouseEvent): void {
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl+click: toggle selection
+      if (this.selectedColumnHeaders.has(column)) {
+        this.selectedColumnHeaders.delete(column);
+      } else {
+        this.selectedColumnHeaders.add(column);
+      }
+    } else {
+      // Normal click: single selection
+      if (this.selectedColumnHeaders.size === 1 && this.selectedColumnHeaders.has(column)) {
+        this.selectedColumnHeaders.clear();
+      } else {
+        this.selectedColumnHeaders.clear();
+        this.selectedColumnHeaders.add(column);
+      }
+    }
+
+    // Clear other selections
+    this.selectedCells = [];
+    this.selectedGroupHeaders.clear();
+
+    // Emit filter with column label
+    this.emitHeaderFilter();
+  }
+
+  isColumnHeaderSelected(column: string): boolean {
+    return this.selectedColumnHeaders.has(column);
+  }
+
+  // Check if a column should be highlighted (either directly selected or part of a selected group)
+  isColumnHighlighted(column: string): boolean {
+    // Check if column is directly selected
+    if (this.selectedColumnHeaders.has(column)) {
+      return true;
+    }
+
+    // Check if column belongs to a selected group header
+    for (const groupLabel of Array.from(this.selectedGroupHeaders)) {
+      const group = this.headerGroups.find(g => g.label === groupLabel);
+      if (group && group.columns && group.columns.includes(column)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Get the match mode from config
+   */
+  private getMatchMode(): MatchMode {
+    return this.data?.categoryMatchMode || 'contains';
+  }
+
+  // Emit filter based on selected headers
+  private emitHeaderFilter(): void {
+    const filterValues: string[] = [];
+
+    // Add group header labels (e.g., "2023", "2024")
+    this.selectedGroupHeaders.forEach(label => {
+      if (label && !filterValues.includes(label)) {
+        filterValues.push(label);
+      }
+    });
+
+    // Add column header labels (e.g., "Q1", "Q2")
+    this.selectedColumnHeaders.forEach(column => {
+      const label = this.columnLabels[column] || column;
+      if (label && !filterValues.includes(label)) {
+        filterValues.push(label);
+      }
+      // Also add the column key itself for matching
+      if (column && !filterValues.includes(column)) {
+        filterValues.push(column);
+      }
+    });
+
+    if (filterValues.length === 0) {
+      this.emitLegendFilter([]);
+    } else {
+      this.emitLegendFilter(filterValues);
+    }
+  }
+
+  // Emit legend filter to other widgets (charts and tables)
+  private emitLegendFilter(selectedLegends: string[]): void {
+    const filterListeners = this.data?.filterListner || this.data?.filterListener || [];
+    if (filterListeners.length === 0) return;
+
+    const widgetId = this.data?.widgetId;
+    if (!widgetId) return;
+
+    // Determine if this is a category-based filter (year/quarter headers)
+    const isCategoryFilter = this.selectedGroupHeaders.size > 0 || this.selectedColumnHeaders.size > 0;
+
+    // Use utility for category-based filter
+    if (isCategoryFilter) {
+      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners);
+      (this.globalFilterService as any).filterSubject.next(filterData);
+    } else {
+      // Regular cell-based filter
+      const listener = Array.isArray(filterListeners) ? filterListeners.join(',') : filterListeners;
+      const filterData = {
+        legendSync: true,
+        selectedLegends: selectedLegends,
+        selectedIndices: [],
+        selectedColors: [],
+        seriesNames: [],
+        sourceWidgetId: widgetId,
+        filterListener: listener,
+        isCategoryFilter: false,
+      };
+      (this.globalFilterService as any).filterSubject.next(filterData);
+    }
+  }
+
+  // Handle external legend filter events from charts
+  private handleExternalLegendFilter(event: {
+    sourceWidgetId: string;
+    selectedLegends: string[];
+    selectedIndices: number[];
+    selectedColors: string[];
+    targetWidgetIds: string[];
+    visitedWidgetIds: string[];
+    isCategoryFilter?: boolean
+  }): void {
+    const widgetId = this.data?.widgetId;
+
+    // Check if this widget should respond to the filter
+    if (!widgetId || !event.targetWidgetIds.includes(widgetId)) {
+      return;
+    }
+
+    // Don't respond if already visited (prevents infinite loops)
+    if (event.visitedWidgetIds.includes(widgetId)) {
+      return;
+    }
+
+    // Clear any cell selection
+    this.selectedCells = [];
+
+    // Handle reset signal (empty legends = show all)
+    if (event.selectedLegends.length === 0 && event.selectedIndices.length === 0) {
+      this.dataSource = [...this.originalDataSource];
+      this.selectedGroupHeaders.clear();
+      this.selectedColumnHeaders.clear();
+      this.pageIndex = 0;
+      this.setPagedData();
+      // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
+      return;
+    }
+
+    // Clear any previous header highlights
+    this.selectedGroupHeaders.clear();
+    this.selectedColumnHeaders.clear();
+
+    const matchMode = this.getMatchMode();
+
+    // Check if this is a category-based filter (from table header clicks like "2023", "Q4")
+    if (event.isCategoryFilter) {
+      // Check if any legends match group headers using utility
+      const groupLabels = this.headerGroups.map(g => g.label).filter(Boolean);
+      const matchingGroupLabels = findMatchingCategories(groupLabels, event.selectedLegends, matchMode);
+
+      // Check if any legends match column headers/keys using utility
+      const allColumnValues: string[] = [];
+      this.displayedColumns.forEach(col => {
+        allColumnValues.push(col);
+        allColumnValues.push(this.columnLabels[col] || col);
+        allColumnValues.push(col.replace(/_/g, ' ')); // "Q4_2024" -> "Q4 2024"
+      });
+
+      const matchingColumns = this.displayedColumns.filter(col => {
+        const label = this.columnLabels[col] || col;
+        const normalizedCol = col.replace(/_/g, ' ');
+        return event.selectedLegends.some(legend =>
+          matchValue(col, legend, matchMode) ||
+          matchValue(label, legend, matchMode) ||
+          matchValue(normalizedCol, legend, matchMode)
+        );
+      });
+
+      // If we have matching headers, highlight them
+      if (matchingGroupLabels.length > 0 || matchingColumns.length > 0) {
+        matchingGroupLabels.forEach(label => this.selectedGroupHeaders.add(label));
+        matchingColumns.forEach(col => this.selectedColumnHeaders.add(col));
+        // Don't filter rows for category-based selection, just highlight headers
+        return;
+      }
+    }
+
+    // Filter table data based on selected legends using crossFilterColumns config
+    const crossFilterColumns: string[] = this.data?.crossFilterColumns || [];
+
+    const filteredData = this.originalDataSource.filter((row) => {
+      // Get values from all configured crossFilterColumns
+      const rowValues = crossFilterColumns.map(colKey =>
+        (row[colKey] || '').toString().trim().toUpperCase()
+      );
+
+      // Check if any of the row's crossFilterColumn values match any of the selected legends
+      return event.selectedLegends.some(legend => {
+        const legendUpper = legend.trim().toUpperCase();
+        return rowValues.includes(legendUpper);
+      });
+    });
+
+    // Update dataSource with filtered data (or show all if no matches)
+    this.dataSource = filteredData.length > 0 ? filteredData : [...this.originalDataSource];
+    this.pageIndex = 0;
+    this.setPagedData();
+    // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
+  }
+
+  // Load table data from mock JSON file (for POC - uses GET request)
+  private loadMockData(url: string): void {
+    this.http.get<any>(url).pipe(takeUntil(this.unSubscribe$)).subscribe({
+      next: (res: any) => {
+        const tableData = res?.options || res?.data || res || [];
+        this.initTableWithData(tableData);
+      },
+      error: (err) => {
+        this.isLoading = false;
+        console.error('Error loading mock table data', err);
+      }
+    });
+  }
+
+  private loadAndRenderChart(filters?: any): any {
+    return this.configService
+      .getConfig(this.data.apiUrl, filters, 'post', true)
+      .pipe(takeUntil(this.unSubscribe$));
+  }
+
+  onPageChange(event: PageEvent) {
+    this.pageSize = event?.pageSize;
+    this.pageIndex = event?.pageIndex;
+    this.setPagedData();
+  }
+
+  // ===== PAGINATION USING UTILITY =====
+  private setPagedData() {
+    // Use paginate utility (1-indexed internally, so add 1 to pageIndex)
+    this.pagedData = paginate(this.dataSource, this.pageIndex + 1, this.pageSize);
+  }
+
+  filterByLegend(legendType: string | null): void {
+    console.log('Clicked legendType:', legendType);
+    console.log('Active legend before click:', this.activeLegend);
+
+    if (this.activeLegend === legendType) {
+      console.log('Same legend clicked again. Resetting filter.');
+      this.activeLegend = null;
+      this.dataSource = [...this.originalDataSource];
+    } else {
+      this.activeLegend = legendType;
+      if (legendType) {
+        console.log('Filtering data for legendType:', legendType);
+        const filteredData = this.originalDataSource.filter(
+          (row) =>
+            (row.option_impact_drivers || '').trim().toLowerCase() ===
+            (legendType || '').trim().toLowerCase()
+        );
+
+        console.log('Filtered data:', filteredData);
+        this.dataSource = filteredData;
+      } else {
+        console.log('LegendType is null, resetting dataSource to original.');
+        this.dataSource = [...this.originalDataSource];
+      }
+    }
+
+    console.log('DataSource after filtering:', this.dataSource);
+    this.pageIndex = 0;
+    this.setPagedData();
+    // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
+  }
+
+  ngOnDestroy(): void {
+    this.unSubscribe$.next();
+    this.unSubscribe$.complete();
+    this.legendFilterSub?.unsubscribe();
+  }
+}
