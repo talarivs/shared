@@ -12,10 +12,7 @@ import * as echarts from 'echarts';
 import { debounceTime, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
-import {
-  commaSeparatedValue,
-  formatDecimalWithCommas,
-} from '../../utils/format.utils';
+import { commaSeparatedValue, formatDecimalWithCommas } from '../../utils/format.utils';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 
 @Component({
@@ -53,8 +50,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
-  ) { }
+    protected globalFilterService: GlobalFilterService,
+  ) {}
 
   ngAfterViewChecked(): void {
     setTimeout(() => this.updateArrowVisibility(), 0);
@@ -77,7 +74,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
           }
 
           return this.loadAndRenderChart(filters);
-        })
+        }),
       )
 
       .subscribe({
@@ -85,8 +82,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
           const treeData = this.resolvePath(res, this.data.series);
           this.originalTreemapData = JSON.parse(JSON.stringify(treeData));
 
-          const isEmpty =
-            !treeData || (Array.isArray(treeData) && treeData.length === 0);
+          const isEmpty = !treeData || (Array.isArray(treeData) && treeData.length === 0);
 
           if (isEmpty) {
             this.hasError = true;
@@ -94,8 +90,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
             this.myChart.clear();
           } else if (this.hasOnlyNonPositiveValues(treeData)) {
             this.hasError = true;
-            this.errorMessage =
-              'Data (-ve or zero) is not appropriate for chart.';
+            this.errorMessage = 'Data (-ve or zero) is not appropriate for chart.';
             // this.myChart.clear();
           } else {
             this.hasError = false;
@@ -151,7 +146,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     return this.configService
-      .getConfig(this.data?.apiUrl, {
+      .getConfig(this.data?.apiUrl, this.data, {
         ...filters,
         useQueryParams: this.data?.useQueryParams || false,
       })
@@ -161,10 +156,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   protected renderChart(treeData: any): void {
     // Add parent label logic
     treeData.forEach((parent: any) => {
-      const maxChild = parent.children?.reduce(
-        (a: any, b: any) => (a.value > b.value ? a : b),
-        {}
-      );
+      const maxChild = parent.children?.reduce((a: any, b: any) => (a.value > b.value ? a : b), {});
       if (maxChild) {
         maxChild.upperLabel = parent.name;
       }
@@ -198,9 +190,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       '#03A9F4',
     ];
 
-    treeData.sort(
-      (a: { value: number }, b: { value: number }) => b.value - a.value
-    );
+    treeData.sort((a: { value: number }, b: { value: number }) => b.value - a.value);
     // The rest of the function remains the same
     this.legendItems = [];
     treeData.forEach((item: any, index: number) => {
@@ -227,9 +217,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
           const value = params.value ?? '';
           const currentSales = params.data?.CurrentSales ?? null;
 
-          const formattedValue = this.data.useCommaStat
-            ? formatDecimalWithCommas(value)
-            : value;
+          const formattedValue = this.data.useCommaStat ? formatDecimalWithCommas(value) : value;
 
           const formattedSales = this.data.useCommaStat
             ? formatDecimalWithCommas(currentSales)
@@ -334,13 +322,13 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
         'application_id',
         [segment],
         false,
-        this.widgetId
+        this.widgetId,
       );
       this.globalFilterService.updateFilterSelection(
         'customer_name',
         [customer],
         false,
-        this.widgetId
+        this.widgetId,
       );
     });
   }
