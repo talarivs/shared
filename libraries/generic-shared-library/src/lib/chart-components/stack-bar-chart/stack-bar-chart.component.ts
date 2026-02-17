@@ -100,7 +100,8 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
           const point = flatData.find(
             (d: any) => d[seriesKey] === name && `${d.quarter} ${d.year}` === cat,
           );
-          return point ? point.value : 0;
+          // Return full object if found, ensuring 'value' property exists for ECharts
+          return point ? { ...point, value: point.value } : 0;
         });
 
         return {
@@ -179,7 +180,9 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected updateFilterSelection(params: any): void {
-    this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+    // Pass params.data (full object) if available, otherwise fallback to name
+    const dataToPass = params.data && typeof params.data === 'object' ? params.data : params.name;
+    this.chartFilterHandler.updateFilterSelection(this.data, dataToPass);
   }
 
   protected addResizeListener(): void {
