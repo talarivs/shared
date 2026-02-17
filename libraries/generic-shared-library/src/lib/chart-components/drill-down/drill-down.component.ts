@@ -25,7 +25,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     MatIconModule,
     MatMenuModule,
     MatProgressSpinnerModule,
-    MatTooltipModule
+    MatTooltipModule,
   ],
   templateUrl: './drill-down.component.html',
   styleUrl: './drill-down.component.scss',
@@ -58,7 +58,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
 
   selectedCell: any;
   isLoading = true;
-  highlightedCells: any = []
+  highlightedCells: any = [];
   customerSpec: any = [];
   customerNameKeys: Set<string> = new Set();
   engineModelKeys: Set<string> = new Set();
@@ -66,25 +66,24 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
   protected unSubscribe$: Subject<void> = new Subject();
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
-  ) {
+    protected globalFilterService: GlobalFilterService,
+  ) {}
 
-  }
-
-@ViewChild('table', { static: true }) table: any;
-@ViewChild('totalRow', { static: true }) totalRow!: ElementRef<HTMLDivElement>;
+  @ViewChild('table', { static: true }) table: any;
+  @ViewChild('totalRow', { static: true }) totalRow!: ElementRef<HTMLDivElement>;
   ngAfterViewInit(): void {
     this.table.recalculate();
-     setTimeout(() => {
-    const body = this.table.element.querySelector('.datatable-body');
-    if (body && this.totalRow) {
-      body.addEventListener('scroll', () => {
-        this.totalRow.nativeElement.scrollLeft = body.scrollLeft;
-      });
-    }
-  }, 500);
+    setTimeout(() => {
+      const body = this.table.element.querySelector('.datatable-body');
+      if (body && this.totalRow) {
+        body.addEventListener('scroll', () => {
+          this.totalRow.nativeElement.scrollLeft = body.scrollLeft;
+        });
+      }
+    }, 500);
     this.globalFilterService.filter$
-      .pipe(takeUntil(this.unSubscribe$),
+      .pipe(
+        takeUntil(this.unSubscribe$),
         switchMap((filters) => {
           this.filter = filters;
 
@@ -115,8 +114,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
           }
           this.isLoading = true;
           return this.loadAndRenderChart(filters);
-        })
-
+        }),
       )
 
       .subscribe({
@@ -128,7 +126,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
           this.updateVisibleColumns();
           this.isLoading = false;
         },
-        error: () => { },
+        error: () => {},
       });
   }
 
@@ -138,11 +136,12 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
     this.customerNameKeys.clear();
     this.engineModelKeys.clear();
     this.customerSpecKeys.clear();
-    return this.configService.getConfig(this.data.apiUrl, {
-      ...this.filter,
-      useQueryParams: this.data?.useQueryParams || false,
-    })
-      .pipe(takeUntil(this.unSubscribe$))
+    return this.configService
+      .getConfig(this.data.apiUrl, this.data, {
+        ...this.filter,
+        useQueryParams: this.data?.useQueryParams || false,
+      })
+      .pipe(takeUntil(this.unSubscribe$));
   }
   toggleExpand(row: any): void {
     row.expanded = !row.expanded;
@@ -187,9 +186,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       if (valB == null) return -1;
 
       if (typeof valA === 'string') {
-        return dir === 'asc'
-          ? valA.localeCompare(valB)
-          : valB.localeCompare(valA);
+        return dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
       }
 
       return dir === 'asc' ? valA - valB : valB - valA;
@@ -224,7 +221,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
           infoIcon: header.infoIcon || false,
           infoText: header.infoText || '',
           alignment: header.alignment || 'start',
-          frozenLeft:header.frozenLeft || false
+          frozenLeft: header.frozenLeft || false,
         };
 
         if (header.alignment) {
@@ -260,9 +257,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       isTotal: true,
     };
 
-    const numericHeaders = this.data.headers.filter(
-      (h: any) => !h.expandabile && !h.showTotal
-    );
+    const numericHeaders = this.data.headers.filter((h: any) => !h.expandabile && !h.showTotal);
 
     numericHeaders.forEach((h: any) => {
       const prop = h.prop;
@@ -285,9 +280,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
 
   getShowTotalLevels(): number[] {
     return this.data?.headers
-      ?.map((h: any, index: number) =>
-        h.expandabile && index !== 0 ? index + 1 : null
-      )
+      ?.map((h: any, index: number) => (h.expandabile && index !== 0 ? index + 1 : null))
       ?.filter((i: any) => i !== null);
   }
 
@@ -347,9 +340,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       });
 
       // If all specs selected -> deselect, else select all
-      const allSelected = allSpecKeys.every((specKey) =>
-        this.customerSpecKeys.has(specKey)
-      );
+      const allSelected = allSpecKeys.every((specKey) => this.customerSpecKeys.has(specKey));
 
       this.setKey(this.customerNameKeys, key, !allSelected);
 
@@ -370,9 +361,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       const specKeys = specs.map((s: any) => `${key}|${s.name}`);
 
       // If all specs selected -> deselect, else select all
-      const allSelected = specKeys.every((k: string) =>
-        this.customerSpecKeys.has(k)
-      );
+      const allSelected = specKeys.every((k: string) => this.customerSpecKeys.has(k));
 
       this.setKey(this.engineModelKeys, key, !allSelected);
 
@@ -384,7 +373,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       // Update Customer Name selection based on all Engine Models
       const parentKey = this.buildKey(row.parent);
       const allEMSelected = row.parent.children.every((em: any) =>
-        this.engineModelKeys.has(`${parentKey}|${em.name}`)
+        this.engineModelKeys.has(`${parentKey}|${em.name}`),
       );
       this.setKey(this.customerNameKeys, parentKey, allEMSelected);
     }
@@ -396,13 +385,13 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
 
       const emKey = this.buildKey(row.parent);
       const allSpecsSelected = row.parent.children.every((spec: any) =>
-        this.customerSpecKeys.has(`${emKey}|${spec.name}`)
+        this.customerSpecKeys.has(`${emKey}|${spec.name}`),
       );
       this.setKey(this.engineModelKeys, emKey, allSpecsSelected);
 
       const custKey = this.buildKey(row.parent?.parent);
       const allEMSelected = row.parent.parent.children.every((em: any) =>
-        this.engineModelKeys.has(`${custKey}|${em.name}`)
+        this.engineModelKeys.has(`${custKey}|${em.name}`),
       );
       this.setKey(this.customerNameKeys, custKey, allEMSelected);
     }
@@ -416,12 +405,9 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       this.customerSpec,
       false,
       this.widgetId,
-      true
+      true,
     );
   }
-
-
-
 
   updateHighlightedCells(): void {
     this.highlightedCells = [];
@@ -437,8 +423,6 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-
-
   hasNavigation(levelIndex: number): boolean {
     return this.data.navigation?.some((nav: any) => nav.level === levelIndex);
   }
@@ -449,9 +433,7 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
       queryParams[navItem.param] = row.name;
     }
     const queryString = new URLSearchParams(queryParams).toString();
-    const path = navItem.path.startsWith('/')
-      ? navItem.path.substring(1)
-      : navItem.path;
+    const path = navItem.path.startsWith('/') ? navItem.path.substring(1) : navItem.path;
     const fullUrl = `${location.origin}/${path}?${queryString}`;
     window.open(fullUrl, '_blank');
   }

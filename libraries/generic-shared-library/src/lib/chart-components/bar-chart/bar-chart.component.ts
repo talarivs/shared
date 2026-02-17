@@ -7,17 +7,16 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
   selector: 'app-bar-chart',
   imports: [CommonModule],
   templateUrl: './bar-chart.component.html',
-  styleUrl: './bar-chart.component.scss'
+  styleUrl: './bar-chart.component.scss',
 })
 export class BarChartComponent implements AfterViewInit, OnDestroy {
-
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
   protected currentFilters: any = {};
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
+    protected globalFilterService: GlobalFilterService,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -25,7 +24,6 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       }
     });
   }
-
 
   ngAfterViewInit(): void {
     this.loadAndRenderChart();
@@ -41,14 +39,14 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, filters).subscribe({
+    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         this.renderChart(res?.data);
         this.addResizeListener();
       },
       error: () => {
         this.myChart.showLoading();
-      }
+      },
     });
   }
 
@@ -59,18 +57,18 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       tooltip: { trigger: 'axis' },
       xAxis: {
         type: 'category',
-        data: chartData?.category || []
+        data: chartData?.category || [],
       },
       yAxis: {
-        type: 'value'
+        type: 'value',
       },
       series: [
         {
           type: 'bar',
           data: chartData?.value || [],
-          itemStyle: { color: '#5470C6' }
-        }
-      ]
+          itemStyle: { color: '#5470C6' },
+        },
+      ],
     };
 
     this.myChart.setOption(option);

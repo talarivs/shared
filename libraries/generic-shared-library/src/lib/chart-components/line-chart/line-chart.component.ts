@@ -8,7 +8,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
   standalone: true,
   imports: [],
   templateUrl: './line-chart.component.html',
-  styleUrl: './line-chart.component.scss'
+  styleUrl: './line-chart.component.scss',
 })
 export class LineChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
@@ -16,7 +16,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
+    protected globalFilterService: GlobalFilterService,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -39,14 +39,14 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, filters).subscribe({
+    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         this.renderChart(res?.data);
         this.addResizeListener();
       },
       error: () => {
         this.myChart.showLoading();
-      }
+      },
     });
   }
 
@@ -55,10 +55,10 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       tooltip: { trigger: 'axis' },
       xAxis: {
         type: 'category',
-        data: chartData?.category || []
+        data: chartData?.category || [],
       },
       yAxis: {
-        type: 'value'
+        type: 'value',
       },
       series: [
         {
@@ -66,9 +66,9 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
           data: chartData?.value || [],
           smooth: true,
           lineStyle: { width: 2 },
-          itemStyle: { color: '#91cc75' }
-        }
-      ]
+          itemStyle: { color: '#91cc75' },
+        },
+      ],
     };
 
     this.myChart.setOption(option);

@@ -51,7 +51,7 @@ import { MatIcon } from '@angular/material/icon';
     FormsModule,
     NgOptionTemplateDirective,
     NgSelectModule,
-    MatIcon
+    MatIcon,
   ],
   providers: [
     {
@@ -63,9 +63,7 @@ import { MatIcon } from '@angular/material/icon';
   templateUrl: './global-dropdown.component.html',
   styleUrl: './global-dropdown.component.scss',
 })
-export class GlobalDropdownComponent
-  implements ControlValueAccessor, OnChanges
-{
+export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges {
   @Input() data: any;
   @Input() options: any[] = [];
   @Output() filterChanged = new EventEmitter<any>();
@@ -84,11 +82,10 @@ export class GlobalDropdownComponent
   constructor(
     private http: HttpClient,
     private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    private globalFilterService: GlobalFilterService,
   ) {}
 
-
-   ngOnInit(): void {
+  ngOnInit(): void {
     this.searchCtrl.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe((searchText: string | null) => {
@@ -96,35 +93,28 @@ export class GlobalDropdownComponent
         if (!term) {
           this.filteredOptions = [...this.options];
         } else {
-          this.filteredOptions = this.options.filter((opt) =>
-            opt.toLowerCase().includes(term)
-          );
+          this.filteredOptions = this.options.filter((opt) => opt.toLowerCase().includes(term));
         }
       });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!!this.data?.apiUrl) {
-      this.configService
-        .getConfig(this.data?.apiUrl, null, this.data?.method)
-        .subscribe({
-          next: (res) => {
-            this.options = res?.data || [];
-            this.filteredOptions = this.options;
-            this.data.optionsList = this.options;
-          },
-          error: (err) => console.error(err),
-        });
+      this.configService.getConfig(this.data?.apiUrl, this.data,this.data.method).subscribe({
+        next: (res) => {
+          this.options = res?.data || [];
+          this.filteredOptions = this.options;
+          this.data.optionsList = this.options;
+        },
+        error: (err) => console.error(err),
+      });
     } else {
       this.filteredOptions = this.options || [];
     }
   }
 
   get isAllSelected(): boolean {
-    return (
-      this.options?.length > 0 &&
-      this.selected?.length === this.options.length
-    );
+    return this.options?.length > 0 && this.selected?.length === this.options.length;
   }
 
   isItemSelected(item: any): boolean {
@@ -143,16 +133,14 @@ export class GlobalDropdownComponent
     this.onChangeFn(this.selected);
     this.onTouchedFn();
 
-    const valueToEmit = this.data?.isMultiSelect
-      ? this.selected
-      : [this.selected];
+    const valueToEmit = this.data?.isMultiSelect ? this.selected : [this.selected];
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data.key;
       this.globalFilterService.updateFilterSelection(
         this.data.key,
         valueToEmit,
-        this.data?.isQueryParam
+        this.data?.isQueryParam,
       );
     }
 
@@ -168,16 +156,14 @@ export class GlobalDropdownComponent
     this.onChangeFn(this.selected);
     this.onTouchedFn();
 
-    const valueToEmit = this.data?.isMultiSelect
-      ? this.selected
-      : [this.selected];
+    const valueToEmit = this.data?.isMultiSelect ? this.selected : [this.selected];
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data?.key;
       this.globalFilterService.updateFilterSelection(
         this.data?.key,
         valueToEmit,
-        this.data?.isQueryParam
+        this.data?.isQueryParam,
       );
     }
 
@@ -188,7 +174,7 @@ export class GlobalDropdownComponent
     if (!this.data?.isMultiSelect) {
       if (this.selected === item) {
         // Unselect if same item clicked again
-         this.selected = [];
+        this.selected = [];
         this.onChangeFn(this.selected);
         this.onTouchedFn();
 
@@ -199,7 +185,7 @@ export class GlobalDropdownComponent
           this.globalFilterService.updateFilterSelection(
             this.data.key,
             valueToEmit,
-            this.data?.isQueryParam
+            this.data?.isQueryParam,
           );
         }
 
@@ -214,8 +200,8 @@ export class GlobalDropdownComponent
   }
 
   onDropdownClose() {
-  this.searchCtrl.setValue('', { emitEvent: true }); // clears input
-}
+    this.searchCtrl.setValue('', { emitEvent: true }); // clears input
+  }
 
   writeValue(value: any): void {
     // this.selected = value ?? (this.data?.isMultiSelect ? [] : '');
@@ -231,7 +217,7 @@ export class GlobalDropdownComponent
   }
 
   setDisabledState?(isDisabled: boolean): void {}
-    ngOnDestroy(): void {
+  ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
   }

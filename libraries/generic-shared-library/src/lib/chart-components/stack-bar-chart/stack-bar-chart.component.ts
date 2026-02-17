@@ -53,7 +53,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
       this.initChart(this.data.data);
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
-      this.configService.getConfig(this.data.apiUrl, filters).subscribe({
+      this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
         next: (res) => this.initChart(res?.data || res),
         error: () => this.myChart.hideLoading(),
       });
