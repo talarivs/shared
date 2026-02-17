@@ -7,7 +7,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
   imports: [],
   standalone: true,
   templateUrl: './bubble-chart.component.html',
-  styleUrl: './bubble-chart.component.scss'
+  styleUrl: './bubble-chart.component.scss',
 })
 export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
@@ -15,8 +15,8 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
-   ) {
+    protected globalFilterService: GlobalFilterService,
+  ) {
     this.globalFilterService.filter$.subscribe((filters: {}) => {
       if (Object.keys(filters).length !== 0) {
         this.loadAndRenderChart(filters);
@@ -38,19 +38,18 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, filters).subscribe({
+    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         this.renderChart(res?.data);
         this.addResizeListener();
       },
       error: () => {
         this.myChart.showLoading();
-      }
+      },
     });
   }
 
   protected renderChart(chartData?: { points: any[] }): void {
-
     const option = {
       tooltip: {
         trigger: 'item',
@@ -62,15 +61,15 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           Life Expectancy: ${lifeExp}<br/>
           Population: ${pop}
         `;
-        }
+        },
       },
       xAxis: {
         scale: true,
-        min: 0
+        min: 0,
       },
       yAxis: {
         scale: true,
-        min: 60
+        min: 60,
       },
       series: [
         {
@@ -84,12 +83,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
             label: {
               show: true,
               formatter: (param: any) => param.data[3],
-              position: 'top'
-            }
+              position: 'top',
+            },
           },
-          itemStyle: { color: '#5470C6' }
-        }
-      ]
+          itemStyle: { color: '#5470C6' },
+        },
+      ],
     };
 
     this.myChart.setOption(option);
@@ -97,7 +96,6 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       this.myChart.hideLoading();
     }, 1000);
   }
-
 
   protected addResizeListener(): void {
     window.addEventListener('resize', this.resizeChart);

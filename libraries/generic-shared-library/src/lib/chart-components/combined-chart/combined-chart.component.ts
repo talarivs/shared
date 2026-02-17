@@ -30,8 +30,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
-  ) { }
+    protected globalFilterService: GlobalFilterService,
+  ) {}
 
   ngAfterViewInit(): void {
     this.filterSub = this.globalFilterService.filter$
@@ -53,17 +53,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
     this.configService
-      .getConfig(this.data.apiUrl, {
+      .getConfig(this.data.apiUrl, this.data, {
         ...filters,
         useQueryParams: this.data?.useQueryParams || false,
       })
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe({
         next: (res: any) => {
-          this.renderChart(
-            res?.data ?? '',
-            filters?.queryParams?.button?.[0] ?? ''
-          );
+          this.renderChart(res?.data ?? '', filters?.queryParams?.button?.[0] ?? '');
           this.addResizeListener();
         },
         error: () => {
@@ -79,9 +76,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     this.data.chartConfig.forEach((cfg: any, index: number) => {
       if (cfg.type === 'scatter') {
         const rawSeries = chartData[`series${index + 1}`];
-        const seriesData = Array.isArray(rawSeries)
-          ? rawSeries
-          : rawSeries?.value ?? [];
+        const seriesData = Array.isArray(rawSeries) ? rawSeries : (rawSeries?.value ?? []);
         // uniqueBubbles = [
         //   ...new Set(seriesData.map((item: any) => item[cfg.bubbleColor])),
         // ];
@@ -99,9 +94,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
       config = cfg;
       const name = cfg.name || `Series ${index + 1}`;
       const rawSeries = chartData[`series${index + 1}`];
-      const data = Array.isArray(rawSeries)
-        ? rawSeries
-        : rawSeries?.value ?? [];
+      const data = Array.isArray(rawSeries) ? rawSeries : (rawSeries?.value ?? []);
       switch (cfg.type) {
         case 'line':
           return {
@@ -148,18 +141,20 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
               selectedMode: 'single',
               select: {
                 itemStyle: {
-                  "borderWidth": 2,
-                  "borderColor": "black"
-                }
+                  borderWidth: 2,
+                  borderColor: 'black',
+                },
               },
-              "emphasis": {
-                "itemStyle": {
-                  "borderWidth": 2,
-                  "borderColor": "black"
-                }
+              emphasis: {
+                itemStyle: {
+                  borderWidth: 2,
+                  borderColor: 'black',
+                },
               },
               symbolSize: (point: any) =>
-                groupData.length ? this.normalizeBubbleSize(point[2], minSizeValue, maxSizeValue) : 0,
+                groupData.length
+                  ? this.normalizeBubbleSize(point[2], minSizeValue, maxSizeValue)
+                  : 0,
               itemStyle: {
                 opacity: groupData.length ? 0.9 : 0,
                 color: {
@@ -189,8 +184,12 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       title: {
         text: view
-          ? view.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim()
-          : 'Filtered View', left: 'center',
+          ? view
+              .replace(/([A-Z])/g, ' $1')
+              .replace(/^./, (str) => str.toUpperCase())
+              .trim()
+          : 'Filtered View',
+        left: 'center',
         top: 20,
         textStyle: {
           fontSize: 14,
@@ -214,47 +213,47 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         // bottom: 40,
         textStyle: {
           fontSize: 11,
-        }
+        },
       },
 
       tooltip: {
-          trigger: 'item',
-          confine: false,
-          position: (
-            point: [number, number],
-            params: any,
-            dom: HTMLElement,
-            rect: any,
-            size: { viewSize: number[]; contentSize: number[] }
-          ) => {
-            const [x, y] = point;
-            const viewWidth = size.viewSize[0];
-            const viewHeight = size.viewSize[1];
-            const boxWidth = size.contentSize[0];
-            const boxHeight = size.contentSize[1];
+        trigger: 'item',
+        confine: false,
+        position: (
+          point: [number, number],
+          params: any,
+          dom: HTMLElement,
+          rect: any,
+          size: { viewSize: number[]; contentSize: number[] },
+        ) => {
+          const [x, y] = point;
+          const viewWidth = size.viewSize[0];
+          const viewHeight = size.viewSize[1];
+          const boxWidth = size.contentSize[0];
+          const boxHeight = size.contentSize[1];
 
-            let posX = x + 20;
-            let posY = y + 20;
+          let posX = x + 20;
+          let posY = y + 20;
 
-            // Prevent bottom overflow
-            if (posY + boxHeight > viewHeight) {
-              posY = y - boxHeight - 20;
-            }
-            // Prevent right overflow
-            // if (posX + boxWidth > viewWidth) {
-            //   posX = x - boxWidth - 20;
-            // }
-            // //  Prevent left overflow
-            // if (posX < 0) {
-            //   posX = 10; // small padding from left edge
-            // }
-            //  Prevent top overflow
-            if (posY < 0) {
-              posY = 10; // small padding from top edge
-            }
+          // Prevent bottom overflow
+          if (posY + boxHeight > viewHeight) {
+            posY = y - boxHeight - 20;
+          }
+          // Prevent right overflow
+          // if (posX + boxWidth > viewWidth) {
+          //   posX = x - boxWidth - 20;
+          // }
+          // //  Prevent left overflow
+          // if (posX < 0) {
+          //   posX = 10; // small padding from left edge
+          // }
+          //  Prevent top overflow
+          if (posY < 0) {
+            posY = 10; // small padding from top edge
+          }
 
-            return [posX, posY];
-          },
+          return [posX, posY];
+        },
         formatter: (params: any) => {
           if (!config || config.tooltip !== 'custom') {
             return `${params.seriesName}<br/>${params.name}: ${params.value}`;
@@ -279,12 +278,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   <div style="flex: 1;">${params.data.certification || '-'}</div>
   <div style="flex: 1;">${params.data.volumes || '-'}</div>
   <div style="flex: 1;">
-    ${params.data.impact != null
-              ? Number(params.data.impact).toLocaleString('en-US', {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0,
-              })
-              : '-'}
+    ${
+      params.data.impact != null
+        ? Number(params.data.impact).toLocaleString('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          })
+        : '-'
+    }
   </div>
 </div>
 
@@ -298,7 +299,6 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 </div>
 
 `;
-
         },
       },
 
@@ -318,8 +318,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         splitLine: {
           lineStyle: {
             type: 'dotted',
-          }
-        }
+          },
+        },
       },
       yAxis: {
         type: 'value',
@@ -343,8 +343,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         splitLine: {
           lineStyle: {
             type: 'dotted',
-          }
-        }
+          },
+        },
       },
       series: series.flat(),
       dataZoom: [
@@ -402,14 +402,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           [params.data.customer_spec],
           false,
           this.widgetId,
-          false
+          false,
         );
         this.globalFilterService.updateFilterSelection(
           'id',
           [params.data.id],
           false,
           this.widgetId,
-          true
+          true,
         );
       }
     });
@@ -440,7 +440,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     maxValue: number,
     minSize = 5,
     maxSize = 40,
-    scaleExponent = 0.5 // 0.5 = square root, <1 flattens, >1 exaggerates
+    scaleExponent = 0.5, // 0.5 = square root, <1 flattens, >1 exaggerates
   ): number {
     if (!value || maxValue === minValue) return (minSize + maxSize) / 2;
 
@@ -465,16 +465,19 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     const chart = echarts.init(container);
     const maxChange = Math.max(data.priceChange, data.price_change_2);
 
-
     const option = {
       legend: {
         data: [
-          'Current ESP', 'Proposed ESP', 'ESP Price Change %',
-          'Current Spec Price', 'Proposed Spec Price', 'Spec Price Change %'
+          'Current ESP',
+          'Proposed ESP',
+          'ESP Price Change %',
+          'Current Spec Price',
+          'Proposed Spec Price',
+          'Spec Price Change %',
         ],
         top: 0,
         left: 2,
-        textStyle: { fontSize: 10 }
+        textStyle: { fontSize: 10 },
       },
       grid: {
         top: 80,
@@ -491,8 +494,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         nameGap: 30,
         nameTextStyle: {
           fontSize: 14,
-          fontWeight: 'bold'
-        }
+          fontWeight: 'bold',
+        },
       },
       yAxis: [
         {
@@ -501,7 +504,6 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           position: 'left',
           splitLine: { show: false },
           axisLabel: { formatter: (v: number) => (v >= 1000 ? v / 1000 + 'K' : v) },
-
         },
         {
           type: 'value',
@@ -514,11 +516,13 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             formatter: (params: any) => `${Number(params.value).toFixed(1)}%`,
-            position: 'top', fontSize: 10, backgroundColor: '#ccc',
+            position: 'top',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
-        }
+          },
+        },
       ],
       series: [
         // Group 1
@@ -530,14 +534,15 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           itemStyle: { color: '#1E90FF' },
           barGap: 0,
           label: {
-            show: true, position: 'top',
+            show: true,
+            position: 'top',
             // formatter: (params: any) => `${Math.round(params.value[1])}`,
             formatter: (params: any) => formatStatOneDecimal(params.value[1]),
-            fontSize: 10, backgroundColor: '#ccc',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
-
+          },
         },
         {
           name: 'Proposed ESP',
@@ -547,13 +552,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           data: [[2.4, data.maxPrice]],
           itemStyle: { color: '#00008B' },
           label: {
-            show: true, position: 'top',
+            show: true,
+            position: 'top',
             formatter: (params: any) => formatStatOneDecimal(params.value[1]),
-            fontSize: 10, backgroundColor: '#ccc',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
-
+          },
         },
         {
           name: 'ESP Price Change %',
@@ -565,10 +571,12 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             formatter: (params: any) => `${Number(params.value[1]).toFixed(1)}%`,
-            position: 'top', fontSize: 10, backgroundColor: '#ccc',
+            position: 'top',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
+          },
         },
 
         // Group 2
@@ -580,13 +588,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           data: [[3, data.current_spec_price_with_dbu_upfits]],
           itemStyle: { color: '#BFC59B' },
           label: {
-            show: true, position: 'top',
+            show: true,
+            position: 'top',
             formatter: (params: any) => formatStatOneDecimal(params.value[1]),
-            fontSize: 10, backgroundColor: '#ccc',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
-
+          },
         },
         {
           name: 'Proposed Spec Price',
@@ -596,13 +605,14 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           data: [[3, data.proposed_spec_price_with_dbu_upfits]],
           itemStyle: { color: '#595F37' },
           label: {
-            show: true, position: 'top',
+            show: true,
+            position: 'top',
             formatter: (params: any) => formatStatOneDecimal(params.value[1]),
-            fontSize: 10, backgroundColor: '#ccc',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
-
+          },
         },
         {
           name: 'Spec Price Change %',
@@ -614,14 +624,15 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             formatter: (params: any) => `${Number(params.value[1]).toFixed(1)}%`,
-            position: 'top', fontSize: 10, backgroundColor: '#ccc',
+            position: 'top',
+            fontSize: 10,
+            backgroundColor: '#ccc',
             borderRadius: 4,
             padding: [2, 6],
-          }
-        }
-      ]
+          },
+        },
+      ],
     };
-
 
     chart.setOption(option);
   }

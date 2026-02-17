@@ -42,7 +42,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, filters).subscribe({
+    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         this.renderChart(res?.data);
         this.addResizeListener();
