@@ -149,7 +149,12 @@ export class ConfigService {
     return params;
   }
 
-  getConfig(url: string, filters?: any, method = 'post', isTable = false): Observable<any> {
+  getConfig(url: string, data?: any, filters?: any, method = 'post', isTable = false): Observable<any> {
+    // For local asset URLs, use simple GET request (no payload needed)
+    if (url.startsWith('assets') || url.startsWith('/assets')) {
+      return this.http.get<any>(url).pipe(map((res) => this.unwrapResponse(res)));
+    }
+
     const useQueryParams = filters?.useQueryParams === true;
 
     if (filters && 'useQueryParams' in filters) {
@@ -157,29 +162,29 @@ export class ConfigService {
     }
 
     // Generic Payload Logic (adapted from getApi)
+    // Use optional chaining to safely access data properties
     const payload = {
       requestData: {
         ...(filters?.requestParams || {}),
       },
       responseList: [],
-      entity: 'default_entity',
-      workflowId: 'default_workflow',
+      entity: data?.entity || 'default_entity',
+      workflowId: data?.workflow || 'default_workflow',
       endpoints: [
         {
-          functionName: 'DefaultService',
+          functionName: data?.functioName || 'DefaultService',
           version: '1.0',
         },
       ],
       communicationType: 'rest',
-      version: '1.0',
+      version: data?.version || '1.0',
     };
-
     const queryParams = useQueryParams
       ? this.buildQueryParams(filters?.queryParams || {})
       : new HttpParams();
 
     if (!!isTable) {
-      // Logic for table specific filtering (retained but adapted if needed?
+      // Logic for table specific filtering (retained but adapted if needed)
       // The original code modified payload.filter.where.
       // The new payload doesn't HAVE payload.filter.where.
       // So this logic is now broken or needs to be removed/adapted.
@@ -348,7 +353,10 @@ export class ConfigService {
 
   protected unwrapResponse(response: any): any {
     if (response?.responseList?.length > 0) {
-      return response.responseList[0];
+      const firstItem = response.responseList[0];
+      if (firstItem?.data?.length > 0) {
+        return firstItem.data[0];
+      }
     }
     return response;
   }
