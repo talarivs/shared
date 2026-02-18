@@ -169,6 +169,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const showYAxisLabels = config.showYAxisLabels !== false;
     const stackType = config?.stackType || 'normal';
     const stackOrder = config?.stackOrder || 'desc'; // 'desc' = largest on top (default), 'asc' = smallest on top
+    const seriesOrder: string[] = config?.seriesOrder || []; // Manual series order - if provided, overrides stackOrder
 
     // Position-based colors for cross-chart color consistency
     // If provided, colors are assigned by index (same index = same color across all charts)
@@ -254,9 +255,33 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       }));
     }
 
-    // Sort series by total value based on stackOrder config using utility
-    // 'desc' (default): largest values at top of stack, 'asc': smallest on top
-    const sortedSeriesData = sortSeriesByTotal(seriesData, stackOrder === 'desc' ? 'asc' : 'desc');
+    // Sort series based on configuration:
+    // 1. If seriesOrder is provided, use that exact manual order (overrides stackOrder)
+    // 2. Otherwise, sort by total value using stackOrder ('desc' = largest on top, 'asc' = smallest on top)
+    let sortedSeriesData: any[];
+
+    if (seriesOrder.length > 0) {
+      // Manual order provided - sort series according to seriesOrder array
+      // Series not in seriesOrder will be appended at the end in their original order
+      sortedSeriesData = [...seriesData].sort((a, b) => {
+        const indexA = seriesOrder.indexOf(a.name);
+        const indexB = seriesOrder.indexOf(b.name);
+
+        // Both in seriesOrder: sort by their position in the array
+        if (indexA !== -1 && indexB !== -1) {
+          return indexA - indexB;
+        }
+        // Only A is in seriesOrder: A comes first
+        if (indexA !== -1) return -1;
+        // Only B is in seriesOrder: B comes first
+        if (indexB !== -1) return 1;
+        // Neither in seriesOrder: maintain original order
+        return 0;
+      });
+    } else {
+      // No manual order - use value-based sorting (existing functionality)
+      sortedSeriesData = sortSeriesByTotal(seriesData, stackOrder === 'desc' ? 'asc' : 'desc');
+    }
 
     // CRITICAL: Store all series names for legend sync (DO NOT CHANGE)
     this.allSeriesNames = sortedSeriesData.map((s) => s.name);
