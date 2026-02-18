@@ -4,7 +4,12 @@ import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
-import { roundToNearestInteger, formatDecimalWithCommas, formatStat, formatStatOneDecimal } from '../../utils/format.utils';
+import {
+  roundToNearestInteger,
+  formatDecimalWithCommas,
+  formatStat,
+  formatStatOneDecimal,
+} from '../../utils/format.utils';
 import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } from 'rxjs';
 
 @Component({
@@ -12,7 +17,7 @@ import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } fro
   standalone: true,
   imports: [CommonModule, DataErrorComponent],
   templateUrl: './line-column-chart.component.html',
-  styleUrl: './line-column-chart.component.scss'
+  styleUrl: './line-column-chart.component.scss',
 })
 export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
@@ -29,14 +34,14 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
-    protected renderer: Renderer2
-  ) { }
+    protected renderer: Renderer2,
+  ) {}
 
   ngAfterViewInit(): void {
     this.globalFilterService.filter$
       .pipe(
         takeUntil(this.unSubscribe$),
-        switchMap((filters) => this.loadAndRenderChart(filters))
+        switchMap((filters) => this.loadAndRenderChart(filters)),
       )
       .subscribe({
         next: (res: any) => {
@@ -47,8 +52,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
           // Handle empty or invalid data
           const isEmpty =
-            !this.chartData ||
-            !this.resolvePath(this.chartData, this.data.xAxis)?.length;
+            !this.chartData || !this.resolvePath(this.chartData, this.data.xAxis)?.length;
 
           if (isEmpty) {
             this.hasError = true;
@@ -67,7 +71,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           this.errorMessage = 'No Data available for the chart.';
           this.myChart?.clear();
           this.myChart.hideLoading();
-        }
+        },
       });
   }
 
@@ -86,27 +90,28 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     // Add customer_spec from dropdown to requestParams
     const selectedFilters = this.globalFilterService.getCurrentFilters();
 
-    let customerSpecValue = selectedFilters.requestParams?.customer_spec || selectedFilters.queryParams?.customer_spec;
-
+    let customerSpecValue =
+      selectedFilters.requestParams?.customer_spec || selectedFilters.queryParams?.customer_spec;
 
     // Fallback to ensure customer_spec is set if configured as default
     if (!customerSpecValue && this.data && this.data.config && this.data.config.content) {
-      const customerSpecConfig = this.data.config.content.find((item: any) => item.key === 'customer_spec');
-      if (customerSpecConfig?.isfirstOptionDefault && selectedFilters.options?.['customer_spec']?.length > 0) {
+      const customerSpecConfig = this.data.config.content.find(
+        (item: any) => item.key === 'customer_spec',
+      );
+      if (
+        customerSpecConfig?.isfirstOptionDefault &&
+        selectedFilters.options?.['customer_spec']?.length > 0
+      ) {
         customerSpecValue = selectedFilters.options['customer_spec'][0];
-
       }
     }
 
     if (customerSpecValue) {
       this.currentFilters.requestParams = {
         ...this.currentFilters.requestParams,
-        customer_spec: customerSpecValue
+        customer_spec: customerSpecValue,
       };
     }
-
-
-
 
     // added logic for submit button on chart api trigger send alloptions list in Payload
 
@@ -130,34 +135,36 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     if (isTriggeredByListener && Array.isArray(this.data?.sendAllOptionsField)) {
       this.data?.sendAllOptionsField.forEach((field: string) => {
         // get list from global dropdown
-        const allOptions = this.globalFilterService.dropdownOptions?.[field] || selectedFilters?.options?.[field];
+        const allOptions =
+          this.globalFilterService.dropdownOptions?.[field] || selectedFilters?.options?.[field];
 
         if (Array.isArray(allOptions) && !!allOptions.length) {
           const normalized = allOptions.map((opt: any) => {
             if (opt == null) return opt;
-            return (typeof opt === 'object') ? (opt.value ?? opt.key ?? opt.id ?? opt) : opt;
+            return typeof opt === 'object' ? (opt.value ?? opt.key ?? opt.id ?? opt) : opt;
           });
 
           this.currentFilters.requestParams = {
             ...(this.currentFilters.requestParams || {}),
-            [field]: normalized
+            [field]: normalized,
           };
         }
       });
-    }
-    else {
+    } else {
       //  use currently selected single value existing behavior
-      const customerSpecValue = selectedFilters.requestParams?.customer_spec || selectedFilters.queryParams?.customer_spec;
+      const customerSpecValue =
+        selectedFilters.requestParams?.customer_spec || selectedFilters.queryParams?.customer_spec;
       if (customerSpecValue) {
         this.currentFilters.requestParams = {
           ...(this.currentFilters.requestParams || {}),
-          customer_spec: customerSpecValue
+          customer_spec: customerSpecValue,
         };
       }
     }
 
-    return this.configService.getConfig(this.data.apiUrl, this.currentFilters)
-      .pipe(takeUntil(this.unSubscribe$))
+    return this.configService
+      .getConfig(this.data.apiUrl, this.data, this.currentFilters)
+      .pipe(takeUntil(this.unSubscribe$));
   }
 
   protected renderChart(fullData: any): void {
@@ -168,7 +175,11 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const lineData = this.resolvePath(fullData, this.data.lineSeries) || [];
 
     if (!Array.isArray(barData) || !Array.isArray(lineData) || !Array.isArray(xAxisData)) {
-      console.error('Invalid or missing data for chart rendering:', { xAxisData, barData, lineData });
+      console.error('Invalid or missing data for chart rendering:', {
+        xAxisData,
+        barData,
+        lineData,
+      });
       return;
     }
 
@@ -180,16 +191,14 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const maxBarValue = Math.max(...lineData);
     const defaultMax = 10;
 
-    const rightAxisMax =
-      maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
-
+    const rightAxisMax = maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
 
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         formatter: ((params: any[]) => {
-          const items = params.map(p => {
+          const items = params.map((p) => {
             const isPercentage = p.seriesName.includes('%');
             const formattedValue = isPercentage
               ? formatStat(p.value, '%')
@@ -197,17 +206,17 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
             return `${p.seriesName}: ${formattedValue}`;
           });
           return items.join('<br/>');
-        }) as echarts.TooltipComponentOption['formatter']
+        }) as echarts.TooltipComponentOption['formatter'],
       },
       legend: {
-        data: this.data.seriesNames || []
+        data: this.data.seriesNames || [],
       },
       xAxis: {
         type: 'category',
         data: xAxisData,
         splitLine: { show: false },
         axisLine: { show: true },
-        axisTick: { show: true }
+        axisTick: { show: true },
       },
       yAxis: [
         {
@@ -218,8 +227,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => formatStat(value)
-          }
+            formatter: (value: number) => formatStat(value),
+          },
         },
         {
           type: 'value',
@@ -231,9 +240,9 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => `${Math.round(value)}`
-          }
-        }
+            formatter: (value: number) => `${Math.round(value)}`,
+          },
+        },
       ],
       series: [
         {
@@ -245,9 +254,9 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             position: 'top',
-            formatter: (params: any) => `${formatStatOneDecimal(+params.value).toLocaleString()}`
+            formatter: (params: any) => `${formatStatOneDecimal(+params.value).toLocaleString()}`,
           },
-          barWidth: '40%'
+          barWidth: '40%',
         },
         {
           name: this.data.seriesNames?.[1] || 'Line Series',
@@ -258,10 +267,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           symbolSize: 10,
           lineStyle: {
             color: this.data.lineColor || '#004d00',
-            width: 2
+            width: 2,
           },
           itemStyle: {
-            color: this.data.lineColor || '#004d00'
+            color: this.data.lineColor || '#004d00',
           },
           label: {
             show: true,
@@ -270,10 +279,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
             padding: [2, 4],
             borderRadius: 4,
             color: this.data.lineColor || '#004d00',
-            formatter: (params: any) => formatStat(params.value, '%')
-          }
-        }
-      ]
+            formatter: (params: any) => formatStat(params.value, '%'),
+          },
+        },
+      ],
     };
 
     this.myChart.setOption(option);
@@ -291,7 +300,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       editableLineValues: this.data.editableLineValues,
       editable: this.editable[params.dataIndex],
       currentInput: !!this.currentInput,
-      dataIndex: params.dataIndex
+      dataIndex: params.dataIndex,
     });
 
     // Only allow editing if editableLineValues is true and the data point is editable
@@ -299,7 +308,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       console.warn('Editing blocked:', {
         editableLineValues: this.data.editableLineValues,
         editable: this.editable[params.dataIndex],
-        currentInput: !!this.currentInput
+        currentInput: !!this.currentInput,
       });
       return;
     }
@@ -310,7 +319,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const pointInPixel = this.myChart.convertToPixel({ seriesIndex: 1 }, [params.dataIndex, params.value]);
+    const pointInPixel = this.myChart.convertToPixel({ seriesIndex: 1 }, [
+      params.dataIndex,
+      params.value,
+    ]);
     if (!pointInPixel) {
       console.error('Failed to convert to pixel coordinates');
       return;
@@ -343,14 +355,15 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const saveValue = () => {
       if (this.currentInput && this.currentDataIndex !== null) {
         const newValue = parseFloat(this.currentInput.value);
-        if (!isNaN(newValue) && newValue !== originalValue) { // Only proceed if value has changed
+        if (!isNaN(newValue) && newValue !== originalValue) {
+          // Only proceed if value has changed
           // Create barValues with only the edited bar
           const barValues: { [key: string]: number } = {};
           barValues[`bar${this.currentDataIndex}`] = newValue;
 
           // Filter out existing bar parameters (bar1, bar2, bar3) from currentFilters
           const nonBarParams = Object.keys(this.currentFilters.queryParams || {})
-            .filter(key => !key.startsWith('bar'))
+            .filter((key) => !key.startsWith('bar'))
             .reduce((obj: any, key) => {
               obj[key] = this.currentFilters.queryParams[key];
               return obj;
@@ -359,24 +372,29 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           // Combine non-bar query parameters with the edited bar
           const queryParams = {
             ...nonBarParams,
-            ...barValues
+            ...barValues,
           };
 
           // Add customer_spec from dropdown to requestParams
           const selectedFilters = this.globalFilterService.getCurrentFilters();
-          const customerSpecValue = selectedFilters.requestParams?.customer_spec || selectedFilters.queryParams?.customer_spec;
-          const requestParams = customerSpecValue ? { customer_spec: customerSpecValue } : this.currentFilters.requestParams || {};
+          const customerSpecValue =
+            selectedFilters.requestParams?.customer_spec ||
+            selectedFilters.queryParams?.customer_spec;
+          const requestParams = customerSpecValue
+            ? { customer_spec: customerSpecValue }
+            : this.currentFilters.requestParams || {};
 
           // Prepare filters object for ConfigService
           const filters = {
             queryParams,
             useQueryParams: true,
-            requestParams
+            requestParams,
           };
           console.log('Sending Filters:', filters);
 
           // Make API call to update data
-          this.configService.getConfig(this.data.apiUrl, filters)
+          this.configService
+            .getConfig(this.data.apiUrl, this.data, filters)
             .pipe(takeUntil(this.unSubscribe$))
             .subscribe({
               next: (res: any) => {
@@ -392,7 +410,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
                 this.hasError = true;
                 this.errorMessage = 'Failed to update value. Please try again.';
                 this.removeInput();
-              }
+              },
             });
         } else {
           if (isNaN(newValue)) {

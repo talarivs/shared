@@ -8,7 +8,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
   selector: 'app-stacked-area-chart',
   imports: [],
   templateUrl: './stacked-area-chart.component.html',
-  styleUrl: './stacked-area-chart.component.scss'
+  styleUrl: './stacked-area-chart.component.scss',
 })
 export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
@@ -17,8 +17,8 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
- ) {
+    protected globalFilterService: GlobalFilterService,
+  ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
         this.loadAndRenderChart(filters);
@@ -40,17 +40,16 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, filters).subscribe({
+    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         this.renderChart(res?.data);
         this.addResizeListener();
       },
       error: () => {
         this.myChart.showLoading();
-      }
+      },
     });
   }
-
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
     const series = chartData?.series.map((s: any) => ({
@@ -59,30 +58,30 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       stack: s.stack || 'Total',
       areaStyle: s.areaStyle || {},
       emphasis: { focus: 'series' },
-      data: s.value
+      data: s.value,
     }));
 
     const option = {
       tooltip: {
-        trigger: 'axis'
+        trigger: 'axis',
       },
       legend: {
-        data: series?.map(s => s.name)
+        data: series?.map((s) => s.name),
       },
       grid: {
         left: '3%',
         right: '4%',
         bottom: '3%',
-        containLabel: true
+        containLabel: true,
       },
       xAxis: {
         type: 'category',
         boundaryGap: false,
       },
       yAxis: {
-        type: 'value'
+        type: 'value',
       },
-      series
+      series,
     };
 
     this.myChart.setOption(option);

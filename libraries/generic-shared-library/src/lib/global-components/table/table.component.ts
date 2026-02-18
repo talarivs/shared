@@ -12,12 +12,7 @@ import { CustomPayloadService } from '../../../../../../../../projects/my-app/sr
 
 @Component({
   selector: 'app-table',
-  imports: [
-    MatTableModule,
-    CommonModule,
-    MatProgressSpinnerModule,
-    PaginatorComponent,
-  ],
+  imports: [MatTableModule, CommonModule, MatProgressSpinnerModule, PaginatorComponent],
   standalone: true,
   templateUrl: './table.component.html',
   styleUrl: './table.component.scss',
@@ -48,18 +43,19 @@ export class TableComponent implements AfterViewInit {
 
   constructor(
     private configService: CustomPayloadService,
-    private globalFilterService: GlobalFilterService
+    private globalFilterService: GlobalFilterService,
   ) {}
 
   ngAfterViewInit(): void {
     //  this.loadAndRenderChart();
     this.globalFilterService.filter$
-      .pipe(takeUntil(this.unSubscribe$),
-      debounceTime(2000), // added debounce 
+      .pipe(
+        takeUntil(this.unSubscribe$),
+        debounceTime(2000), // added debounce
         tap(() => {
           this.isLoading = true; // Start loader
         }),
-        switchMap((filters) => this.loadAndRenderChart(filters))
+        switchMap((filters) => this.loadAndRenderChart(filters)),
       )
       .subscribe({
         next: (res: any) => {
@@ -79,21 +75,16 @@ export class TableComponent implements AfterViewInit {
             this.setPagedData();
           }
 
-          this.displayedColumns =
-            this.data?.headerColumns?.map((col: any) => col.key) || [];
+          this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
           this.columnLabels = Object.fromEntries(
-            this.data?.headerColumns?.map((col: any) => [col.key, col.label]) ||
-              []
+            this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
           );
 
           // Initialize pagination
           // this.pageIndex = 0;
           // this.setPagedData();
           setTimeout(() => {
-               this.paginatorComp?.updatePagination(
-              this.dataSource.length,
-              this.pageIndex
-            );
+            this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex);
           }, 200);
         },
         error: (err) => {
@@ -122,37 +113,36 @@ export class TableComponent implements AfterViewInit {
   }
 
   filterByLegend(legendType: string | null): void {
-  console.log('Clicked legendType:', legendType);
-  console.log('Active legend before click:', this.activeLegend);
+    console.log('Clicked legendType:', legendType);
+    console.log('Active legend before click:', this.activeLegend);
 
-  if (this.activeLegend === legendType) {
-    console.log('Same legend clicked again. Resetting filter.');
-    this.activeLegend = null;
-    this.dataSource = [...this.originalDataSource];
-  } else {
-    this.activeLegend = legendType;
-    if (legendType) {
-      console.log('Filtering data for legendType:', legendType);
-      const filteredData = this.originalDataSource.filter(
-  (row) =>
-    (row.option_impact_drivers || '').trim().toLowerCase() ===
-    (legendType || '').trim().toLowerCase()
-);
-
-      console.log('Filtered data:', filteredData);
-      this.dataSource = filteredData;
-    } else {
-      console.log('LegendType is null, resetting dataSource to original.');
+    if (this.activeLegend === legendType) {
+      console.log('Same legend clicked again. Resetting filter.');
+      this.activeLegend = null;
       this.dataSource = [...this.originalDataSource];
+    } else {
+      this.activeLegend = legendType;
+      if (legendType) {
+        console.log('Filtering data for legendType:', legendType);
+        const filteredData = this.originalDataSource.filter(
+          (row) =>
+            (row.option_impact_drivers || '').trim().toLowerCase() ===
+            (legendType || '').trim().toLowerCase(),
+        );
+
+        console.log('Filtered data:', filteredData);
+        this.dataSource = filteredData;
+      } else {
+        console.log('LegendType is null, resetting dataSource to original.');
+        this.dataSource = [...this.originalDataSource];
+      }
     }
+
+    console.log('DataSource after filtering:', this.dataSource);
+    this.pageIndex = 0;
+    this.setPagedData();
+    this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex);
   }
-
-  console.log('DataSource after filtering:', this.dataSource);
-  this.pageIndex = 0;
-  this.setPagedData();
-  this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex);
-}
-
 
   ngOnDestroy(): void {
     this.unSubscribe$.next();

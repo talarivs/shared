@@ -1,6 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -20,14 +26,14 @@ import { formatDecimalWithCommas } from '../../utils/format.utils';
     MatButtonModule,
     MatInputModule,
     MatProgressSpinnerModule,
-    MatTooltipModule
+    MatTooltipModule,
   ],
   templateUrl: './editable-table.component.html',
-  styleUrl: './editable-table.component.scss'
+  styleUrl: './editable-table.component.scss',
 })
 export class EditableTableComponent {
   @Input() data!: any;
-  years: any=[];
+  years: any = [];
 
   @Input() set widgetId(val: string) {
     this._widgetId = val;
@@ -54,12 +60,12 @@ export class EditableTableComponent {
   protected currentFilters: any = {};
   protected lastEditedYear: string | null = null;
   protected originalPercentages: { [key: string]: number } = {};
-  protected editedYears = new Set<string>(); // keeps track of edited years in opportunity  
+  protected editedYears = new Set<string>(); // keeps track of edited years in opportunity
 
   constructor(
     protected fb: FormBuilder,
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
+    protected globalFilterService: GlobalFilterService,
   ) {
     this.form = this.fb.group({});
   }
@@ -67,18 +73,18 @@ export class EditableTableComponent {
   ngOnInit(): void {
     this.initForm();
     this.globalFilterService.filter$
-      .pipe(takeUntil(this.unSubscribe$),
-      switchMap((filters) => {
-        this.currentFilters = filters;
-        const isSelfUpdate = filters?.widgetId === this.widgetId;
-        const isSliderFilter = filters?.queryParams?.slider_range;
-        if (isSelfUpdate && !isSliderFilter) {
-          return;
-        }
-       return this.fetchData(filters);
-          
-      })
-    )
+      .pipe(
+        takeUntil(this.unSubscribe$),
+        switchMap((filters) => {
+          this.currentFilters = filters;
+          const isSelfUpdate = filters?.widgetId === this.widgetId;
+          const isSliderFilter = filters?.queryParams?.slider_range;
+          if (isSelfUpdate && !isSliderFilter) {
+            return;
+          }
+          return this.fetchData(filters);
+        }),
+      )
 
       .subscribe({
         next: (res: any) => {
@@ -92,7 +98,6 @@ export class EditableTableComponent {
         },
       });
   }
-
 
   initForm(): void {
     if (this.data?.fields) {
@@ -128,8 +133,9 @@ export class EditableTableComponent {
       queryParams: queryParamsWithoutWidget,
       useQueryParams: this.data?.useQueryParams || false,
     };
-    return this.configService.getConfig(this.data.submitApiUrl, finalPayload)
-      .pipe(takeUntil(this.unSubscribe$))
+    return this.configService
+      .getConfig(this.data.submitApiUrl, this.data, finalPayload)
+      .pipe(takeUntil(this.unSubscribe$));
   }
 
   protected updateFormWithApiResponse(res: any) {
@@ -137,7 +143,7 @@ export class EditableTableComponent {
     const priceList = res?.totalOpportunity?.priceList || [];
     const notesList = res?.totalOpportunity?.notesList || [];
     const editable = res?.totalOpportunity?.editable || [];
-    this.years=res?.totalOpportunity?.years;
+    this.years = res?.totalOpportunity?.years;
     this.yearRange.forEach((year, index) => {
       const opportunityKey = `opportunity_${year}`;
       const salesKey = `sales_${year}`;
@@ -165,13 +171,13 @@ export class EditableTableComponent {
 
       const editedKey = String(year - this.baseYear);
 
-      // set the newly edited year value in input 
+      // set the newly edited year value in input
       if (!this.editedYears.has(editedKey)) {
         this.form.get(opportunityKey)?.setValue(formattedValue, { emitEvent: false });
       }
       this.form.get(salesKey)?.setValue(priceList[year - this.baseYear] ?? '');
       this.form.get(notesKey)?.setValue(notesList[year - this.baseYear] ?? '');
-      
+
       const isEditable = editable[year - this.baseYear] !== false;
 
       this.form.get(notesKey)?.enable();
@@ -235,11 +241,11 @@ export class EditableTableComponent {
       ...cleanQueryParams,
       editedYear: editedKey,
       ...this.editedPercentage,
-      ...this.editedNotes
+      ...this.editedNotes,
     };
 
     this.configService
-      .getConfig(this.data.apiUrl, {
+      .getConfig(this.data.apiUrl, this.data, {
         ...this.currentFilters,
         queryParams,
         useQueryParams: true,
@@ -250,11 +256,9 @@ export class EditableTableComponent {
           this.editedYears.clear();
           this.updateFormWithApiResponse(res);
         },
-        error: (_err: any) => {
-        },
+        error: (_err: any) => {},
       });
   }
-
 
   onOpportunityEnter(year: number, event: Event) {
     this.onOpportunityChange(year);
@@ -262,7 +266,6 @@ export class EditableTableComponent {
   }
 
   onEnter(year: number, event: Event) {
-
     (event.target as HTMLElement).blur();
   }
   handleAction(actionKey: string) {
@@ -278,7 +281,7 @@ export class EditableTableComponent {
         break;
       case 'reset':
         this.onReset();
-      break;
+        break;
       case 'ComparisonView':
       case 'FilteredView':
         this.globalFilterService.updateFilterSelection('viewType', [actionKey], true);
@@ -297,7 +300,7 @@ export class EditableTableComponent {
       if (value !== '' && value !== null && !isNaN(value)) {
         const barKey = `bar${year - this.baseYear}`;
         newBarValues[barKey] = this.originalPercentages[controlName] ?? value;
-        //  newBarValues[barKey] = value;  
+        //  newBarValues[barKey] = value;
       }
 
       const notesControlName = `notes_${year}`;
@@ -314,7 +317,7 @@ export class EditableTableComponent {
     const queryParams = { ...cleanQueryParams, ...newBarValues };
 
     this.configService
-      .getConfig(this.data.submitApiUrl, {
+      .getConfig(this.data.submitApiUrl, this.data, {
         ...this.currentFilters,
         queryParams,
         useQueryParams: true,
@@ -340,7 +343,7 @@ export class EditableTableComponent {
   }
 
   onCancel() {
-    this.lastAction = null; 
+    this.lastAction = null;
     this.editedPercentage = {};
     this.lastEditedYear = null;
     // this.isValidationSuccessful = false;
@@ -349,7 +352,7 @@ export class EditableTableComponent {
         this.updateFormWithApiResponse(res);
         this.isLoading = false;
       },
-      error: (err:any) => {
+      error: (err: any) => {
         this.isLoading = false;
         this.errorMessage = 'Failed to fetch data.';
         setTimeout(() => this.clearMessages(), 3000);
@@ -357,7 +360,6 @@ export class EditableTableComponent {
     });
 
     this.editedYears.clear();
-
   }
 
   onReset() {
@@ -366,63 +368,56 @@ export class EditableTableComponent {
     this.lastEditedYear = null;
     // this.isValidationSuccessful = false;
 
-  // Clone current filters
-  const resetFilters = { ...this.currentFilters };
+    // Clone current filters
+    const resetFilters = { ...this.currentFilters };
 
-  //  Add query param: reset=reset
-  resetFilters.queryParams = {
-    ...(resetFilters.queryParams || {}),
-      reset: 'reset'
+    //  Add query param: reset=reset
+    resetFilters.queryParams = {
+      ...(resetFilters.queryParams || {}),
+      reset: 'reset',
     };
 
-  //Add full list for each field in sendAllOptionsField
-  if (this.data?.sendAllOptionsField?.length) {
-    this.data.sendAllOptionsField.forEach((fieldKey: string) => {
-      if (this.globalFilterService.dropdownOptions?.[fieldKey]) {
-        resetFilters.requestParams = {
-          ...(resetFilters.requestParams || {}),
-          [fieldKey]: this.globalFilterService.dropdownOptions[fieldKey]
-        };
-      }
-    });
+    //Add full list for each field in sendAllOptionsField
+    if (this.data?.sendAllOptionsField?.length) {
+      this.data.sendAllOptionsField.forEach((fieldKey: string) => {
+        if (this.globalFilterService.dropdownOptions?.[fieldKey]) {
+          resetFilters.requestParams = {
+            ...(resetFilters.requestParams || {}),
+            [fieldKey]: this.globalFilterService.dropdownOptions[fieldKey],
+          };
+        }
+      });
+    }
+
+    // added logic to reset the chart values on reset click
+    this.isLoading = true;
+
+    this.configService
+      .getConfig(this.data.submitApiUrl, this.data, {
+        ...resetFilters,
+        useQueryParams: true,
+      })
+      .pipe(takeUntil(this.unSubscribe$))
+      .subscribe({
+        next: (res: any) => {
+          this.updateFormWithApiResponse(res);
+
+          //  refresh chart
+          this.globalFilterService.updateFilterSelection('widgetId', [this.widgetId], true);
+
+          this.isLoading = false;
+          this.successMessage = 'Reset successful!';
+          setTimeout(() => this.clearMessages(), 5000);
+        },
+        error: (_err: any) => {
+          this.isLoading = false;
+          this.errorMessage = 'Reset failed. Please try again.';
+          setTimeout(() => this.clearMessages(), 5000);
+        },
+      });
+    this.fetchData(resetFilters);
+    this.editedYears.clear();
   }
-
-  // added logic to reset the chart values on reset click 
-  this.isLoading = true;
-
-  this.configService
-    .getConfig(this.data.submitApiUrl, {
-      ...resetFilters,
-      useQueryParams: true,
-    })
-    .pipe(takeUntil(this.unSubscribe$))
-    .subscribe({
-      next: (res: any) => {
-        this.updateFormWithApiResponse(res);
-
-        //  refresh chart
-        this.globalFilterService.updateFilterSelection(
-          'widgetId',
-          [this.widgetId],
-          true
-        );
-
-        this.isLoading = false;
-        this.successMessage = 'Reset successful!';
-        setTimeout(() => this.clearMessages(), 5000);
-      },
-      error: (_err: any) => {
-        this.isLoading = false;
-        this.errorMessage = 'Reset failed. Please try again.';
-        setTimeout(() => this.clearMessages(), 5000);
-      },
-    });
-  this.fetchData(resetFilters);
-   this.editedYears.clear();
-}
-
-
-
 
   onRecalculate() {
     this.lastAction = 'recalculate';
@@ -439,7 +434,6 @@ export class EditableTableComponent {
         const barKey = `bar${year - this.baseYear}`;
         newBarValues[barKey] = opportunityValue;
       }
-
 
       const notesControlName = `notes_${year}`;
       const notesValue = this.form.get(notesControlName)?.value;
@@ -459,7 +453,7 @@ export class EditableTableComponent {
     }
 
     this.configService
-      .getConfig(this.data.apiUrl, {
+      .getConfig(this.data.apiUrl, this.data, {
         ...this.currentFilters,
         queryParams,
         useQueryParams: true,

@@ -149,46 +149,89 @@ export class ConfigService {
     return params;
   }
 
-  getConfig(url: string, filters?: any, method = 'post', isTable = false): Observable<any> {
-    const useQueryParams = filters?.useQueryParams === true;
+
+  getConfig(
+    url: string,
+    data?: any,
+    filters?: any,
+    method?: string,
+    isTable = false,
+  ): Observable<any> {
+    const queryParamsForHttp = { ...(filters?.queryParams || {}) };
+    const rawQueryString = filters?.rawQueryString;
+
+
+    // Embed Query Params into URL
+    if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
+      const embeddedParts: string[] = [];
+      for (const paramName of data.embeddedParams) {
+        if (queryParamsForHttp[paramName]) {
+          embeddedParts.push(queryParamsForHttp[paramName]);
+          delete queryParamsForHttp[paramName];
+        }
+      }
+      if (embeddedParts.length > 0) {
+        const baseUrl = url.endsWith('/') ? url.slice(0, -1) : url;
+        url = [baseUrl, ...embeddedParts].join('/');
+      }
+    }
+
+
+    // Payload Logic
+    let payload: any = null;
+    // Use defaultPayload only if no dynamic requestParams are provided
+    const hasRequestParams =
+      filters?.requestParams && Object.keys(filters.requestParams).length > 0;
+    const defaultRequestData =
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+
+    if (data?.skipDefaultPayload) {
+      payload = data?.customPayload || {};
+    } else {
+      payload = {
+        requestData: {
+          ...(!hasRequestParams ? defaultRequestData : {}),
+          ...(filters?.requestParams || {}),
+          ...(data?.customPayload || {}),
+        },
+        responseList: [],
+        entity: data?.entity || 'default_entity',
+        workflowId: data?.workflowId || 'default_workflow',
+        endpoints: [
+          {
+            functionName: data?.functionName || 'DefaultService',
+            version: data?.version || '1.0',
+          },
+        ],
+        communicationType: 'rest',
+        version: data?.version || '1.0',
+      };
+    }
+
+    // Query Params Logic
+    const useQueryParams = filters?.useQueryParams === true || data?.useQueryParam === true;
+    let queryParams = new HttpParams();
+
+    if (useQueryParams) {
+      if (rawQueryString) {
+        url = `${url}?${rawQueryString}`;
+      } else {
+        queryParams = this.buildQueryParams(queryParamsForHttp);
+      }
+    }
 
     if (filters && 'useQueryParams' in filters) {
       delete filters.useQueryParams;
     }
 
-    // Generic Payload Logic (adapted from getApi)
-    const payload = {
-      requestData: {
-        ...(filters?.requestParams || {}),
-      },
-      responseList: [],
-      entity: 'default_entity',
-      workflowId: 'default_workflow',
-      endpoints: [
-        {
-          functionName: 'DefaultService',
-          version: '1.0',
-        },
-      ],
-      communicationType: 'rest',
-      version: '1.0',
-    };
-
-    const queryParams = useQueryParams
-      ? this.buildQueryParams(filters?.queryParams || {})
-      : new HttpParams();
-
     if (!!isTable) {
-      // Logic for table specific filtering (retained but adapted if needed?
-      // The original code modified payload.filter.where.
-      // The new payload doesn't HAVE payload.filter.where.
-      // So this logic is now broken or needs to be removed/adapted.
-      // Since user said "put the generic one", I assume they want the new structure.
-      // I will comment out the old table logic or remove it if it relies on the old structure.
+      // Table specific logic if needed in future
+
     }
 
-    // Prepend Base URL if relative (from getApi)
-    if (!url.startsWith('assets')) {
+    // Prepend Base URL if relative (skip for local assets)
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
@@ -196,8 +239,11 @@ export class ConfigService {
       url = `${baseUrl}${path}`;
     }
 
+    // Determine HTTP Method
+    const requestMethod = method || data?.method || 'post';
+
     return (
-      method === 'post'
+      requestMethod === 'post'
         ? this.http.post<any>(url, payload, { params: queryParams })
         : this.http.get(url, { params: queryParams })
     ).pipe(map((res) => this.unwrapResponse(res)));
@@ -288,6 +334,12 @@ export class ConfigService {
     //  PAYLOAD LOGIC
     let payload: any = null;
 
+    // Use defaultPayload only if no dynamic requestParams are provided
+    const hasRequestParams =
+      filters?.requestParams && Object.keys(filters.requestParams).length > 0;
+    const defaultRequestData =
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+
     if (data?.skipDefaultPayload) {
       //  Do NOT use base payload
       // Send only custom payload or empty object
@@ -296,6 +348,7 @@ export class ConfigService {
       //  USE BASE PAYLOAD
       payload = {
         requestData: {
+          ...(!hasRequestParams ? defaultRequestData : {}),
           ...(filters?.requestParams || {}),
           ...(data?.customPayload || {}),
         },
@@ -325,8 +378,9 @@ export class ConfigService {
       }
     }
 
-    // Prepend Base URL if relative
-    if (!url.startsWith('assets')) {
+    // Prepend Base URL if relative (skip for local assets)
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
@@ -343,12 +397,23 @@ export class ConfigService {
   }
 
   getDropdownOptions(url: string, payload: any): Observable<any> {
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets) {
+      const baseUrl = environment.URL.endsWith('/')
+        ? environment.URL.slice(0, -1)
+        : environment.URL;
+      const path = url.startsWith('/') ? url : `/${url}`;
+      url = `${baseUrl}${path}`;
+    }
     return this.http.post(url, payload).pipe(map((res) => this.unwrapResponse(res)));
   }
 
   protected unwrapResponse(response: any): any {
     if (response?.responseList?.length > 0) {
-      return response.responseList[0];
+      const firstItem = response.responseList[0];
+      if (firstItem?.data?.length > 0) {
+        return firstItem.data[0];
+      }
     }
     return response;
   }

@@ -11,7 +11,7 @@ import { MatError } from '@angular/material/input';
 @Component({
   selector: 'app-mat-slider',
   standalone: true,
-  imports: [CommonModule, MatSliderModule, FormsModule, MatInputModule,],
+  imports: [CommonModule, MatSliderModule, FormsModule, MatInputModule],
   templateUrl: './mat-slider.component.html',
   styleUrl: './mat-slider.component.scss',
 })
@@ -34,8 +34,8 @@ export class MatSliderComponent implements OnInit {
   constructor(
     private http: HttpClient,
     private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
-  ) { }
+    private globalFilterService: GlobalFilterService,
+  ) {}
 
   ngOnInit() {
     if (!this.data) {
@@ -43,7 +43,7 @@ export class MatSliderComponent implements OnInit {
       return;
     }
 
-    this.configService.getConfig(this.data?.apiUrl, null, this.data?.method).subscribe({
+    this.configService.getConfig(this.data?.apiUrl, this.data).subscribe({
       next: (res) => {
         this.min = res?.data?.min;
         this.max = res?.data?.max;
@@ -63,13 +63,12 @@ export class MatSliderComponent implements OnInit {
     });
   }
 
-
-reset() {
-  this.rangeStart = this.initialRangeStart;
-  this.rangeEnd = this.initialRangeEnd;
-  this.errorMsg = '';
-  this.onRangeChange();
-}
+  reset() {
+    this.rangeStart = this.initialRangeStart;
+    this.rangeEnd = this.initialRangeEnd;
+    this.errorMsg = '';
+    this.onRangeChange();
+  }
 
   validateAndEmit() {
     const value = Number(this.rangeEnd);
@@ -108,7 +107,7 @@ reset() {
       this.globalFilterService.updateFilterSelection(
         this.data.key,
         [this.rangeStart, this.rangeEnd],
-        this.data.isQueryParam
+        this.data.isQueryParam,
       );
     }
   }
