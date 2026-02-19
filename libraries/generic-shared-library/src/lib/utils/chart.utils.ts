@@ -93,10 +93,7 @@ export interface LabelConfig {
 /**
  * Build legend configuration based on chart config
  */
-export function buildLegendConfig(
-  seriesNames: string[],
-  config: ChartConfig
-): LegendConfig {
+export function buildLegendConfig(seriesNames: string[], config: ChartConfig): LegendConfig {
   const showLegend = config.showLegend !== false;
   const legendPosition = config.legendPosition || 'top';
   const legendScroll = config.legendScroll !== false;
@@ -143,7 +140,7 @@ export function buildLegendConfig(
 export function buildGridConfig(
   legendPosition: string = 'top',
   showLegend: boolean = true,
-  customConfig?: Partial<GridConfig>
+  customConfig?: Partial<GridConfig>,
 ): GridConfig {
   const defaultConfig: GridConfig = {
     left: '3%',
@@ -201,7 +198,7 @@ export function buildStackedBarTooltipFormatter(
     valueLabel?: string;
     percentageLabel?: string;
     totalLabel?: string;
-  }
+  },
 ): (params: any) => string {
   const categoryLabel = labels?.categoryLabel || 'Category';
   const seriesLabel = labels?.seriesLabel || 'Series';
@@ -249,7 +246,7 @@ export function buildStackedBarTooltipFormatter(
 export function buildSeriesWithLabels(
   seriesData: SeriesConfig[],
   config: ChartConfig,
-  totals: number[]
+  totals: number[],
 ): SeriesConfig[] {
   const colorMap = config.colorMap || {};
   const positionColors = config.topNColorsByStackPosition || [];
@@ -298,7 +295,7 @@ export function buildSeriesWithLabels(
 export function buildTotalLabelSeries(
   totals: number[],
   stackType: 'normal' | 'percentage',
-  config?: { offset?: [number, number] }
+  config?: { offset?: [number, number] },
 ): SeriesConfig {
   return {
     name: 'Total',
@@ -321,10 +318,7 @@ export function buildTotalLabelSeries(
 /**
  * Sort series by total value
  */
-export function sortSeriesByTotal(
-  seriesData: any[],
-  order: 'asc' | 'desc' = 'asc'
-): any[] {
+export function sortSeriesByTotal(seriesData: any[], order: 'asc' | 'desc' = 'asc'): any[] {
   return [...seriesData].sort((a, b) => {
     const sumA = a.data.reduce((sum: number, val: number) => sum + (val || 0), 0);
     const sumB = b.data.reduce((sum: number, val: number) => sum + (val || 0), 0);
@@ -335,10 +329,7 @@ export function sortSeriesByTotal(
 /**
  * Calculate totals for each category
  */
-export function calculateCategoryTotals(
-  categories: string[],
-  seriesData: any[]
-): number[] {
+export function calculateCategoryTotals(categories: string[], seriesData: any[]): number[] {
   return categories.map((_, catIndex) => {
     return seriesData.reduce((sum, s) => sum + (s.data[catIndex] || 0), 0);
   });
@@ -347,10 +338,7 @@ export function calculateCategoryTotals(
 /**
  * Convert series data to percentage
  */
-export function convertToPercentage(
-  seriesData: any[],
-  totals: number[]
-): any[] {
+export function convertToPercentage(seriesData: any[], totals: number[]): any[] {
   return seriesData.map((s) => ({
     ...s,
     data: s.data.map((val: number, idx: number) => {
@@ -365,10 +353,7 @@ export function convertToPercentage(
 /**
  * Build X-axis configuration
  */
-export function buildXAxisConfig(
-  categories: string[],
-  enableClickEvents: boolean = true
-): any {
+export function buildXAxisConfig(categories: string[], enableClickEvents: boolean = true): any {
   return {
     type: 'category',
     data: categories,
@@ -384,7 +369,7 @@ export function buildXAxisConfig(
  */
 export function buildYAxisConfig(
   stackType: 'normal' | 'percentage',
-  showLabels: boolean = true
+  showLabels: boolean = true,
 ): any {
   return {
     type: 'value',
@@ -440,7 +425,7 @@ export function formatIntegerWithCommas(value: number): string {
  */
 export function buildLegendSelectedState(
   allSeriesNames: string[],
-  selectedIndices: number[]
+  selectedIndices: number[],
 ): Record<string, boolean> {
   const selected: Record<string, boolean> = {};
 
@@ -472,7 +457,7 @@ export function applyOpacityToSeries(
   series: any[],
   highlightedIndices: number[],
   highlightOpacity: number = 1,
-  dimOpacity: number = 0
+  dimOpacity: number = 0,
 ): any[] {
   return series.map((s: any) => {
     if (s.name === 'Total') return s;

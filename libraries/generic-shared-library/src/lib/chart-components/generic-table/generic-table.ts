@@ -10,7 +10,6 @@ import { takeUntil } from 'rxjs/internal/operators/takeUntil';
 import { debounceTime, Subject, Subscription, switchMap, tap } from 'rxjs';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PageEvent } from '@angular/material/paginator';
-import { CustomPayloadService } from '../../../../../../../../projects/my-app/src/app/shared/dashboard-payload-services/custom-payload.service';
 import { HttpClient } from '@angular/common/http';
 import { PaginatorComponent } from '../../global-components/paginator/paginator.component';
 
@@ -22,56 +21,48 @@ import {
   type MatchMode,
 } from './../../utils/filter.utils';
 
-import {
-  paginate,
-} from './../../utils/data-transform.utils';
-
-
+import { paginate } from './../../utils/data-transform.utils';
 
 @Component({
   selector: 'generic-table',
   standalone: true,
-  imports: [
-    MatTableModule,
-    CommonModule,
-    MatProgressSpinnerModule,
-    PaginatorComponent,
-  ],
+  imports: [MatTableModule, CommonModule, MatProgressSpinnerModule, PaginatorComponent],
   templateUrl: './generic-table.html',
-  styleUrl: './generic-table.scss'
+  styleUrl: './generic-table.scss',
 })
-export class GenericTable implements AfterViewInit, OnDestroy {
+export class GenericTableComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   displayedColumns: string[] = [];
   filter: any;
   isLoading = true;
   columnLabels: { [key: string]: string } = {};
   dataSource: any[] = [];
-  private unSubscribe$: Subject<void> = new Subject();
+  protected unSubscribe$: Subject<void> = new Subject();
   @Input() set widgetId(val: string) {
     this._widgetId = val;
   }
   get widgetId(): string {
     return this._widgetId || this.data?.widgetId;
   }
-  private _widgetId!: string;
+  protected _widgetId!: string;
 
   get tableHeight(): string {
     return this.data?.chartConfig?.height || '';
   }
 
   pagedData: any[] = [];
-  private originalDataSource: any[] = [];
+  protected originalDataSource: any[] = [];
   activeLegend: string | null = null;
 
-  private pageSize: number = 6;
-  private pageIndex: number = 0;
+  protected pageSize: number = 15;
+  protected pageIndex: number = 0;
 
   // Cell selection properties (supports multiple selection with Ctrl+click)
   selectedCells: { row: any; column: string }[] = [];
 
   // Grouped header properties
-  headerGroups: { label: string; colspan: number; columns: string[] }[] = [];
+  headerGroups: { key: string; label: string; colspan: number; columns: string[] }[] = [];
+  groupHeaderDisplayedColumns: string[] = [];
   hasGroupedHeaders = false;
 
   // Header selection properties (for clickable headers)
@@ -79,123 +70,67 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   selectedColumnHeaders: Set<string> = new Set();
 
   // Cross-filtering properties
-  private legendFilterSub!: Subscription;
+  protected legendFilterSub!: Subscription;
 
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
   constructor(
-    private configService: CustomPayloadService,
-    private globalFilterService: GlobalFilterService,
-    private chartFilterHandler: ChartFilterHandlerService,
-    private http: HttpClient
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService,
+    protected http: HttpClient,
   ) {
-    // Subscribe to cross-filter events from other widgets (charts)
-    this.subscribeToCrossFilterEvents();
-  }
-
-  /**
-   * Subscribe to cross-filter events from charts.
-   * This enables bidirectional filtering between charts and tables.
-   */
-  private subscribeToCrossFilterEvents(): void {
     this.legendFilterSub = this.globalFilterService.filter$.subscribe((filters: any) => {
       // Skip if data not yet available
       if (!this.data?.widgetId) return;
 
-      // Only handle legend sync events
-      if (!filters?.legendSync) return;
-
       // Check if this widget should respond to the filter
-      if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) return;
-
-      // Build event object for handleExternalLegendFilter
-      const filterListener = filters.filterListener || '';
-      const listeners = filterListener.split(',').map((s: string) => s.trim());
-
-      // Get legend names from indices if not provided directly
-      let selectedLegends = filters.selectedLegends || [];
-      if (selectedLegends.length === 0 && filters.selectedIndices?.length > 0 && filters.seriesNames) {
-        selectedLegends = filters.selectedIndices
-          .map((i: number) => filters.seriesNames[i])
-          .filter(Boolean);
+      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (filters?.legendSync) {
+          this.handleLegendSync(filters);
+        } else {
+          this.loadAndRenderChart(filters);
+        }
       }
+    });
+  }
 
-      this.handleExternalLegendFilter({
-        sourceWidgetId: filters.sourceWidgetId,
-        selectedLegends: selectedLegends,
-        selectedIndices: filters.selectedIndices || [],
-        selectedColors: filters.selectedColors || [],
-        targetWidgetIds: listeners,
-        visitedWidgetIds: filters.visitedWidgetIds || [],
-        isCategoryFilter: filters.isCategoryFilter || false
-      });
+  // Renamed from subscribeToCrossFilterEvents logic
+  protected handleLegendSync(filters: any): void {
+    // Build event object for handleExternalLegendFilter
+    const filterListener = filters.filterListener || '';
+    const listeners = filterListener.split(',').map((s: string) => s.trim());
+
+    // Get legend names from indices if not provided directly
+    let selectedLegends = filters.selectedLegends || [];
+    if (
+      selectedLegends.length === 0 &&
+      filters.selectedIndices?.length > 0 &&
+      filters.seriesNames
+    ) {
+      selectedLegends = filters.selectedIndices
+        .map((i: number) => filters.seriesNames[i])
+        .filter(Boolean);
+    }
+
+    this.handleExternalLegendFilter({
+      sourceWidgetId: filters.sourceWidgetId,
+      selectedLegends: selectedLegends,
+      selectedIndices: filters.selectedIndices || [],
+      selectedColors: filters.selectedColors || [],
+      targetWidgetIds: listeners,
+      visitedWidgetIds: filters.visitedWidgetIds || [],
+      isCategoryFilter: filters.isCategoryFilter || false,
     });
   }
 
   ngAfterViewInit(): void {
-    // Check for inline data first (for POC/mock data support)
-    if (this.data?.tableData) {
-      this.initTableWithData(this.data.tableData);
-      return;
-    }
-
-    // Check for mock JSON file URL (for POC - uses GET request)
-    if (this.data?.mockDataUrl) {
-      this.loadMockData(this.data.mockDataUrl);
-      return;
-    }
-
-    // Otherwise, use API
-    this.globalFilterService.filter$
-      .pipe(takeUntil(this.unSubscribe$),
-        debounceTime(2000),
-        tap(() => {
-          this.isLoading = true;
-        }),
-        switchMap((filters) => this.loadAndRenderChart(filters))
-      )
-      .subscribe({
-        next: (res: any) => {
-          let tableData = res?.options || [];
-          this.isLoading = false;
-          // Compute difference if not already present
-          tableData = tableData.map((row: any) => ({
-            ...row,
-            difference: Number((row.proposed_option_price - row.current_option_price).toFixed(3)),
-          }));
-
-          // Sort by difference in descending order
-          tableData.sort((a: any, b: any) => b.difference - a.difference);
-          this.originalDataSource = tableData;
-          this.dataSource = [...this.originalDataSource];
-          if (!!this.data?.isPagination) {
-            this.setPagedData();
-          }
-
-          this.displayedColumns =
-            this.data?.headerColumns?.map((col: any) => col.key) || [];
-          this.columnLabels = Object.fromEntries(
-            this.data?.headerColumns?.map((col: any) => [col.key, col.label]) ||
-            []
-          );
-
-          setTimeout(() => {
-            this.paginatorComp?.updatePagination(
-              this.dataSource.length,
-              this.pageIndex,
-              // this.pageSize
-            );
-          }, 200);
-        },
-        error: (err) => {
-          this.isLoading = false;
-          console.error('Error loading table data', err);
-        },
-      });
+    // Initial load
+    setTimeout(() => this.loadAndRenderChart(), 0);
   }
 
   // Initialize table with inline data (for POC/mock data)
-  private initTableWithData(tableData: any[]): void {
+  protected initTableWithData(tableData: any[]): void {
     this.isLoading = false;
     // Set pageSize from config if provided
     if (this.data?.pageSize) {
@@ -208,10 +143,9 @@ export class GenericTable implements AfterViewInit, OnDestroy {
       this.setPagedData();
     }
 
-    this.displayedColumns =
-      this.data?.headerColumns?.map((col: any) => col.key) || [];
+    this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || []
+      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
     );
 
     // Initialize grouped headers if configured
@@ -227,21 +161,26 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   }
 
   // Initialize grouped headers from config
-  private initGroupedHeaders(): void {
+  protected initGroupedHeaders(): void {
     if (this.data?.headerGroups && Array.isArray(this.data.headerGroups)) {
       this.hasGroupedHeaders = true;
-      this.headerGroups = this.data.headerGroups.map((group: any) => ({
+      this.headerGroups = this.data.headerGroups.map((group: any, index: number) => ({
+        key: `group-${index}`,
         label: group.label,
         colspan: group.columns?.length || 1,
-        columns: group.columns || []
+        columns: group.columns || [],
       }));
+      this.groupHeaderDisplayedColumns = this.headerGroups.map((g) => g.key);
+    } else {
+      this.hasGroupedHeaders = false;
+      this.groupHeaderDisplayedColumns = [];
     }
   }
 
   // Cell selection methods (supports Ctrl+click for multiple selection)
   onCellClick(row: any, column: string, event: MouseEvent): void {
     const cellIndex = this.selectedCells.findIndex(
-      cell => cell.row === row && cell.column === column
+      (cell) => cell.row === row && cell.column === column,
     );
     const isAlreadySelected = cellIndex !== -1;
 
@@ -267,21 +206,27 @@ export class GenericTable implements AfterViewInit, OnDestroy {
     if (this.selectedCells.length === 0) {
       this.emitLegendFilter([]);
     } else {
-      this.emitFilterFromSelectedCells();
+      // Use generic handler for the clicked row to update global filter
+      this.updateFilterSelection(row);
     }
   }
 
+  // Update filter selection (aligned with StackBarChartComponent)
+  protected updateFilterSelection(data: any): void {
+    this.chartFilterHandler.updateFilterSelection(this.data, data);
+  }
+
   // Collect all filter values from selected cells (uses crossFilterColumns config)
-  private emitFilterFromSelectedCells(): void {
+  protected emitFilterFromSelectedCells(): void {
     const filterValues: string[] = [];
     // Get crossFilterColumns from config, default to empty array
     const crossFilterColumns: string[] = this.data?.crossFilterColumns || [];
 
-    this.selectedCells.forEach(cell => {
+    this.selectedCells.forEach((cell) => {
       const row = cell.row;
 
       // Add values from all configured crossFilterColumns
-      crossFilterColumns.forEach(colKey => {
+      crossFilterColumns.forEach((colKey) => {
         const value = row[colKey];
         if (value && !filterValues.includes(value)) {
           filterValues.push(value);
@@ -299,11 +244,14 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   }
 
   isCellSelected(row: any, column: string): boolean {
-    return this.selectedCells.some(cell => cell.row === row && cell.column === column);
+    return this.selectedCells.some((cell) => cell.row === row && cell.column === column);
   }
 
   // Group header click handler (e.g., 2023, 2024, 2025)
-  onGroupHeaderClick(group: { label: string; colspan: number; columns: string[] }, event: MouseEvent): void {
+  onGroupHeaderClick(
+    group: { label: string; colspan: number; columns: string[] },
+    event: MouseEvent,
+  ): void {
     if (!group.label) return; // Don't handle empty labels
 
     if (event.ctrlKey || event.metaKey) {
@@ -375,7 +323,7 @@ export class GenericTable implements AfterViewInit, OnDestroy {
 
     // Check if column belongs to a selected group header
     for (const groupLabel of Array.from(this.selectedGroupHeaders)) {
-      const group = this.headerGroups.find(g => g.label === groupLabel);
+      const group = this.headerGroups.find((g) => g.label === groupLabel);
       if (group && group.columns && group.columns.includes(column)) {
         return true;
       }
@@ -387,23 +335,23 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   /**
    * Get the match mode from config
    */
-  private getMatchMode(): MatchMode {
+  protected getMatchMode(): MatchMode {
     return this.data?.categoryMatchMode || 'contains';
   }
 
   // Emit filter based on selected headers
-  private emitHeaderFilter(): void {
+  protected emitHeaderFilter(): void {
     const filterValues: string[] = [];
 
     // Add group header labels (e.g., "2023", "2024")
-    this.selectedGroupHeaders.forEach(label => {
+    this.selectedGroupHeaders.forEach((label) => {
       if (label && !filterValues.includes(label)) {
         filterValues.push(label);
       }
     });
 
     // Add column header labels (e.g., "Q1", "Q2")
-    this.selectedColumnHeaders.forEach(column => {
+    this.selectedColumnHeaders.forEach((column) => {
       const label = this.columnLabels[column] || column;
       if (label && !filterValues.includes(label)) {
         filterValues.push(label);
@@ -422,7 +370,7 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   }
 
   // Emit legend filter to other widgets (charts and tables)
-  private emitLegendFilter(selectedLegends: string[]): void {
+  protected emitLegendFilter(selectedLegends: string[]): void {
     const filterListeners = this.data?.filterListner || this.data?.filterListener || [];
     if (filterListeners.length === 0) return;
 
@@ -430,7 +378,8 @@ export class GenericTable implements AfterViewInit, OnDestroy {
     if (!widgetId) return;
 
     // Determine if this is a category-based filter (year/quarter headers)
-    const isCategoryFilter = this.selectedGroupHeaders.size > 0 || this.selectedColumnHeaders.size > 0;
+    const isCategoryFilter =
+      this.selectedGroupHeaders.size > 0 || this.selectedColumnHeaders.size > 0;
 
     // Use utility for category-based filter
     if (isCategoryFilter) {
@@ -454,14 +403,14 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   }
 
   // Handle external legend filter events from charts
-  private handleExternalLegendFilter(event: {
+  protected handleExternalLegendFilter(event: {
     sourceWidgetId: string;
     selectedLegends: string[];
     selectedIndices: number[];
     selectedColors: string[];
     targetWidgetIds: string[];
     visitedWidgetIds: string[];
-    isCategoryFilter?: boolean
+    isCategoryFilter?: boolean;
   }): void {
     const widgetId = this.data?.widgetId;
 
@@ -498,31 +447,36 @@ export class GenericTable implements AfterViewInit, OnDestroy {
     // Check if this is a category-based filter (from table header clicks like "2023", "Q4")
     if (event.isCategoryFilter) {
       // Check if any legends match group headers using utility
-      const groupLabels = this.headerGroups.map(g => g.label).filter(Boolean);
-      const matchingGroupLabels = findMatchingCategories(groupLabels, event.selectedLegends, matchMode);
+      const groupLabels = this.headerGroups.map((g) => g.label).filter(Boolean);
+      const matchingGroupLabels = findMatchingCategories(
+        groupLabels,
+        event.selectedLegends,
+        matchMode,
+      );
 
       // Check if any legends match column headers/keys using utility
       const allColumnValues: string[] = [];
-      this.displayedColumns.forEach(col => {
+      this.displayedColumns.forEach((col) => {
         allColumnValues.push(col);
         allColumnValues.push(this.columnLabels[col] || col);
         allColumnValues.push(col.replace(/_/g, ' ')); // "Q4_2024" -> "Q4 2024"
       });
 
-      const matchingColumns = this.displayedColumns.filter(col => {
+      const matchingColumns = this.displayedColumns.filter((col) => {
         const label = this.columnLabels[col] || col;
         const normalizedCol = col.replace(/_/g, ' ');
-        return event.selectedLegends.some(legend =>
-          matchValue(col, legend, matchMode) ||
-          matchValue(label, legend, matchMode) ||
-          matchValue(normalizedCol, legend, matchMode)
+        return event.selectedLegends.some(
+          (legend) =>
+            matchValue(col, legend, matchMode) ||
+            matchValue(label, legend, matchMode) ||
+            matchValue(normalizedCol, legend, matchMode),
         );
       });
 
       // If we have matching headers, highlight them
       if (matchingGroupLabels.length > 0 || matchingColumns.length > 0) {
-        matchingGroupLabels.forEach(label => this.selectedGroupHeaders.add(label));
-        matchingColumns.forEach(col => this.selectedColumnHeaders.add(col));
+        matchingGroupLabels.forEach((label) => this.selectedGroupHeaders.add(label));
+        matchingColumns.forEach((col) => this.selectedColumnHeaders.add(col));
         // Don't filter rows for category-based selection, just highlight headers
         return;
       }
@@ -533,12 +487,12 @@ export class GenericTable implements AfterViewInit, OnDestroy {
 
     const filteredData = this.originalDataSource.filter((row) => {
       // Get values from all configured crossFilterColumns
-      const rowValues = crossFilterColumns.map(colKey =>
-        (row[colKey] || '').toString().trim().toUpperCase()
+      const rowValues = crossFilterColumns.map((colKey) =>
+        (row[colKey] || '').toString().trim().toUpperCase(),
       );
 
       // Check if any of the row's crossFilterColumn values match any of the selected legends
-      return event.selectedLegends.some(legend => {
+      return event.selectedLegends.some((legend) => {
         const legendUpper = legend.trim().toUpperCase();
         return rowValues.includes(legendUpper);
       });
@@ -552,33 +506,126 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   }
 
   // Load table data from mock JSON file (for POC - uses GET request)
-  private loadMockData(url: string): void {
-    this.http.get<any>(url).pipe(takeUntil(this.unSubscribe$)).subscribe({
-      next: (res: any) => {
-        const tableData = res?.options || res?.data || res || [];
-        this.initTableWithData(tableData);
-      },
-      error: (err) => {
-        this.isLoading = false;
-        console.error('Error loading mock table data', err);
+  protected loadAndRenderChart(filters?: any): void {
+    this.isLoading = true;
+
+    // 1. Inline Data
+    if (this.data?.tableData) {
+      this.initTableWithData(this.data.tableData);
+      return;
+    }
+
+    // 2. Determine URL (API or Mock)
+    const url = this.data?.apiUrl || this.data?.mockDataUrl;
+
+    // 3. Data Fetching
+    if (url) {
+      // Determine method (POST for API, GET if .json)
+      let method = 'post';
+      if (this.data?.method) {
+        method = this.data.method;
+      } else if (url.endsWith('.json')) {
+        method = 'get';
       }
-    });
+
+      this.configService
+        .getConfig(url, this.data, filters, method, true)
+        .pipe(takeUntil(this.unSubscribe$))
+        .subscribe({
+          next: (res: any) => this.processApiResponse(res),
+          error: (err) => {
+            this.isLoading = false;
+            console.error('Error loading table data', err);
+          },
+        });
+    } else {
+      this.isLoading = false;
+    }
   }
 
-  private loadAndRenderChart(filters?: any): any {
-    return this.configService
-      .getConfig(this.data.apiUrl, filters, 'post', true)
-      .pipe(takeUntil(this.unSubscribe$));
+  protected processApiResponse(res: any): void {
+    let tableData: any[] = [];
+
+    // Handle new nested structure with pivoting
+    if (res?.customer) {
+      const map = new Map<string, any>();
+
+      res.customer.forEach((item: any) => {
+        const key = `${item.customer_name}_${item.channel_type || ''}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            customer_name: item.customer_name,
+            channel_type: item.channel_type,
+            _total: 0,
+          });
+        }
+        const row = map.get(key);
+
+        if (item.year) {
+          row[item.year] = this.formatCurrency(item.sumOfTotalSales);
+          row._total += item.sumOfTotalSales || 0;
+        }
+      });
+
+      tableData = Array.from(map.values()).map((row) => {
+        row['TOTAL'] = this.formatCurrency(row._total);
+        delete row._total;
+        return row;
+      });
+    } else {
+      tableData = res?.options || res?.data || res || [];
+    }
+
+    this.isLoading = false;
+
+    // Legacy/Specific Logic (Safe guard)
+    if (tableData.length > 0 && 'proposed_option_price' in tableData[0]) {
+      tableData = tableData.map((row: any) => ({
+        ...row,
+        difference: Number((row.proposed_option_price - row.current_option_price).toFixed(3)),
+      }));
+      tableData.sort((a: any, b: any) => b.difference - a.difference);
+    }
+
+    this.originalDataSource = tableData;
+    this.dataSource = [...this.originalDataSource];
+
+    if (!!this.data?.isPagination) {
+      this.pageIndex = 0; // Reset page on new data
+      this.setPagedData();
+    }
+
+    this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    this.columnLabels = Object.fromEntries(
+      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
+    );
+
+    this.initGroupedHeaders();
+
+    setTimeout(() => {
+      this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex);
+    }, 200);
   }
 
-  onPageChange(event: PageEvent) {
-    this.pageSize = event?.pageSize;
-    this.pageIndex = event?.pageIndex;
+  protected formatCurrency(value: number): string {
+    if (value === undefined || value === null) return '-';
+    if (value >= 1000000000) return (value / 1000000000).toFixed(1) + 'B';
+    if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M';
+    if (value >= 1000) return (value / 1000).toFixed(1) + 'K';
+    return value.toFixed(1);
+  }
+
+  onPageChange(event: any) {
+    // Accept generic event (some paginator implementations emit a native Event)
+    // and defensively read pageIndex/pageSize fields when available.
+    const pEvent: any = event as any;
+    this.pageSize = pEvent?.pageSize ?? this.pageSize;
+    this.pageIndex = pEvent?.pageIndex ?? this.pageIndex;
     this.setPagedData();
   }
 
   // ===== PAGINATION USING UTILITY =====
-  private setPagedData() {
+  protected setPagedData() {
     // Use paginate utility (1-indexed internally, so add 1 to pageIndex)
     this.pagedData = paginate(this.dataSource, this.pageIndex + 1, this.pageSize);
   }
@@ -598,7 +645,7 @@ export class GenericTable implements AfterViewInit, OnDestroy {
         const filteredData = this.originalDataSource.filter(
           (row) =>
             (row.option_impact_drivers || '').trim().toLowerCase() ===
-            (legendType || '').trim().toLowerCase()
+            (legendType || '').trim().toLowerCase(),
         );
 
         console.log('Filtered data:', filteredData);

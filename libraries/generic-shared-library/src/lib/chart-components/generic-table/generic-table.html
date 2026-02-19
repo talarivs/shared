@@ -10,12 +10,12 @@
     <span>Non Impact drivers</span>
   </div>
 </div>
-<div class="card table-wrapper" [style.height]="tableHeight">
+<div class="card table-wrapper" [style.height]="data?.height || data?.chartConfig?.height || 'auto'">
   <div class="table-spinner-overlay" *ngIf="isLoading">
     <mat-spinner diameter="40"></mat-spinner>
   </div>
 
-  <div [ngClass]="!data?.isPagination ? 'table-container' : ''" *ngIf="!!dataSource?.length">
+  <div class="table-container" *ngIf="!!dataSource?.length">
     <!-- Grouped header row (year headers) - clickable for filtering -->
     <div class="grouped-header-row" *ngIf="hasGroupedHeaders">
       <ng-container *ngFor="let group of headerGroups">
@@ -51,8 +51,8 @@
       </tr>
 
     </table>
-    @if (!!data?.isPagination && !!dataSource.length ) {
-    <app-paginator (pageChange)="onPageChange($event)" #paginatorComp></app-paginator>
-    }
   </div>
+  @if (!!data?.isPagination && !!dataSource.length ) {
+  <app-paginator (pageChange)="onPageChange($event)" #paginatorComp></app-paginator>
+  }
 </div>
