@@ -562,7 +562,7 @@ export class GenericTable implements AfterViewInit, OnDestroy {
 
   private loadAndRenderChart(filters?: any): any {
     return this.configService
-      .getConfig(this.data.apiUrl, filters, 'post', true)
+      .getConfig(this.data.apiUrl, this.data, filters, 'post', true)
       .pipe(takeUntil(this.unSubscribe$));
   }
 
