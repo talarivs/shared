@@ -139,9 +139,15 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.initChart(this.data.data);
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
+      console.log(`[GenericStackbar] Widget ${this.data?.widgetId} - dataKey: ${this.data?.dataKey}, seriesKey: ${this.data?.seriesKey}, categoryFields:`, this.data?.categoryFields, 'valueField:', this.data?.valueField);
       this.configService.getConfig(this.data.apiUrl,this.data, filters).subscribe({
-        next: (res) => this.initChart(res?.data || res),
-        error: () => this.myChart.hideLoading(),
+        next: (res) => {
+          console.log(`[GenericStackbar] Widget ${this.data?.widgetId} - API response keys:`, Object.keys(res || {}));
+          const chartData = res?.data || res;
+          console.log(`[GenericStackbar] Widget ${this.data?.widgetId} - chartData keys:`, Object.keys(chartData || {}), 'dataKey lookup:', this.data?.dataKey, '->', Array.isArray(chartData?.[this.data?.dataKey]) ? `array(${chartData[this.data.dataKey].length})` : typeof chartData?.[this.data?.dataKey]);
+          this.initChart(chartData);
+        },
+        error: (err) => { console.error(`[GenericStackbar] Widget ${this.data?.widgetId} - API error:`, err); this.myChart.hideLoading(); },
       });
     } else {
       this.myChart.hideLoading();
@@ -191,6 +197,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // 1. GENERIC FLAT ARRAY FORMAT (Configurable Keys)
     const dataKey = this.data?.dataKey;
     const seriesKey = this.data?.seriesKey;
+    console.log(`[GenericStackbar] Widget ${this.data?.widgetId} - Format check: dataKey=${dataKey}, seriesKey=${seriesKey}, hasDataKey=${!!dataKey}, hasChartDataKey=${!!(dataKey && chartData[dataKey])}, isArray=${!!(dataKey && Array.isArray(chartData[dataKey]))}`);
 
     if (dataKey && chartData[dataKey] && Array.isArray(chartData[dataKey])) {
       const flatData = chartData[dataKey];
@@ -209,7 +216,15 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           const point = flatData.find(
             (d: any) => d[seriesKey] === name && buildCategoryString(d) === cat,
           );
-          return point ? point[valueField] : 0;
+
+          if (point) {
+            return {
+              ...point,
+              value: point[valueField] ?? 0,
+            };
+          }
+
+          return { value: 0 };
         });
 
         return {
@@ -237,7 +252,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             type: 'bar',
             stack: 'total',
             emphasis: { focus: 'series' },
-            data: Array.isArray(rawData) ? rawData.map((d: any) => d[valueField]) : [],
+            data: Array.isArray(rawData)
+              ? rawData.map((d: any) => ({
+                  ...d,
+                  value: d?.[valueField] ?? 0,
+                }))
+              : [],
           };
         });
       }

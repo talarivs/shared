@@ -55,6 +55,11 @@ export class GenericTable implements AfterViewInit, OnDestroy {
     return this._widgetId || this.data?.widgetId;
   }
   private _widgetId!: string;
+
+  get tableHeight(): string {
+    return this.data?.chartConfig?.height || '';
+  }
+
   pagedData: any[] = [];
   private originalDataSource: any[] = [];
   activeLegend: string | null = null;
@@ -143,7 +148,7 @@ export class GenericTable implements AfterViewInit, OnDestroy {
     // Otherwise, use API
     this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$),
-      debounceTime(2000),
+        debounceTime(2000),
         tap(() => {
           this.isLoading = true;
         }),
@@ -171,11 +176,11 @@ export class GenericTable implements AfterViewInit, OnDestroy {
             this.data?.headerColumns?.map((col: any) => col.key) || [];
           this.columnLabels = Object.fromEntries(
             this.data?.headerColumns?.map((col: any) => [col.key, col.label]) ||
-              []
+            []
           );
 
           setTimeout(() => {
-               this.paginatorComp?.updatePagination(
+            this.paginatorComp?.updatePagination(
               this.dataSource.length,
               this.pageIndex,
               // this.pageSize
