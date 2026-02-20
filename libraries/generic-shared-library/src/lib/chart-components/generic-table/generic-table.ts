@@ -229,6 +229,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Emit filter based on all selected cells
     if (this.selectedCells.length === 0) {
+      // Also toggle off the global filter keys (ChartFilterHandlerService will detect
+      // that all keys are already selected and will remove them)
+      this.updateFilterSelection(row);
       this.emitLegendFilter([]);
     } else {
       // Use generic handler for the clicked row to update global filter
@@ -532,9 +535,29 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
   }
 
+  // Clears all cell/header highlight selection state
+  protected clearAllSelections(): void {
+    this.selectedCells = [];
+    this.selectedGroupHeaders.clear();
+    this.selectedColumnHeaders.clear();
+  }
+
+  // Returns true when the filter event represents a full reset (no active filters)
+  protected isResetFilter(filters?: any): boolean {
+    if (!filters) return true;
+    const hasQuery = Object.keys(filters?.queryParams || {}).length > 0;
+    const hasRequest = Object.keys(filters?.requestParams || {}).length > 0;
+    return !hasQuery && !hasRequest;
+  }
+
   // Load table data from mock JSON file (for POC - uses GET request)
   protected loadAndRenderChart(filters?: any): void {
     this.isLoading = true;
+
+    // Clear highlight selections on global reset so highlighted cells don't linger
+    if (this.isResetFilter(filters)) {
+      this.clearAllSelections();
+    }
 
     // 1. Inline Data
     if (this.data?.tableData) {
