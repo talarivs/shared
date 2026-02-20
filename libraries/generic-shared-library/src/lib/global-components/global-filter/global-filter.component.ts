@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonComponent } from '../button/button.component';
 import saveAs from 'file-saver';
 import { SearchContainerComponent } from '../search-container/search-container.component';
+import { MultiselectToggle } from '../multiselect-toggle/multiselect-toggle';
 
 @Component({
   selector: 'app-global-filter',
@@ -35,6 +36,7 @@ import { SearchContainerComponent } from '../search-container/search-container.c
     MatIcon,
     ButtonComponent,
     SearchContainerComponent,
+    MultiselectToggle,
   ],
   templateUrl: './global-filter.component.html',
   styleUrl: './global-filter.component.scss',
@@ -60,12 +62,15 @@ export class GlobalFilterComponent {
 
   ngOnInit(): void {
     const { apiUrl } = this.config;
-    this.filters = this.config?.content || [];
+    this.filters = [...(this.config?.content || [])];
+
     this.showResetButton = this.filters.some((f) => f.type !== 'search');
     const queryParams = this.route?.snapshot?.queryParams;
 
     this.filters.forEach((item: any) => {
-      this.filterForm.addControl(item?.key, new FormControl(null));
+      if (item?.key) {
+        this.filterForm.addControl(item.key, new FormControl(null));
+      }
     });
 
     //  Pre-fetch all static filters and apply defaults
