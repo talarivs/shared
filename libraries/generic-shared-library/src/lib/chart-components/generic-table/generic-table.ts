@@ -47,14 +47,16 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   protected _widgetId!: string;
 
   get tableHeight(): string {
-    return this.data?.chartConfig?.height || '';
+    return (
+      this.data?.heightContainer || this.data?.height || this.data?.chartConfig?.height || 'auto'
+    );
   }
 
   pagedData: any[] = [];
   protected originalDataSource: any[] = [];
   activeLegend: string | null = null;
 
-  protected pageSize: number = 15;
+  protected pageSize!: number;
   protected pageIndex: number = 0;
 
   // Cell selection properties (supports multiple selection with Ctrl+click)
@@ -177,10 +179,33 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  // Helper to check row equality by content if reference differs
+  private isSameRow(row1: any, row2: any): boolean {
+    if (row1 === row2) return true;
+    if (!row1 || !row2) return false;
+
+    // Use keys from config or headers to identify uniqueness
+    let keys = this.data?.filterKey;
+    if (!keys || keys.length === 0) {
+      keys = this.data?.headerColumns?.map((col: any) => col.key);
+    }
+
+    if (keys && keys.length > 0) {
+      // Compare values for identification keys
+      return keys.every((key: string) => {
+        const val1 = row1[key] !== undefined && row1[key] !== null ? String(row1[key]).trim() : '';
+        const val2 = row2[key] !== undefined && row2[key] !== null ? String(row2[key]).trim() : '';
+        return val1 === val2;
+      });
+    }
+
+    return false;
+  }
+
   // Cell selection methods (supports Ctrl+click for multiple selection)
   onCellClick(row: any, column: string, event: MouseEvent): void {
     const cellIndex = this.selectedCells.findIndex(
-      (cell) => cell.row === row && cell.column === column,
+      (cell) => this.isSameRow(cell.row, row) && cell.column === column,
     );
     const isAlreadySelected = cellIndex !== -1;
 
@@ -244,7 +269,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   isCellSelected(row: any, column: string): boolean {
-    return this.selectedCells.some((cell) => cell.row === row && cell.column === column);
+    return this.selectedCells.some(
+      (cell) => this.isSameRow(cell.row, row) && cell.column === column,
+    );
   }
 
   // Group header click handler (e.g., 2023, 2024, 2025)
@@ -545,6 +572,11 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   protected processApiResponse(res: any): void {
     let tableData: any[] = [];
+
+    // Set pageSize from config if provided
+    if (this.data?.pageSize) {
+      this.pageSize = this.data.pageSize;
+    }
 
     // Handle new nested structure with pivoting
     if (res?.customer) {
