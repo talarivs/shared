@@ -877,7 +877,17 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries });
   }
 
+  protected resizeObserver: ResizeObserver | null = null;
+
   protected addResizeListener(): void {
+    const chartDom = document.getElementById(this.data?.widgetId || '');
+    if (chartDom) {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.myChart?.resize();
+      });
+      this.resizeObserver.observe(chartDom);
+    }
+    // Also keep window resize as backup for layout shifts
     window.addEventListener('resize', this.handleResize);
   }
 
@@ -886,6 +896,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
