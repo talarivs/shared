@@ -1,7 +1,10 @@
 .table-wrapper {
-  height: 87%;
+  height: 100%;
   width: 100%;
-  margin-bottom: 5rem;
+}
+table {
+  height: calc(100% - 88px);
+  overflow: auto;
 }
 .tableheader {
   font-size: 13px;
@@ -48,6 +51,9 @@
   max-height: 65vh;
   overflow-y: scroll;
   overflow-x: hidden;
+}
+.table-height {
+  height: 100%;
 }
 
 ::ng-deep .mat-mdc-table {
