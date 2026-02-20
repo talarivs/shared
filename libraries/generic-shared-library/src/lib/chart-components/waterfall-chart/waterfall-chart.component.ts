@@ -1,8 +1,9 @@
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { CommonModule } from '@angular/common';
 
@@ -17,6 +18,8 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   protected myChart!: echarts.ECharts;
   protected subscription!: Subscription;
   protected resizeHandler = () => this.myChart?.resize();
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   public hasError = false;
   public errorMessage = '';
 
@@ -33,6 +36,9 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.loadAndRenderChart();
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -121,6 +127,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

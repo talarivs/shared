@@ -5,7 +5,7 @@
     </div>
   </div>
   <div class="card-body">
-    <div [id]="data.widgetId" style="height: 400px;" [hidden]="hasError"></div>
+    <div [id]="data.widgetId" style="height: var(--dvm-chart-height-md, 400px); width: 100%;" [hidden]="hasError"></div>
     <app-data-error *ngIf="hasError" [message]="errorMessage"></app-data-error>
   </div>
 </div>

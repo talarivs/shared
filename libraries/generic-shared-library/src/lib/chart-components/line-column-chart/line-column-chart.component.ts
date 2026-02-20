@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy, Renderer2 } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy, Renderer2 } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
@@ -10,7 +10,8 @@ import {
   formatStat,
   formatStatOneDecimal,
 } from '../../utils/format.utils';
-import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 @Component({
   selector: 'app-line-column-chart',
@@ -21,6 +22,8 @@ import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } fro
 })
 export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   public hasError = false;
   public errorMessage = '';
@@ -73,6 +76,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           this.myChart.hideLoading();
         },
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): any {
@@ -456,6 +463,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.myChart?.dispose();

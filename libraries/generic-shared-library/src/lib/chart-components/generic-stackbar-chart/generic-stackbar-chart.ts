@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
 // Use relative imports within the same library (libs/shared-lib-platform)
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 // Import utility functions for chart operations
 import {
@@ -40,6 +42,8 @@ import {
 })
 export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   protected allSeriesNames: string[] = []; // Store all series names for legend sync
   protected allCategories: string[] = []; // Store all category names for x-axis filtering
@@ -99,6 +103,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     // Wait for the div to render
     setTimeout(() => this.loadAndRenderChart(), 0);
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
 
     // Add keyboard listeners for Ctrl key (multi-select)
     this.addKeyboardListeners();
@@ -832,6 +840,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);

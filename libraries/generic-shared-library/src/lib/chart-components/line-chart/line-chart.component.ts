@@ -1,7 +1,9 @@
-import { AfterViewInit, Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy, OnInit } from '@angular/core';
 import * as echarts from 'echarts';
+import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 @Component({
   selector: 'app-line-chart',
@@ -13,6 +15,8 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 export class LineChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
 
   constructor(
     protected configService: ConfigService,
@@ -27,6 +31,9 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.loadAndRenderChart();
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -84,6 +91,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }
