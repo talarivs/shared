@@ -2,6 +2,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    margin-top: 29px;
 }
 
 .btn {
@@ -9,7 +10,6 @@
     color: white;
     border: none;
     padding: 6px;
-    margin-top: 29px;
     cursor: pointer;
     border-radius: 4px;
     transition: background-color 0.3s;
@@ -21,7 +21,6 @@
 }
 
 .insight-icon-btn {
-    margin-top: 29px;
     width: 32px;
     height: 32px;
     line-height: 32px;
@@ -29,11 +28,10 @@
 
 .button-wrap.icon-only .insight-icon-btn {
     margin-top: 0;
-    padding-top: 0;
 }
 
 .button-wrap.icon-only {
-    padding-top: 20px;
+    margin-top: 29px;
 }
 
 ::ng-deep .insight-tooltip-panel {

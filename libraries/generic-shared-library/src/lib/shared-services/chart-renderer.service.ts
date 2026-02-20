@@ -23,6 +23,7 @@ import { UploadFileComponent } from '../chart-components/upload-file/upload-file
 import { NumberStatsComponent } from '../../../../../../../projects/my-app/src/app/number-stats/number-stats.component';
 import { GenericStackbarChart } from '@shared-lib/chart-components/generic-stackbar-chart/generic-stackbar-chart';
 import { GenericTableComponent } from '@shared-lib/chart-components/generic-table/generic-table';
+import { Notes } from '../global-components/notes/notes';
 
 
 @Injectable({
@@ -106,6 +107,9 @@ export class ChartRendererService {
             case 'upload-file':
                 component = UploadFileComponent;
                 break; 
+            case 'notes':
+                component = Notes;
+                break;
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
             case 'stack-bar-chart-generic':
