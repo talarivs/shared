@@ -128,6 +128,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // Set container height if specified in config
+    const config = this.data?.chartConfig || {};
+    if (config.height) {
+      chartDom.style.height = config.height;
+    }
+
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
     }
