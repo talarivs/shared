@@ -30,14 +30,23 @@ import { Router } from '@angular/router';
 export class ToggleButtonComponent implements OnInit {
   @Input() data!: any;
 
-  options: { label: string; route: string }[] = [];
+  options: { label: string; route: string; Default: boolean }[] = [];
   activeRoute = '';
 
-  constructor(private router: Router) {}
+  constructor(private router: Router) { }
 
   ngOnInit(): void {
     this.options = this.data?.options || [];
     this.activeRoute = this.router.url.split('?')[0];
+
+    console.log(" ghjk this.options", this.options);
+    console.log(" ghjk this.activeRoute", this.activeRoute);
+    const defaultOption = this.options.find(opt => opt.Default);
+    if (defaultOption && !this.activeRoute) {
+      console.log("defaultOption", defaultOption)
+      this.router.navigateByUrl(defaultOption.route);
+    }
+
   }
 
   isActive(option: { label: string; route: string }): boolean {
@@ -45,6 +54,11 @@ export class ToggleButtonComponent implements OnInit {
   }
 
   onToggle(option: { label: string; route: string }): void {
+    const defaultOption = this.options.find(opt => opt.Default);
+    if (defaultOption && !this.activeRoute) {
+      console.log("defaultOption", defaultOption)
+      this.router.navigateByUrl(defaultOption.route);
+    }
     if (this.isActive(option)) return; // already on this view
     this.router.navigateByUrl(option.route);
   }

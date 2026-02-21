@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { Subject, takeUntil } from 'rxjs';
 
 type ToggleGroup = {
   title: string;
@@ -20,7 +21,7 @@ type ToggleGroupResponse = {
   templateUrl: './multiselect-toggle.html',
   styleUrl: './multiselect-toggle.css'
 })
-export class MultiselectToggle implements OnInit, OnChanges {
+export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   @Input() data?: { dataUrl?: string; groups?: ToggleGroup[]; isQueryParam?: boolean };
   @Input() optionsMap: Record<string, string[]> = {};
   @Input() dataUrl = '/assets/multiselect-toggle-data/multiselect-toggle.json';
@@ -35,12 +36,14 @@ export class MultiselectToggle implements OnInit, OnChanges {
     },
   ];
 
+  private initialGroups: ToggleGroup[] = [];
+  private unSubscribe$ = new Subject<void>();
   private selectedByGroup = new Map<string, Set<string>>();
 
   constructor(
     private http: HttpClient,
     private globalFilterService: GlobalFilterService,
-  ) {}
+  ) { }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['optionsMap']) {
@@ -51,7 +54,9 @@ export class MultiselectToggle implements OnInit, OnChanges {
   ngOnInit(): void {
     if (Array.isArray(this.data?.groups) && this.data?.groups.length > 0) {
       this.groups = this.data.groups;
+      this.initialGroups = JSON.parse(JSON.stringify(this.groups));
       this.applyDynamicOptions();
+      this.subscribeToFilterReset();
       return;
     }
 
@@ -60,12 +65,28 @@ export class MultiselectToggle implements OnInit, OnChanges {
       next: (response) => {
         if (Array.isArray(response?.groups) && response.groups.length > 0) {
           this.groups = response.groups;
+          this.initialGroups = JSON.parse(JSON.stringify(this.groups));
           this.applyDynamicOptions();
         }
       },
       error: () => {
       },
     });
+
+    this.subscribeToFilterReset();
+  }
+
+  private subscribeToFilterReset(): void {
+    this.globalFilterService.filter$
+      .pipe(takeUntil(this.unSubscribe$))
+      .subscribe((filters) => {
+        if (filters &&
+          Object.keys(filters.queryParams || {}).length === 0 &&
+          Object.keys(filters.requestParams || {}).length === 0) {
+          // Clear internal selection state on reset
+          this.selectedByGroup.clear();
+        }
+      });
   }
 
   toggleOption(groupTitle: string, option: string): void {
@@ -112,9 +133,22 @@ export class MultiselectToggle implements OnInit, OnChanges {
       const dynamicOptions = this.optionsMap[key];
 
       if (Array.isArray(dynamicOptions) && dynamicOptions.length > 0) {
+        // Find the matching initial group to preserve original casing
+        const initialGroup = this.initialGroups.find(ig => this.resolveFilterKey(ig) === key);
+        const processedOptions = dynamicOptions.map(opt => {
+          if (initialGroup) {
+            // Find a match in the original options, ignoring case
+            const originalMatch = initialGroup.options.find(
+              orig => orig.toLowerCase() === opt.toLowerCase()
+            );
+            return originalMatch || opt;
+          }
+          return opt;
+        });
+
         return {
           ...group,
-          options: dynamicOptions,
+          options: processedOptions,
         };
       }
 
@@ -137,6 +171,11 @@ export class MultiselectToggle implements OnInit, OnChanges {
     }
 
     return normalizedTitle;
+  }
+
+  ngOnDestroy(): void {
+    this.unSubscribe$.next();
+    this.unSubscribe$.complete();
   }
 
 }

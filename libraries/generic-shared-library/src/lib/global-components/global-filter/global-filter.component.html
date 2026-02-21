@@ -3,49 +3,41 @@
     <div class="row flex justify-between">
       @for(item of filters; track $index){
       <div [ngClass]="item?.type === 'multiselect-toggle' ? 'col-12' : 'col-auto'">
-        @switch (item?.type) { 
-            @case ('multiselect-toggle') {
-                <multiselect-toggle [data]="item" [optionsMap]="options"></multiselect-toggle>
-            }
-            @case ('dropdown') {
-                <app-global-dropdown
-                [formControlName]="item.key"
-                [options]="options[item.key] || []"
-                [data]="item"
-                >
-                </app-global-dropdown>
-            } 
-            @case ('slider-range') {
-                <app-mat-slider [data]="item">                     
-                </app-mat-slider>
-            } 
-             @case ('button') {
-       <app-button
-  [data]="item"
-  [selectedKey]="selectedKey"
-  (selectionChange)="onButtonSelectionChange($event)">
-</app-button>
+        @switch (item?.type) {
+        @case ('multiselect-toggle') {
+        <multiselect-toggle [data]="item" [optionsMap]="options"></multiselect-toggle>
+        }
+        @case ('dropdown') {
+        <app-global-dropdown [formControlName]="item.key" [options]="options[item.key] || []" [data]="item">
+        </app-global-dropdown>
+        }
+        @case ('slider-range') {
+        <app-mat-slider [data]="item">
+        </app-mat-slider>
+        }
+        @case ('button') {
+        <app-button [data]="item" [selectedKey]="selectedKey" (selectionChange)="onButtonSelectionChange($event)">
+        </app-button>
 
-            } 
-              @case ('icon') {
+        }
+        @case ('icon') {
         <mat-icon (click)="download(item.apiUrl)" style="cursor:pointer;margin-top: 2.2rem;">download</mat-icon>
         }
-            @case ('search') {
-                <app-search-container
-                    [data]="item"
-                    (search)="onSearch($event, item.key)">
-                </app-search-container>
-            }
+        @case ('search') {
+        <app-search-container [data]="item" (search)="onSearch($event, item.key)">
+        </app-search-container>
+        }
 
-            @default {} 
-          }
+        @default {}
+        }
       </div>
       }
 
       <div class="col-auto mt-3" *ngIf="showResetButton">
-        <div (click)="resetButton()" class="reset d-flex align-items-center" style="cursor: pointer;">
+        <div (click)="resetButton()" class="reset d-flex align-items-center"
+          style="cursor: pointer; margin-left: 67vw; margin-top: -114px;">
           <mat-icon class="material-symbols-outlined me-1">filter_alt</mat-icon>
-          <span>RESET FILTERS</span>
+          <span></span>
         </div>
       </div>
     </div>
