@@ -655,9 +655,27 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       if (this.currentlySelectedIndices.length === 0) {
         this.selectLegendsByIndices([]);
         this.broadcastLegendSync([]);
+        // Clear legend-based filters if configured
+        try {
+          const legendListener = this.data?.legendListener || this.data?.legendListner;
+          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+          const cloned = legendListener
+            ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+            : this.data;
+          this.chartFilterHandler.updateFilterSelection(cloned, []);
+        } catch (e) {}
       } else {
         this.selectLegendsByIndices(this.currentlySelectedIndices);
         this.broadcastLegendSync(this.currentlySelectedIndices);
+        try {
+          const legendListener = this.data?.legendListener || this.data?.legendListner;
+          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+          const cloned = legendListener
+            ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+            : this.data;
+          const names = this.currentlySelectedIndices.map((i) => this.allSeriesNames[i]);
+          this.chartFilterHandler.updateFilterSelection(cloned, names.length === 1 ? names[0] : names);
+        } catch (e) {}
       }
 
       this.isInternalLegendChange = false;
@@ -676,6 +694,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.currentlySelectedIndices = [];
       this.selectLegendsByIndices([]);
       this.broadcastLegendSync([]);
+      try {
+        const legendListener = this.data?.legendListener || this.data?.legendListner;
+        const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+        const cloned = legendListener
+          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+          : this.data;
+        this.chartFilterHandler.updateFilterSelection(cloned, []);
+      } catch (e) {}
       this.isInternalLegendChange = false;
       return;
     }
@@ -685,12 +711,23 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.selectLegendsByIndices([clickedIndex]);
     this.broadcastLegendSync([clickedIndex]);
 
+    try {
+      const legendListener = this.data?.legendListener || this.data?.legendListner;
+      const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+      const cloned = legendListener
+        ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+        : this.data;
+      const name = this.allSeriesNames[clickedIndex];
+      this.chartFilterHandler.updateFilterSelection(cloned, name);
+    } catch (e) {}
+
     this.isInternalLegendChange = false;
   }
 
   protected broadcastLegendSync(selectedIndices: number[]): void {
-    // Get the listener config - handle both array and string formats
-    const listenerConfig = this.data?.filterListener || this.data?.filterListner;
+    // Get the listener config - prefer legend-specific keys if provided
+    const listenerConfig =
+      this.data?.legendListener || this.data?.legendListner || this.data?.filterListener || this.data?.filterListner;
 
     // Get selected colors for color-based sync
     const selectedColors = this.getColorsForSelectedIndices(selectedIndices);

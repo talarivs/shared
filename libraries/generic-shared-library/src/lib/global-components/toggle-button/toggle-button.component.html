@@ -1,0 +1,11 @@
+<div class="toggle-button-group">
+  <button
+    *ngFor="let option of options"
+    class="toggle-btn"
+    [class.active]="isActive(option)"
+    (click)="onToggle(option)">
+    {{ option.label }}
+  </button>
+</div>
+
+

@@ -227,18 +227,89 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    // Emit filter based on all selected cells
+    // Update filters based on ALL currently selected cells (multi-select aware)
+    this.updateFilterFromSelectedCells();
+
+    // Also emit legendSync reset to other tables when nothing is selected
     if (this.selectedCells.length === 0) {
       this.emitLegendFilter([]);
-    } else {
-      // Use generic handler for the clicked row to update global filter
-      this.updateFilterSelection(row);
     }
   }
 
   // Update filter selection (aligned with StackBarChartComponent)
   protected updateFilterSelection(data: any): void {
     this.chartFilterHandler.updateFilterSelection(this.data, data);
+  }
+
+  /**
+   * Rebuilds requestParams from the current selectedCells state.
+   * Groups cell values by their API attribute key (via columnFilterKeyMap).
+   * Supports multi-select: multiple cells for the same key accumulate into an array.
+   * Clears keys from requestParams that are no longer in selectedCells.
+   */
+  protected updateFilterFromSelectedCells(): void {
+    if (!this.data?.filterKey) return;
+
+    const columnFilterKeyMap: { [col: string]: string } = this.data?.columnFilterKeyMap || {};
+    const listener = this.data?.filterListener || this.data?.filterListner;
+    const listenerStr = Array.isArray(listener) ? listener.join(',') : (listener || '');
+    const widgetId = this.data?.widgetId;
+
+    // All possible API keys this table manages (for cleanup)
+    const allFilterKeys: string[] = Array.isArray(this.data.filterKey)
+      ? this.data.filterKey
+      : [this.data.filterKey];
+
+    if (this.selectedCells.length === 0) {
+      // Clear all managed filter keys from requestParams
+      allFilterKeys.forEach((key, index) => {
+        const isLast = index === allFilterKeys.length - 1;
+        if (isLast) {
+          this.globalFilterService.resetFilterSelection(key, false);
+        } else {
+          this.globalFilterService.deleteKey(key, false);
+        }
+      });
+      return;
+    }
+
+    // Build apiKey -> Set<value> from all selected cells
+    const filterMap = new Map<string, Set<any>>();
+    for (const cell of this.selectedCells) {
+      const apiKey = columnFilterKeyMap[cell.column] || cell.column;
+      if (!filterMap.has(apiKey)) {
+        filterMap.set(apiKey, new Set());
+      }
+      // If the column maps to a DIFFERENT API key (e.g. "2019" -> "year"),
+      // use the column name itself as the value ("2019"), not the cell data.
+      // Otherwise use the actual cell value.
+      const val = (apiKey !== cell.column) ? cell.column : cell.row[cell.column];
+      if (val !== null && val !== undefined && val !== '') {
+        filterMap.get(apiKey)!.add(val);
+      }
+    }
+
+    // Clear keys no longer active
+    allFilterKeys.forEach(key => {
+      if (!filterMap.has(key)) {
+        this.globalFilterService.deleteKey(key, false);
+      }
+    });
+
+    // Set each active key with its accumulated values
+    const activeKeys = Array.from(filterMap.keys());
+    activeKeys.forEach((key, index) => {
+      const values = Array.from(filterMap.get(key)!);
+      const isLast = index === activeKeys.length - 1;
+      this.globalFilterService.updateFilterSelection(
+        key,
+        values,
+        false,
+        widgetId,
+        isLast,
+        listenerStr || undefined,
+      );
+    });
   }
 
   // Collect all filter values from selected cells (uses crossFilterColumns config)
@@ -532,9 +603,29 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
   }
 
+  // Clears all cell/header highlight selection state
+  protected clearAllSelections(): void {
+    this.selectedCells = [];
+    this.selectedGroupHeaders.clear();
+    this.selectedColumnHeaders.clear();
+  }
+
+  // Returns true when the filter event represents a full reset (no active filters)
+  protected isResetFilter(filters?: any): boolean {
+    if (!filters) return true;
+    const hasQuery = Object.keys(filters?.queryParams || {}).length > 0;
+    const hasRequest = Object.keys(filters?.requestParams || {}).length > 0;
+    return !hasQuery && !hasRequest;
+  }
+
   // Load table data from mock JSON file (for POC - uses GET request)
   protected loadAndRenderChart(filters?: any): void {
     this.isLoading = true;
+
+    // Clear highlight selections on global reset so highlighted cells don't linger
+    if (this.isResetFilter(filters)) {
+      this.clearAllSelections();
+    }
 
     // 1. Inline Data
     if (this.data?.tableData) {
