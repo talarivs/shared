@@ -1,6 +1,23 @@
-<button
-  class="btn"
-  [ngClass]="{ 'btn-selected': isSelected() }"
-  (click)="onClick(data.key)">
-  {{ data.label }}
-</button>
+<div class="button-wrap" [ngClass]="{ 'icon-only': !showMainButton }">
+  <button
+    *ngIf="showMainButton"
+    class="btn"
+    [ngClass]="{ 'btn-selected': isSelected() }"
+    (click)="onClick(data.key)">
+    {{ data.label }}
+  </button>
+
+  <button
+    *ngIf="showInsightButton"
+    type="button"
+    mat-icon-button
+    class="insight-icon-btn"
+    [matTooltip]="insightTooltipText"
+    matTooltipClass="insight-tooltip-panel"
+    matTooltipPosition="above"
+    (click)="$event.stopPropagation()">
+    <mat-icon>info</mat-icon>
+  </button>
+</div>
+
+
