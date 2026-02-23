@@ -146,6 +146,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
 
+
       console.log(
         `[GenericStackbar] Widget ${this.data?.widgetId} - dataKey: ${this.data?.dataKey}, seriesKey: ${this.data?.seriesKey}, categoryFields:`,
         this.data?.categoryFields,
@@ -175,6 +176,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           console.error(`[GenericStackbar] Widget ${this.data?.widgetId} - API error:`, err);
           this.myChart.hideLoading();
         },
+
 
       });
     } else {
