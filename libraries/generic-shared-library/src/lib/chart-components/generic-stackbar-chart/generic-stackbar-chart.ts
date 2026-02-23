@@ -349,6 +349,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         label: {
           show: true,
           position: 'top',
+          distance: 8,
           formatter: (params: any) =>
             stackType === 'percentage' ? '100%' : formatValueLabel(totals[params.dataIndex]),
           fontSize: 11,
@@ -365,6 +366,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       show: showLegend,
       data: sortedSeriesData.map((s) => s.name).reverse(),
       type: 'scroll',
+      itemGap: 16,
+      padding: [5, 10, 10, 10],
     };
     if (legendPosition === 'top') legendConfig.top = 0;
     else if (legendPosition === 'bottom') legendConfig.bottom = 0;
@@ -413,8 +416,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       grid: {
         left: '3%',
         right: '4%',
-        top: legendPosition === 'top' && showLegend ? '12%' : '5%',
-        bottom: '3%',
+        top: legendPosition === 'top' && showLegend ? '20%' : '5%',
+        bottom: legendPosition === 'bottom' && showLegend ? '15%' : '3%',
         containLabel: true,
       },
       xAxis: {
