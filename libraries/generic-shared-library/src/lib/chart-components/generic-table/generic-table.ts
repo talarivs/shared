@@ -6,11 +6,11 @@ import { CommonModule } from '@angular/common';
 
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
-import { takeUntil } from 'rxjs/internal/operators/takeUntil';
-import { debounceTime, Subject, Subscription, switchMap, tap } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, switchMap, tap, takeUntil } from 'rxjs/operators';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PageEvent } from '@angular/material/paginator';
-import { CustomPayloadService } from '../../../../../../../../projects/my-app/src/app/shared/dashboard-payload-services/custom-payload.service';
+// use shared ConfigService from library
 import { HttpClient } from '@angular/common/http';
 import { PaginatorComponent } from '../../global-components/paginator/paginator.component';
 
@@ -79,7 +79,7 @@ export class GenericTable implements AfterViewInit, OnDestroy {
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
   constructor(
-    private configService: CustomPayloadService,
+    private configService: ConfigService,
     private globalFilterService: GlobalFilterService,
     private chartFilterHandler: ChartFilterHandlerService,
     private http: HttpClient
