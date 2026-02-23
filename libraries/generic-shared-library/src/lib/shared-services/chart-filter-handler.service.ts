@@ -5,7 +5,7 @@ import { GlobalFilterService } from './global-filter-service';
   providedIn: 'root',
 })
 export class ChartFilterHandlerService {
-  constructor(protected globalFilterService: GlobalFilterService) {}
+  constructor(protected globalFilterService: GlobalFilterService) { }
 
   /**
    * Checks if the chart should reload based on the filter event.
@@ -33,6 +33,7 @@ export class ChartFilterHandlerService {
    * 3. Calls GlobalFilterService to update filter state.
    */
   updateFilterSelection(data: any, name: string | any | any[]): void {
+    console.log("inside updateFilterSelection chart-filter-handler", data, name);
     if (!data?.filterKey) return;
 
     // Support both spellings: filterListener and filterListner
@@ -42,9 +43,9 @@ export class ChartFilterHandlerService {
     const filterKeys: string[] = Array.isArray(data.filterKey)
       ? data.filterKey
       : (data.filterKey || '')
-          .split(',')
-          .map((k: string) => k.trim())
-          .filter((k: string) => k);
+        .split(',')
+        .map((k: string) => k.trim())
+        .filter((k: string) => k);
 
     // Determine if we should toggle OFF (remove) or ON (update)
     // Rule: If ALL keys are currently selected with the same value, then we remove them.

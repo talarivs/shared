@@ -91,6 +91,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         if (filters?.legendSync) {
           this.handleLegendSync(filters);
         } else {
+
+          console.log("filters 22", filters);
           this.loadAndRenderChart(filters);
         }
       }
@@ -278,18 +280,33 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     const identifierKeys: string[] = Array.isArray(this.data.filterKey)
       ? this.data.filterKey
       : [this.data.filterKey];
+    // Respect configured total key (defaults to 'TOTAL') - do not include it as a filter attribute
+    const totalKey = (this.data && this.data.totalKey) || 'TOTAL';
+
+
     for (const cell of this.selectedCells) {
       const apiKey = columnFilterKeyMap[cell.column] || cell.column;
-      if (!filterMap.has(apiKey)) {
-        filterMap.set(apiKey, new Set());
+
+      const isTotalColumn = apiKey === totalKey || cell.column === totalKey;
+      if (!isTotalColumn) {
+        if (!filterMap.has(apiKey)) {
+          filterMap.set(apiKey, new Set());
+        }
+        // If the column maps to a DIFFERENT API key (e.g. "2019" -> "year"),
+        // use the column name itself as the value ("2019"), not the cell data.
+        // Otherwise use the actual cell value.
+        const val = apiKey !== cell.column ? cell.column : cell.row[cell.column];
+        if (val !== null && val !== undefined && val !== '') {
+          filterMap.get(apiKey)!.add(val);
+        }
       }
       // If the column maps to a DIFFERENT API key (e.g. "2019" -> "year"),
       // use the column name itself as the value ("2019"), not the cell data.
       // Otherwise use the actual cell value.
-      const val = (apiKey !== cell.column) ? cell.column : cell.row[cell.column];
-      if (val !== null && val !== undefined && val !== '') {
-        filterMap.get(apiKey)!.add(val);
-      }
+      // const val = (apiKey !== cell.column) ? cell.column : cell.row[cell.column];
+      // if (val !== null && val !== undefined && val !== '') {
+      //   filterMap.get(apiKey)!.add(val);
+      // }
       // Also include identifier values from the selected row (e.g. customer_name, channel_type)
       // so that selecting a year cell will also pass row identifiers alongside the year.
       for (const idKey of identifierKeys) {
@@ -649,6 +666,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Load table data from mock JSON file (for POC - uses GET request)
   protected loadAndRenderChart(filters?: any): void {
+
+
+    console.log("filters", filters);
     this.isLoading = true;
 
     // Clear highlight selections on global reset so highlighted cells don't linger

@@ -282,9 +282,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             emphasis: { focus: 'series' },
             data: Array.isArray(rawData)
               ? rawData.map((d: any) => ({
-                  ...d,
-                  value: d?.[valueField] ?? 0,
-                }))
+                ...d,
+                value: d?.[valueField] ?? 0,
+              }))
               : [],
           };
         });
@@ -493,6 +493,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      console.log('2334 params 1', params);
       this.updateFilterSelection(params);
     });
   }
@@ -500,6 +501,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupLegendClickEvent(): void {
     this.myChart.off('legendselectchanged');
     this.myChart.on('legendselectchanged', (params: any) => {
+
+      console.log('2334 params 2', params);
       this.updateLegendFilterSelection(params);
     });
   }
@@ -526,6 +529,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         payload[key] = params.data[key];
         return;
       }
+
+      console.log('payload', payload);
 
       // 2. Intelligent mapping based on config
       // Map configured seriesKey (e.g. "segment") to params.seriesName
@@ -559,6 +564,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     });
 
     if (Object.keys(payload).length === 0) return;
+    // this.handleXAxisLabelClick(payload);
 
     console.log('[GenericStackbar] Constructed Payload:', payload);
     this.chartFilterHandler.updateFilterSelection(this.data, payload);
@@ -663,7 +669,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
             : this.data;
           this.chartFilterHandler.updateFilterSelection(cloned, []);
-        } catch (e) {}
+        } catch (e) { }
       } else {
         this.selectLegendsByIndices(this.currentlySelectedIndices);
         this.broadcastLegendSync(this.currentlySelectedIndices);
@@ -675,7 +681,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             : this.data;
           const names = this.currentlySelectedIndices.map((i) => this.allSeriesNames[i]);
           this.chartFilterHandler.updateFilterSelection(cloned, names.length === 1 ? names[0] : names);
-        } catch (e) {}
+        } catch (e) { }
       }
 
       this.isInternalLegendChange = false;
@@ -701,7 +707,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
           : this.data;
         this.chartFilterHandler.updateFilterSelection(cloned, []);
-      } catch (e) {}
+      } catch (e) { }
       this.isInternalLegendChange = false;
       return;
     }
@@ -719,7 +725,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         : this.data;
       const name = this.allSeriesNames[clickedIndex];
       this.chartFilterHandler.updateFilterSelection(cloned, name);
-    } catch (e) {}
+    } catch (e) { }
 
     this.isInternalLegendChange = false;
   }
