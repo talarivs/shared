@@ -115,4 +115,29 @@ export class GlobalFilterService {
       withCredentials: false, // 👈 STOPS interceptor from reading undefined cookie
     });
   }
+
+  buildPayload(config: any, filters: any[]): any {
+    if (config?.skipDefaultPayload) {
+      // If customPayload is explicitly true, or missing/null/undefined, return empty object.
+      // Otherwise, return the customPayload object itself.
+      return config?.customPayload === true ? {} : config?.customPayload || {};
+    }
+
+    return {
+      requestData: {
+        filters: filters,
+      },
+      responseList: [],
+      entity: config?.entity || 'default_entity',
+      workflowId: config?.workflowId || 'default_workflow',
+      endpoints: [
+        {
+          functionName: config?.functionName || 'DefaultService',
+          version: config?.version || '1.0',
+        },
+      ],
+      communicationType: 'rest',
+      version: config?.version || '1.0',
+    };
+  }
 }
