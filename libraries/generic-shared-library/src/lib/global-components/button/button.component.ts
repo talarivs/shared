@@ -18,6 +18,7 @@ export class ButtonComponent implements OnInit {
   @Input() selectedKey!: string;
   @Output() selectionChange = new EventEmitter<string>();
   tooltipText = 'Insights';
+  private readonly defaultInsightUrl = 'assets/tooltip-hover/tooltip-hover.json';
 
   constructor(
     private globalFilterService: GlobalFilterService,
@@ -25,7 +26,10 @@ export class ButtonComponent implements OnInit {
   ) {}
 
   get showInsightButton(): boolean {
-    return this.data?.showInsight === true || this.data?.key === 'insights';
+    if (this.data?.key !== 'insights') {
+      return false;
+    }
+    return this.data?.enableInsight !== false;
   }
 
   get showMainButton(): boolean {
@@ -46,7 +50,10 @@ export class ButtonComponent implements OnInit {
       return;
     }
 
-    const insightApiUrl = this.data?.insightApiUrl || 'assets/tooltip-hover/tooltip-hover.json';
+    const insightApiUrl =
+      typeof this.data?.insightApiUrl === 'string' && this.data.insightApiUrl.trim().length > 0
+        ? this.data.insightApiUrl
+        : this.defaultInsightUrl;
     this.http.get<any>(insightApiUrl).subscribe({
       next: (response) => {
         this.tooltipText = this.buildTooltipText(response);

@@ -275,6 +275,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Build apiKey -> Set<value> from all selected cells
     const filterMap = new Map<string, Set<any>>();
+    const identifierKeys: string[] = Array.isArray(this.data.filterKey)
+      ? this.data.filterKey
+      : [this.data.filterKey];
     for (const cell of this.selectedCells) {
       const apiKey = columnFilterKeyMap[cell.column] || cell.column;
       if (!filterMap.has(apiKey)) {
@@ -286,6 +289,19 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       const val = (apiKey !== cell.column) ? cell.column : cell.row[cell.column];
       if (val !== null && val !== undefined && val !== '') {
         filterMap.get(apiKey)!.add(val);
+      }
+      // Also include identifier values from the selected row (e.g. customer_name, channel_type)
+      // so that selecting a year cell will also pass row identifiers alongside the year.
+      for (const idKey of identifierKeys) {
+        // don't duplicate if idKey is the same as apiKey (already handled)
+        if (idKey === apiKey) continue;
+        const idVal = cell.row?.[idKey];
+        if (idVal !== null && idVal !== undefined && idVal !== '') {
+          if (!filterMap.has(idKey)) {
+            filterMap.set(idKey, new Set());
+          }
+          filterMap.get(idKey)!.add(idVal);
+        }
       }
     }
 
@@ -317,6 +333,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     const filterValues: string[] = [];
     // Get crossFilterColumns from config, default to empty array
     const crossFilterColumns: string[] = this.data?.crossFilterColumns || [];
+    const identifierKeys: string[] = Array.isArray(this.data.filterKey)
+      ? this.data.filterKey
+      : [this.data.filterKey];
 
     this.selectedCells.forEach((cell) => {
       const row = cell.row;
@@ -334,6 +353,16 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       if (cellValue && !filterValues.includes(cellValue)) {
         filterValues.push(cellValue);
       }
+
+      // Also include identifier values (customer_name, channel_type, etc.) so
+      // cross-widget filters receive row identifiers along with the clicked cell.
+      identifierKeys.forEach((idKey) => {
+        const idVal = row?.[idKey];
+        if (idVal && !filterValues.includes(idVal)) {
+          filterValues.push(idVal);
+        }
+      });
+
     });
 
     this.emitLegendFilter(filterValues);

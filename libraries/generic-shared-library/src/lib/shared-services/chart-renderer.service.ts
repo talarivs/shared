@@ -24,6 +24,7 @@ import { NumberStatsComponent } from '../../../../../../../projects/my-app/src/a
 import { GenericStackbarChart } from '@shared-lib/chart-components/generic-stackbar-chart/generic-stackbar-chart';
 import { GenericTableComponent } from '@shared-lib/chart-components/generic-table/generic-table';
 import { Notes } from '../global-components/notes/notes';
+import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 
 
 @Injectable({
@@ -109,6 +110,9 @@ export class ChartRendererService {
                 break; 
             case 'notes':
                 component = Notes;
+                break;
+            case 'multiselect-toggle':
+                component = MultiselectToggle;
                 break;
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
