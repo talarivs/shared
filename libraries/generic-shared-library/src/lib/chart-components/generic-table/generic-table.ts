@@ -759,6 +759,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }, 200);
   }
 
+
   protected formatCurrency(value: number): string {
     if (value === undefined || value === null) return '-';
     if (value >= 1000000000) return (value / 1000000000).toFixed(1) + 'B';
