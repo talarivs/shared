@@ -17,6 +17,33 @@
   flex-shrink: 0;
 }
 
+
+.world-map-inner {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.world-map-sidebar {
+  position: absolute;
+  left: 32px;
+  bottom: 200px;
+  width: 260px;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  z-index: 1200;
+}
+
+.filter-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 10px 25px rgba(13, 24, 35, 0.08);
+  border: 1px solid rgba(0,0,0,0.06);
+}
+
 .world-map-container {
   flex: 1;
   width: 100%;
