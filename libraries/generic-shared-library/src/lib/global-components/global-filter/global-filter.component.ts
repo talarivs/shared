@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonComponent } from '../button/button.component';
 import saveAs from 'file-saver';
 import { SearchContainerComponent } from '../search-container/search-container.component';
+import { MultiselectToggle } from '../multiselect-toggle/multiselect-toggle';
 
 @Component({
   selector: 'app-global-filter',
@@ -35,6 +36,7 @@ import { SearchContainerComponent } from '../search-container/search-container.c
     MatIcon,
     ButtonComponent,
     SearchContainerComponent,
+    MultiselectToggle,
   ],
   templateUrl: './global-filter.component.html',
   styleUrl: './global-filter.component.scss',
@@ -60,12 +62,15 @@ export class GlobalFilterComponent {
 
   ngOnInit(): void {
     const { apiUrl } = this.config;
-    this.filters = this.config?.content || [];
+    this.filters = [...(this.config?.content || [])];
+
     this.showResetButton = this.filters.some((f) => f.type !== 'search');
     const queryParams = this.route?.snapshot?.queryParams;
 
     this.filters.forEach((item: any) => {
-      this.filterForm.addControl(item?.key, new FormControl(null));
+      if (item?.key) {
+        this.filterForm.addControl(item.key, new FormControl(null));
+      }
     });
 
     //  Pre-fetch all static filters and apply defaults
@@ -126,22 +131,7 @@ export class GlobalFilterComponent {
       );
     }
     valueChange$.subscribe((val) => {
-      const payload = {
-        requestData: {
-          filters: this.getWhereCondition(),
-        },
-        responseList: [],
-        entity: this.config?.entity || 'default_entity',
-        workflowId: this.config?.workflowId || 'default_workflow',
-        endpoints: [
-          {
-            functionName: this.config?.functionName || 'DefaultService',
-            version: this.config?.version || '1.0',
-          },
-        ],
-        communicationType: 'rest',
-        version: this.config?.version || '1.0',
-      };
+      const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
       if (apiUrl) {
         this.configService.getDropdownOptions(apiUrl, payload).subscribe((res) => {
           this.filters = this.filters.map((filter: any) => {
@@ -370,22 +360,7 @@ export class GlobalFilterComponent {
     this.globalFilterService.updateAllFilters(defaultFilters);
 
     //  API call again to refresh dropdowns list ui on reset
-    const payload = {
-      requestData: {
-        filters: this.getWhereCondition(),
-      },
-      responseList: [],
-      entity: this.config?.entity || 'default_entity',
-      workflowId: this.config?.workflowId || 'default_workflow',
-      endpoints: [
-        {
-          functionName: this.config?.functionName || 'DefaultService',
-          version: this.config?.version || '1.0',
-        },
-      ],
-      communicationType: 'rest',
-      version: this.config?.version || '1.0',
-    };
+    const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
 
     this.configService.getDropdownOptions(this.config.apiUrl, payload).subscribe((res) => {
       this.filters = this.filters.map((filter: any) => {
@@ -412,22 +387,7 @@ export class GlobalFilterComponent {
     this.selectedKey = key;
   }
   download(url: string) {
-    const payload = {
-      requestData: {
-        filters: this.getWhereCondition(),
-      },
-      responseList: [],
-      entity: this.config?.entity || 'default_entity',
-      workflowId: this.config?.workflowId || 'default_workflow',
-      endpoints: [
-        {
-          functionName: this.config?.functionName || 'DefaultService',
-          version: this.config?.version || '1.0',
-        },
-      ],
-      communicationType: 'rest',
-      version: this.config?.version || '1.0',
-    };
+    const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
     this.globalFilterService.downloadExcel(url, payload).subscribe({
       next: (blob: Blob) => {
         const currentPath = this.router.url.split('?')[0];

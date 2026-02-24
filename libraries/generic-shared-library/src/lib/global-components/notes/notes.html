@@ -1,0 +1,6 @@
+<div class="notes-container">
+  <p class="note-line" *ngFor="let note of notes; trackBy: trackById">
+    <span class="note-label">{{ note.label }} :-</span>
+    {{ note.text }}
+  </p>
+</div>
