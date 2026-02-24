@@ -1,6 +1,7 @@
-import { Component, Input } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWithCommas } from '../../utils/format.utils';
@@ -11,8 +12,10 @@ import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWi
   templateUrl: './waterfall-stack-chart.component.html',
   styleUrl: './waterfall-stack-chart.component.scss',
 })
-export class WaterfallStackChartComponent {
+export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   protected subscription!: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
@@ -40,6 +43,10 @@ export class WaterfallStackChartComponent {
           this.myChart.showLoading();
         },
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): any {
@@ -441,6 +448,7 @@ export class WaterfallStackChartComponent {
     this.myChart?.resize();
   };
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     window.removeEventListener('resize', this.handleResize);

@@ -1,8 +1,10 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 @Component({
   selector: 'app-pie-chart',
@@ -17,6 +19,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected configService = inject(ConfigService);
   protected globalFilterService = inject(GlobalFilterService);
   protected chartFilterHandler = inject(ChartFilterHandlerService);
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
 
   constructor() {
     this.globalFilterService.filter$.subscribe((filters) => {
@@ -30,6 +34,9 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.loadAndRenderChart();
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -107,6 +114,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeHandler);
     this.myChart?.dispose();
   }

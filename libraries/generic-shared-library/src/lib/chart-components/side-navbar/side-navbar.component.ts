@@ -10,6 +10,7 @@ import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
 import { filter } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 @Component({
   selector: 'app-side-navbar',
@@ -43,7 +44,8 @@ export class SideNavbarComponent {
   constructor(
     private http: HttpClient,
     private keycloakService: KeycloakService,
-     private router: Router
+    private router: Router,
+    private responsiveLayoutService: ResponsiveLayoutService
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
@@ -77,6 +79,8 @@ export class SideNavbarComponent {
 
   toggleSidebar() {
     this.isCollapsed = !this.isCollapsed;
+    // Trigger reflow after sidebar CSS transition completes (300ms)
+    setTimeout(() => this.responsiveLayoutService.triggerReflow(), 350);
   }
 
   mouseenter() {
