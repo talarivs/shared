@@ -46,6 +46,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected isInternalLegendChange = false; // Flag to prevent infinite loop
   protected isCtrlPressed = false; // Track Ctrl key for multi-select
   protected selectedCategories: string[] = []; // Track selected categories (x-axis labels)
+  protected enableQuarterYearAxis = false;
+  protected xAxisQuarters: string[] = [];
+  protected xAxisYears: string[] = [];
+
 
   constructor(
     protected configService: ConfigService,
@@ -574,41 +578,152 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
    * Handle x-axis label click for category-based filtering.
    * Clicks on labels like "Q4 2023", "Q1 2024" will filter table and other charts.
    */
+  // protected handleXAxisLabelClick(params: any): void {
+  //   const clickedCategory = params.value;
+  //   if (!clickedCategory) return;
+
+  //   // Check if Ctrl is pressed (multi-select mode)
+  //   const nativeEvent = params.event?.event || params.event;
+  //   const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+  //   if (ctrlPressed) {
+  //     // Ctrl+Click: Toggle this category in/out of current selection
+  //     const categoryIndex = this.selectedCategories.indexOf(clickedCategory);
+
+  //     if (categoryIndex === -1) {
+  //       // Add to selection
+  //       this.selectedCategories = [...this.selectedCategories, clickedCategory];
+  //     } else {
+  //       // Remove from selection
+  //       this.selectedCategories = this.selectedCategories.filter((c) => c !== clickedCategory);
+  //     }
+  //   } else {
+  //     // Normal click: Toggle single selection
+  //     if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+  //       // Deselect if clicking the same category
+  //       this.selectedCategories = [];
+  //     } else {
+  //       // Select only this category
+  //       this.selectedCategories = [clickedCategory];
+  //     }
+  //   }
+
+  //   // Clear series selection when selecting categories
+  //   this.currentlySelectedIndices = [];
+  //   this.selectLegendsByIndices([]);
+
+  //   // Apply visual highlight and broadcast filter
+  //   if (this.selectedCategories.length === 0) {
+  //     this.resetCategoryHighlight();
+  //     this.broadcastCategoryFilter([]);
+  //   } else {
+  //     this.highlightCategories(this.selectedCategories);
+  //     this.broadcastCategoryFilter(this.selectedCategories);
+  //   }
+  // }
+
+
+
+
+
   protected handleXAxisLabelClick(params: any): void {
-    const clickedCategory = params.value;
-    if (!clickedCategory) return;
-
-    // Check if Ctrl is pressed (multi-select mode)
-    const nativeEvent = params.event?.event || params.event;
-    const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
-
-    if (ctrlPressed) {
-      // Ctrl+Click: Toggle this category in/out of current selection
-      const categoryIndex = this.selectedCategories.indexOf(clickedCategory);
-
-      if (categoryIndex === -1) {
-        // Add to selection
-        this.selectedCategories = [...this.selectedCategories, clickedCategory];
-      } else {
-        // Remove from selection
-        this.selectedCategories = this.selectedCategories.filter((c) => c !== clickedCategory);
-      }
-    } else {
-      // Normal click: Toggle single selection
-      if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
-        // Deselect if clicking the same category
-        this.selectedCategories = [];
-      } else {
-        // Select only this category
-        this.selectedCategories = [clickedCategory];
-      }
+    // If dual axis is OFF → behave exactly like current (single axis)
+    if (!this.data?.chartConfig?.enableQuarterYearAxis) {
+      const clickedCategory = params.value;
+      this.applyCategorySelection(clickedCategory, params);
+      return;
     }
 
-    // Clear series selection when selecting categories
+    const axisIndex = params?.axisIndex ?? 0;
+    const idx = params?.valueIndex ?? params?.dataIndex;
+    if (idx == null || idx < 0) return;
+
+    // axis 0 = quarter row → map index to full category like "Q1 2024"
+    if (axisIndex === 0) {
+      const fullCategory = this.allCategories[idx];
+      this.applyCategorySelection(fullCategory, params);
+      return;
+    }
+
+    // axis 1 = year row → select all quarters of that year
+    if (axisIndex === 1) {
+      const clickedYear = this.xAxisYears[idx]; // e.g. "2024"
+      if (!clickedYear) return;
+
+      const nativeEvent = params.event?.event || params.event;
+      const ctrlPressed =
+        this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+      // currently selected years (derived from selectedCategories)
+      const selectedYears = Array.from(
+        new Set(
+          (this.selectedCategories || [])
+            .map((c: string) => this.extractYearFromCategory(c))
+            .filter(Boolean),
+        ),
+      );
+
+      let nextYears: string[];
+      if (ctrlPressed) {
+        nextYears = selectedYears.includes(clickedYear)
+          ? selectedYears.filter((y) => y !== clickedYear)
+          : [...selectedYears, clickedYear];
+      } else {
+        nextYears =
+          selectedYears.length === 1 && selectedYears[0] === clickedYear
+            ? []
+            : [clickedYear];
+      }
+
+      const nextCategories =
+        nextYears.length === 0
+          ? []
+          : this.allCategories.filter((c: string) =>
+            nextYears.includes(this.extractYearFromCategory(c)),
+          );
+
+      // clear legend selection when selecting categories (same as parent behavior)
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+
+      if (nextCategories.length === 0) {
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+        this.broadcastCategoryFilter([]);
+      } else {
+        this.selectedCategories = nextCategories;
+        this.highlightCategories(nextCategories);
+        this.broadcastCategoryFilter(nextCategories);
+      }
+      return;
+    }
+  }
+
+  // Reuse your existing logic as a helper
+  private applyCategorySelection(clickedCategory: any, params: any): void {
+    if (!clickedCategory) return;
+
+    const nativeEvent = params.event?.event || params.event;
+    const ctrlPressed =
+      this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+    if (ctrlPressed) {
+      const pos = this.selectedCategories.indexOf(clickedCategory);
+      this.selectedCategories =
+        pos === -1
+          ? [...this.selectedCategories, clickedCategory]
+          : this.selectedCategories.filter((c) => c !== clickedCategory);
+    } else {
+      this.selectedCategories =
+        this.selectedCategories.length === 1 &&
+          this.selectedCategories[0] === clickedCategory
+          ? []
+          : [clickedCategory];
+    }
+
     this.currentlySelectedIndices = [];
     this.selectLegendsByIndices([]);
 
-    // Apply visual highlight and broadcast filter
     if (this.selectedCategories.length === 0) {
       this.resetCategoryHighlight();
       this.broadcastCategoryFilter([]);
@@ -617,6 +732,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.broadcastCategoryFilter(this.selectedCategories);
     }
   }
+
+  private extractYearFromCategory(cat: string): string {
+    const m = String(cat).match(/(19|20)\d{2}/);
+    return m ? m[0] : '';
+  }
+
 
   /**
    * Broadcast category filter to other widgets using utility.
