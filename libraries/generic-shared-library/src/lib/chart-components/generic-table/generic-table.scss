@@ -1,10 +1,9 @@
 .table-wrapper {
-  height: 100%;
+  height: auto;
   width: 100%;
-}
-table {
-  height: calc(100% - 88px);
-  overflow: auto;
+  margin-bottom: 5rem;
+  display: flex;
+  flex-direction: column;
 }
 .tableheader {
   font-size: 13px;
@@ -45,12 +44,13 @@ table {
   align-items: center;
   justify-content: center;
   z-index: 10;
+
 }
 
 .table-container {
-  max-height: 65vh;
-  overflow-y: scroll;
-  overflow-x: hidden;
+  flex: 1; /* Take remaining height */
+  overflow: auto; /* Enable both horizontal and vertical scroll */
+  width: 100%;
 }
 .table-height {
   height: 100%;

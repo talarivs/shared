@@ -38,7 +38,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   templateUrl: './generic-stackbar-chart.html',
-  styleUrl: './generic-stackbar-chart.scss'
+  styleUrl: './generic-stackbar-chart.scss',
 })
 export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
@@ -57,40 +57,40 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     protected chartFilterHandler: ChartFilterHandlerService,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
-      // Skip if data not yet available
       if (!this.data?.widgetId) return;
 
-      // Check if this update is targeted for this widget
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        // ADD THIS BLOCK HERE (VERY IMPORTANT)
+        if (!filters?.legendSync) {
+          this.loadAndRenderChart(filters);
+          return; // stop further legend logic
+        }
+
+        // Your existing legend sync logic stays below
         if (filters?.legendSync && this.myChart) {
-          // Check if this is a category-based filter (from table header clicks like "2023", "Q4")
           if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
             this.handleCategoryFilter(filters.selectedLegends, filters.sourceWidgetId);
           } else if (this.allSeriesNames.length > 0) {
-            // Regular legend sync (series-based) - clear any category highlights first
             this.resetCategoryHighlight();
 
-            // Check if color-based sync is enabled and colors are provided
             const useColorSync = filters.colorSyncEnabled && filters.selectedColors?.length > 0;
 
-            // Check if this is a name-based filter from table cell clicks
-            // (no indices provided, but legend names are available)
-            const isNameBasedFilter = !filters.isCategoryFilter &&
+            const isNameBasedFilter =
+              !filters.isCategoryFilter &&
               filters.selectedLegends?.length > 0 &&
               (!filters.selectedIndices || filters.selectedIndices.length === 0);
 
             if (useColorSync) {
-              // Color-based sync: find series in this chart with matching colors
               this.syncLegendSelectionByColor(filters.selectedColors, filters.sourceWidgetId);
             } else if (isNameBasedFilter) {
-              // Name-based sync: match series names against cell values (from table cell clicks)
               this.syncLegendSelectionByName(filters.selectedLegends, filters.sourceWidgetId);
             } else {
-              // Index-based sync (default): use indices directly
               this.syncLegendSelection(filters.selectedIndices || [], filters.sourceWidgetId);
             }
-          } else if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-            // Reset signal - clear category highlights and show all
+          } else if (
+            filters.selectedLegends?.length === 0 &&
+            filters.selectedIndices?.length === 0
+          ) {
             this.resetCategoryHighlight();
             this.currentlySelectedIndices = [];
             this.selectLegendsByIndices([]);
@@ -136,6 +136,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // Set container height if specified in config
+    const config = this.data?.chartConfig || {};
+    if (config.height) {
+      chartDom.style.height = config.height;
+    }
+
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
     }
@@ -147,9 +153,39 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.initChart(this.data.data);
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
-      this.configService.getConfig(this.data.apiUrl,this.data, filters).subscribe({
-        next: (res) => this.initChart(res?.data || res),
-        error: () => this.myChart.hideLoading(),
+
+
+      console.log(
+        `[GenericStackbar] Widget ${this.data?.widgetId} - dataKey: ${this.data?.dataKey}, seriesKey: ${this.data?.seriesKey}, categoryFields:`,
+        this.data?.categoryFields,
+        'valueField:',
+        this.data?.valueField,
+      );
+      this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
+        next: (res) => {
+          console.log(
+            `[GenericStackbar] Widget ${this.data?.widgetId} - API response keys:`,
+            Object.keys(res || {}),
+          );
+          const chartData = res?.data || res;
+          console.log(
+            `[GenericStackbar] Widget ${this.data?.widgetId} - chartData keys:`,
+            Object.keys(chartData || {}),
+            'dataKey lookup:',
+            this.data?.dataKey,
+            '->',
+            Array.isArray(chartData?.[this.data?.dataKey])
+              ? `array(${chartData[this.data.dataKey].length})`
+              : typeof chartData?.[this.data?.dataKey],
+          );
+          this.initChart(chartData);
+        },
+        error: (err) => {
+          console.error(`[GenericStackbar] Widget ${this.data?.widgetId} - API error:`, err);
+          this.myChart.hideLoading();
+        },
+
+
       });
     } else {
       this.myChart.hideLoading();
@@ -190,7 +226,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     // Helper to build category string from configurable fields
     const buildCategoryString = (item: any): string => {
-      return categoryFields.map(field => item[field] ?? '').join(categoryDelimiter);
+      return categoryFields.map((field) => item[field] ?? '').join(categoryDelimiter);
     };
 
     let categories: string[] = [];
@@ -199,6 +235,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // 1. GENERIC FLAT ARRAY FORMAT (Configurable Keys)
     const dataKey = this.data?.dataKey;
     const seriesKey = this.data?.seriesKey;
+    console.log(
+      `[GenericStackbar] Widget ${this.data?.widgetId} - Format check: dataKey=${dataKey}, seriesKey=${seriesKey}, hasDataKey=${!!dataKey}, hasChartDataKey=${!!(dataKey && chartData[dataKey])}, isArray=${!!(dataKey && Array.isArray(chartData[dataKey]))}`,
+    );
 
     if (dataKey && chartData[dataKey] && Array.isArray(chartData[dataKey])) {
       const flatData = chartData[dataKey];
@@ -217,7 +256,15 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           const point = flatData.find(
             (d: any) => d[seriesKey] === name && buildCategoryString(d) === cat,
           );
-          return point ? point[valueField] : 0;
+
+          if (point) {
+            return {
+              ...point,
+              value: point[valueField] ?? 0,
+            };
+          }
+
+          return { value: 0 };
         });
 
         return {
@@ -245,7 +292,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             type: 'bar',
             stack: 'total',
             emphasis: { focus: 'series' },
-            data: Array.isArray(rawData) ? rawData.map((d: any) => d[valueField]) : [],
+            data: Array.isArray(rawData)
+              ? rawData.map((d: any) => ({
+                  ...d,
+                  value: d?.[valueField] ?? 0,
+                }))
+              : [],
           };
         });
       }
@@ -301,9 +353,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const totals = calculateCategoryTotals(categories, seriesData);
 
     // Apply percentage conversion if stackType is 'percentage' using utility
-    const displaySeriesData = stackType === 'percentage'
-      ? convertToPercentage(sortedSeriesData, totals)
-      : sortedSeriesData;
+    const displaySeriesData =
+      stackType === 'percentage' ? convertToPercentage(sortedSeriesData, totals) : sortedSeriesData;
 
     // Build color config for utilities
     const colorConfig: ColorConfig = {
@@ -327,7 +378,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           show: true,
           position: dataLabelPosition,
           formatter: (params: any) =>
-            stackType === 'percentage' ? formatPercentageLabel(params.value) : formatValueLabel(params.value),
+            stackType === 'percentage'
+              ? formatPercentageLabel(params.value)
+              : formatValueLabel(params.value),
           fontSize: 10,
           color: dataLabelPosition === 'inside' ? '#fff' : '#333',
         };
@@ -371,8 +424,13 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     };
     if (legendPosition === 'top') legendConfig.top = 0;
     else if (legendPosition === 'bottom') legendConfig.bottom = 0;
-    else if (legendPosition === 'left') { legendConfig.left = 0; legendConfig.orient = 'vertical'; }
-    else if (legendPosition === 'right') { legendConfig.right = 0; legendConfig.orient = 'vertical'; }
+    else if (legendPosition === 'left') {
+      legendConfig.left = 0;
+      legendConfig.orient = 'vertical';
+    } else if (legendPosition === 'right') {
+      legendConfig.right = 0;
+      legendConfig.orient = 'vertical';
+    }
 
     // Build chart option
     const option: any = {
@@ -463,63 +521,62 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
   protected currentlySelectedIndices: number[] = []; // Track current selection for toggle
 
+  // protected updateFilterSelection(params: any): void {
+  //   const dataToPass = params.data && typeof params.data === 'object' ? params.data : params.name;
+  //   this.chartFilterHandler.updateFilterSelection(this.data, dataToPass);
+  // }
   protected updateFilterSelection(params: any): void {
-    // Handle x-axis label click (category selection)
-    if (params.componentType === 'xAxis') {
-      this.handleXAxisLabelClick(params);
-      return;
-    }
+    if (!this.data?.filterKey) return;
 
-    if (params.seriesName === 'Total') return; // Ignore clicks on total series
+    // Normalize filterKey to array
+    const filterKeys: string[] = Array.isArray(this.data.filterKey)
+      ? this.data.filterKey
+      : this.data.filterKey.split(',').map((k: string) => k.trim());
 
-    // Find the index of clicked series
-    const clickedIndex = this.allSeriesNames.indexOf(params.seriesName);
-    if (clickedIndex === -1) return;
+    const payload: any = {};
 
-    // Clear any category selection when clicking on series
-    this.selectedCategories = [];
-    this.resetCategoryHighlight();
-
-    // Check if Ctrl is pressed (multi-select mode)
-    // ECharts may pass event in different structures depending on version
-    const nativeEvent = params.event?.event || params.event;
-    const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
-
-    if (ctrlPressed) {
-      // Ctrl+Click: Toggle this index in/out of current selection
-      const indexPosition = this.currentlySelectedIndices.indexOf(clickedIndex);
-
-      if (indexPosition === -1) {
-        // Add to selection
-        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
-      } else {
-        // Remove from selection
-        this.currentlySelectedIndices = this.currentlySelectedIndices.filter((i) => i !== clickedIndex);
+    filterKeys.forEach((key: string) => {
+      // 1. Try to get value directly from data object if it exists
+      if (params.data && typeof params.data === 'object' && key in params.data) {
+        payload[key] = params.data[key];
+        return;
       }
 
-      // If no selection left, show all
-      if (this.currentlySelectedIndices.length === 0) {
-        this.selectLegendsByIndices([]);
-        this.broadcastLegendSync([]);
-      } else {
-        this.selectLegendsByIndices(this.currentlySelectedIndices);
-        this.broadcastLegendSync(this.currentlySelectedIndices);
+      // 2. Intelligent mapping based on config
+      // Map configured seriesKey (e.g. "segment") to params.seriesName
+      if (key === this.data.seriesKey) {
+        payload[key] = params.seriesName;
+        return;
       }
-      return;
-    }
 
-    // Normal click: Check if clicking on already isolated series - if so, reset to show all
-    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
-      this.currentlySelectedIndices = [];
-      this.selectLegendsByIndices([]);
-      this.broadcastLegendSync([]);
-      return;
-    }
+      // Map configured xAxis/categoryFields (e.g. "year") to params.name
+      if (
+        key === this.data.xAxis ||
+        (this.data.categoryFields && this.data.categoryFields.includes(key))
+      ) {
+        payload[key] = params.name;
+        return;
+      }
 
-    // Normal click: Select only that series across all charts
-    this.currentlySelectedIndices = [clickedIndex];
-    this.selectLegendsByIndices([clickedIndex]);
-    this.broadcastLegendSync([clickedIndex]);
+      // 3. Fallbacks (but strictly typed)
+      // Only assign seriesName if the key looks like 'series' or 'segment'
+      // AND we haven't matched it yet (prevent assigning it to 'year')
+      if (key === 'series' || key === 'segment') {
+        payload[key] = params.seriesName;
+        return;
+      }
+
+      // Only assign param.name (category) if key looks like 'category', 'year', 'quarter'
+      if (key === 'year' || key === 'quarter' || key === 'qtr' || key === 'category') {
+        payload[key] = params.name;
+        return;
+      }
+    });
+
+    if (Object.keys(payload).length === 0) return;
+
+    console.log('[GenericStackbar] Constructed Payload:', payload);
+    this.chartFilterHandler.updateFilterSelection(this.data, payload);
   }
 
   /**
@@ -543,7 +600,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         this.selectedCategories = [...this.selectedCategories, clickedCategory];
       } else {
         // Remove from selection
-        this.selectedCategories = this.selectedCategories.filter(c => c !== clickedCategory);
+        this.selectedCategories = this.selectedCategories.filter((c) => c !== clickedCategory);
       }
     } else {
       // Normal click: Toggle single selection
@@ -577,11 +634,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const listenerConfig = this.data?.filterListener || this.data?.filterListner;
 
     // Build category filter data using utility
-    const filterData = buildCategoryFilterData(
-      categories,
-      this.data.widgetId,
-      listenerConfig
-    );
+    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
 
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -608,16 +661,36 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
       } else {
         // Remove from selection
-        this.currentlySelectedIndices = this.currentlySelectedIndices.filter((i) => i !== clickedIndex);
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(
+          (i) => i !== clickedIndex,
+        );
       }
 
       // If no selection left, show all
       if (this.currentlySelectedIndices.length === 0) {
         this.selectLegendsByIndices([]);
         this.broadcastLegendSync([]);
+        // Clear legend-based filters if configured
+        try {
+          const legendListener = this.data?.legendListener || this.data?.legendListner;
+          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+          const cloned = legendListener
+            ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+            : this.data;
+          this.chartFilterHandler.updateFilterSelection(cloned, []);
+        } catch (e) {}
       } else {
         this.selectLegendsByIndices(this.currentlySelectedIndices);
         this.broadcastLegendSync(this.currentlySelectedIndices);
+        try {
+          const legendListener = this.data?.legendListener || this.data?.legendListner;
+          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+          const cloned = legendListener
+            ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+            : this.data;
+          const names = this.currentlySelectedIndices.map((i) => this.allSeriesNames[i]);
+          this.chartFilterHandler.updateFilterSelection(cloned, names.length === 1 ? names[0] : names);
+        } catch (e) {}
       }
 
       this.isInternalLegendChange = false;
@@ -629,10 +702,21 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.isInternalLegendChange = true;
 
     // Check if clicking on already isolated series - if so, reset to show all
-    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+    if (
+      this.currentlySelectedIndices.length === 1 &&
+      this.currentlySelectedIndices[0] === clickedIndex
+    ) {
       this.currentlySelectedIndices = [];
       this.selectLegendsByIndices([]);
       this.broadcastLegendSync([]);
+      try {
+        const legendListener = this.data?.legendListener || this.data?.legendListner;
+        const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+        const cloned = legendListener
+          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+          : this.data;
+        this.chartFilterHandler.updateFilterSelection(cloned, []);
+      } catch (e) {}
       this.isInternalLegendChange = false;
       return;
     }
@@ -642,12 +726,23 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.selectLegendsByIndices([clickedIndex]);
     this.broadcastLegendSync([clickedIndex]);
 
+    try {
+      const legendListener = this.data?.legendListener || this.data?.legendListner;
+      const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+      const cloned = legendListener
+        ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+        : this.data;
+      const name = this.allSeriesNames[clickedIndex];
+      this.chartFilterHandler.updateFilterSelection(cloned, name);
+    } catch (e) {}
+
     this.isInternalLegendChange = false;
   }
 
   protected broadcastLegendSync(selectedIndices: number[]): void {
-    // Get the listener config - handle both array and string formats
-    const listenerConfig = this.data?.filterListener || this.data?.filterListner;
+    // Get the listener config - prefer legend-specific keys if provided
+    const listenerConfig =
+      this.data?.legendListener || this.data?.legendListner || this.data?.filterListener || this.data?.filterListner;
 
     // Get selected colors for color-based sync
     const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
@@ -661,7 +756,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.allSeriesNames,
       this.data.widgetId,
       listenerConfig,
-      { colorSyncEnabled, selectedColors }
+      { colorSyncEnabled, selectedColors },
     );
 
     (this.globalFilterService as any).filterSubject.next(filterData);
@@ -834,7 +929,17 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries });
   }
 
+  protected resizeObserver: ResizeObserver | null = null;
+
   protected addResizeListener(): void {
+    const chartDom = document.getElementById(this.data?.widgetId || '');
+    if (chartDom) {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.myChart?.resize();
+      });
+      this.resizeObserver.observe(chartDom);
+    }
+    // Also keep window resize as backup for layout shifts
     window.addEventListener('resize', this.handleResize);
   }
 
@@ -844,6 +949,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);

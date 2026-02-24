@@ -1,0 +1,33 @@
+.toggle-button-group {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 65px;
+}
+
+.toggle-btn {
+  padding: 6px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  background: #ffffff;
+  color: #374151;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+  white-space: nowrap;
+
+  &:not(:last-child) {
+    border-right: 1px solid #d1d5db;
+  }
+
+  &:hover:not(.active) {
+    background: #f3f4f6;
+  }
+
+  &.active {
+    background: #b4061b;
+    color: #ffffff;
+    cursor: default;
+  }
+}
