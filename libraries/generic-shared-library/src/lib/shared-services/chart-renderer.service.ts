@@ -25,7 +25,7 @@ import { GenericStackbarChart } from '@shared-lib/chart-components/generic-stack
 import { GenericTableComponent } from '@shared-lib/chart-components/generic-table/generic-table';
 import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
-
+import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
 
 @Injectable({
     providedIn: 'root'
@@ -122,7 +122,10 @@ export class ChartRendererService {
             case 'generic-table':
             case 'table-generic':
                 component = GenericTableComponent;
-                    break;    
+                    break;  
+             case 'tree-drill-down':
+                component = TreeDrillDownComponent;
+                break;          
             default:
                 console.error(`Unknown chart type: ${type}`);
                 return;
