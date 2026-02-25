@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
 // Use relative imports within the same library (libs/shared-lib-platform)
 import { ConfigService } from '../../shared-services/config.service';
@@ -49,14 +50,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected enableQuarterYearAxis = false;
   protected xAxisQuarters: string[] = [];
   protected xAxisYears: string[] = [];
-
+  private filterSubscription!: Subscription; // track subscription to unsubscribe on destroy
 
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
     protected chartFilterHandler: ChartFilterHandlerService,
   ) {
-    this.globalFilterService.filter$.subscribe((filters) => {
+    this.filterSubscription = this.globalFilterService.filter$.subscribe((filters) => {
       if (!this.data?.widgetId) return;
 
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
@@ -286,9 +287,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             emphasis: { focus: 'series' },
             data: Array.isArray(rawData)
               ? rawData.map((d: any) => ({
-                ...d,
-                value: d?.[valueField] ?? 0,
-              }))
+                  ...d,
+                  value: d?.[valueField] ?? 0,
+                }))
               : [],
           };
         });
@@ -505,7 +506,6 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupLegendClickEvent(): void {
     this.myChart.off('legendselectchanged');
     this.myChart.on('legendselectchanged', (params: any) => {
-
       console.log('2334 params 2', params);
       this.updateLegendFilterSelection(params);
     });
@@ -622,10 +622,6 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   //   }
   // }
 
-
-
-
-
   protected handleXAxisLabelClick(params: any): void {
     // If dual axis is OFF → behave exactly like current (single axis)
     if (!this.data?.chartConfig?.enableQuarterYearAxis) {
@@ -651,8 +647,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       if (!clickedYear) return;
 
       const nativeEvent = params.event?.event || params.event;
-      const ctrlPressed =
-        this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+      const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
 
       // currently selected years (derived from selectedCategories)
       const selectedYears = Array.from(
@@ -670,17 +665,15 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           : [...selectedYears, clickedYear];
       } else {
         nextYears =
-          selectedYears.length === 1 && selectedYears[0] === clickedYear
-            ? []
-            : [clickedYear];
+          selectedYears.length === 1 && selectedYears[0] === clickedYear ? [] : [clickedYear];
       }
 
       const nextCategories =
         nextYears.length === 0
           ? []
           : this.allCategories.filter((c: string) =>
-            nextYears.includes(this.extractYearFromCategory(c)),
-          );
+              nextYears.includes(this.extractYearFromCategory(c)),
+            );
 
       // clear legend selection when selecting categories (same as parent behavior)
       this.currentlySelectedIndices = [];
@@ -704,8 +697,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (!clickedCategory) return;
 
     const nativeEvent = params.event?.event || params.event;
-    const ctrlPressed =
-      this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+    const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
 
     if (ctrlPressed) {
       const pos = this.selectedCategories.indexOf(clickedCategory);
@@ -715,8 +707,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           : this.selectedCategories.filter((c) => c !== clickedCategory);
     } else {
       this.selectedCategories =
-        this.selectedCategories.length === 1 &&
-          this.selectedCategories[0] === clickedCategory
+        this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory
           ? []
           : [clickedCategory];
     }
@@ -737,7 +728,6 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const m = String(cat).match(/(19|20)\d{2}/);
     return m ? m[0] : '';
   }
-
 
   /**
    * Broadcast category filter to other widgets using utility.
@@ -787,10 +777,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           const legendListener = this.data?.legendListener || this.data?.legendListner;
           const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
           const cloned = legendListener
-            ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+            ? {
+                ...this.data,
+                filterListener: legendListener,
+                ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+              }
             : this.data;
           this.chartFilterHandler.updateFilterSelection(cloned, []);
-        } catch (e) { }
+        } catch (e) {}
       } else {
         this.selectLegendsByIndices(this.currentlySelectedIndices);
         this.broadcastLegendSync(this.currentlySelectedIndices);
@@ -798,11 +792,18 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           const legendListener = this.data?.legendListener || this.data?.legendListner;
           const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
           const cloned = legendListener
-            ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+            ? {
+                ...this.data,
+                filterListener: legendListener,
+                ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+              }
             : this.data;
           const names = this.currentlySelectedIndices.map((i) => this.allSeriesNames[i]);
-          this.chartFilterHandler.updateFilterSelection(cloned, names.length === 1 ? names[0] : names);
-        } catch (e) { }
+          this.chartFilterHandler.updateFilterSelection(
+            cloned,
+            names.length === 1 ? names[0] : names,
+          );
+        } catch (e) {}
       }
 
       this.isInternalLegendChange = false;
@@ -825,10 +826,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         const legendListener = this.data?.legendListener || this.data?.legendListner;
         const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
         const cloned = legendListener
-          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+          ? {
+              ...this.data,
+              filterListener: legendListener,
+              ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+            }
           : this.data;
         this.chartFilterHandler.updateFilterSelection(cloned, []);
-      } catch (e) { }
+      } catch (e) {}
       this.isInternalLegendChange = false;
       return;
     }
@@ -842,11 +847,15 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       const legendListener = this.data?.legendListener || this.data?.legendListner;
       const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
       const cloned = legendListener
-        ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+        ? {
+            ...this.data,
+            filterListener: legendListener,
+            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+          }
         : this.data;
       const name = this.allSeriesNames[clickedIndex];
       this.chartFilterHandler.updateFilterSelection(cloned, name);
-    } catch (e) { }
+    } catch (e) {}
 
     this.isInternalLegendChange = false;
   }
@@ -854,7 +863,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected broadcastLegendSync(selectedIndices: number[]): void {
     // Get the listener config - prefer legend-specific keys if provided
     const listenerConfig =
-      this.data?.legendListener || this.data?.legendListner || this.data?.filterListener || this.data?.filterListner;
+      this.data?.legendListener ||
+      this.data?.legendListner ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
 
     // Get selected colors for color-based sync
     const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
@@ -1060,6 +1072,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    // Unsubscribe from filter$ to prevent stale subscriptions from accumulating
+    // (each stale sub fires an extra API call on every filter change)
+    this.filterSubscription?.unsubscribe();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
