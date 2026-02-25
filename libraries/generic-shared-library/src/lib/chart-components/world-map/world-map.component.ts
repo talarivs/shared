@@ -11,6 +11,7 @@ import { HttpClient } from '@angular/common/http';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { Router } from '@angular/router';
 
 interface RegionBounds {
   center: [number, number];
@@ -28,20 +29,20 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
 
   @Input() data: any;
 
-  private chart!: echarts.ECharts;
-  private mapRegistered = false;
-  private geoJson: any = null;
+  protected chart!: echarts.ECharts;
+  protected mapRegistered = false;
+  protected geoJson: any = null;
   // dynamic risk config loaded from API response (if present)
-  private riskConfig: any = null;
+  protected riskConfig: any = null;
   // last created bubble data (used to filter on region click)
-  private lastBubbleData: any[] = [];
-  private bubbleSeriesIndex = -1;
+  protected lastBubbleData: any[] = [];
+  protected bubbleSeriesIndex = -1;
 
-  private setRiskConfig(cfg: any) {
+  protected setRiskConfig(cfg: any) {
     this.riskConfig = cfg || null;
   }
 
-  private loadRiskFromResponse(resp: any) {
+  protected loadRiskFromResponse(resp: any) {
     try {
       const first = Array.isArray(resp?.responseList) && resp.responseList[0];
       const candidate = first?.['filter-data']?.[0]?.data?.riskConfig || first?.riskConfig || resp?.riskConfig || resp?.riskLevels;
@@ -55,7 +56,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     this.riskConfig = null;
   }
 
-  private defaultColor(score: number): string {
+  protected defaultColor(score: number): string {
     const map: Record<number, string> = {
       1: '#22c55e',
       2: '#84cc16',
@@ -66,7 +67,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return map[Math.round(score)] || '#eab308';
   }
 
-  private defaultLabel(score: number): string {
+  protected defaultLabel(score: number): string {
     if (score <= 1) return 'Very Low';
     if (score === 2) return 'Low';
     if (score === 3) return 'Medium';
@@ -74,7 +75,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return 'Very High';
   }
 
-  private getRiskColor(score: number): string {
+  protected getRiskColor(score: number): string {
     if (!this.riskConfig) return this.defaultColor(score);
     if (this.riskConfig.scores && this.riskConfig.scores[Math.round(score)]) {
       return this.riskConfig.scores[Math.round(score)].color;
@@ -89,7 +90,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return this.defaultColor(score);
   }
 
-  private getRiskLabel(score: number): string {
+  protected getRiskLabel(score: number): string {
     if (!this.riskConfig) return this.defaultLabel(score);
     if (this.riskConfig.scores && this.riskConfig.scores[Math.round(score)]) {
       return this.riskConfig.scores[Math.round(score)].label;
@@ -104,7 +105,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return this.defaultLabel(score);
   }
 
-  private calculateCompositeMineRisk(mine: any): number {
+  protected calculateCompositeMineRisk(mine: any): number {
     const repower = mine.repower_score ?? 3;
     const outlook = mine.mine_outlook_score ?? 3;
     const tco = mine.competition_tco ?? 3;
@@ -114,7 +115,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return Math.round(Math.min(5, Math.max(1, score)));
   }
 
-  private getMineRisk(mine: any) {
+  protected getMineRisk(mine: any) {
     const score = mine.repower_score ?? this.calculateCompositeMineRisk(mine);
     return {
       score,
@@ -123,17 +124,17 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  private buildMineRiskFilter(mines: any[]): string[] {
+  protected buildMineRiskFilter(mines: any[]): string[] {
     return Array.from(new Set(mines.map((m) => this.getRiskLabel(m.repower_score ?? this.calculateCompositeMineRisk(m)))));
   }
 
-  private calculateRegionRisk(mines: any[]): number {
+  protected calculateRegionRisk(mines: any[]): number {
     if (!mines || mines.length === 0) return 3;
     const avg = mines.reduce((s, m) => s + (m.repower_score ?? 3), 0) / mines.length;
     return Math.round(avg);
   }
 
-  private getBubbleSizeFromRisk(score: number): number {
+  protected getBubbleSizeFromRisk(score: number): number {
     const minSize = this.data?.minBubbleSize ?? 10;
     const maxSize = this.data?.maxBubbleSize ?? 36;
     const clamped = Math.max(1, Math.min(5, Math.round(score)));
@@ -141,7 +142,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
   }
 
   // Hard-coded country coordinates for reliable bubble positioning
-  private countryCoordinates: Record<string, [number, number]> = {
+  protected countryCoordinates: Record<string, [number, number]> = {
     'chile': [-70.6693, -33.4489],
     'peru': [-77.0428, -12.0464],
     'australia': [133.7751, -25.2744],
@@ -157,7 +158,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     'mexico': [-102.5528, 23.6345]
   };
 
-  private readonly regionBounds: Record<string, RegionBounds> = {
+  protected readonly regionBounds: Record<string, RegionBounds> = {
     LATAM: { center: [-65, -15], zoom: 1.8 },
     NACA: { center: [-100, 45], zoom: 1.8 },
     AME: { center: [20, 5], zoom: 1.8 },
@@ -169,6 +170,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
     private http: HttpClient,
+    private router: Router,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (Object.keys(filters).length !== 0) {
@@ -181,7 +183,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     this.loadChart();
   }
 
-  private loadChart(filters?: any): void {
+  protected loadChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -209,7 +211,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private fetchData(filters?: any): void {
+  protected fetchData(filters?: any): void {
     this.configService.getConfig(this.data.apiUrl, this.data, filters, this.data.method).subscribe({
       next: (res) => {
         // load risk config from response into local config
@@ -400,6 +402,11 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     this.chart.setOption(option, true);
     this.chart.hideLoading();
 
+    // Zoom to selectedMine if present
+    if (this.data?.selectedMine) {
+      setTimeout(() => this.zoomToSelectedMine(this.data.selectedMine), 500);
+    }
+
     // Click handler: zoom to region on map click, or zoom+filter on bubble click
     this.chart.on('click', (params: any) => {
       // Map region clicked
@@ -426,6 +433,14 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
           });
 
           if (match) {
+            // Check if navigation is configured
+            if (this.data?.customPayload?.navigateTo) {
+              this.router.navigate([this.data.customPayload.navigateTo], {
+                state: { selectedMine: match }
+              });
+              return;
+            }
+
             const countryRaw = match.__countryRaw || '';
             const region = this.getRegionForCountry(countryRaw);
             if (region) {
@@ -446,7 +461,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     window.addEventListener('resize', () => this.chart?.resize());
   }
 
-  private getRegionForCountry(countryName: string): string | null {
+  protected getRegionForCountry(countryName: string): string | null {
     const regionMappings = this.data?.regionMappings || {};
     for (const regionKey of Object.keys(regionMappings)) {
       const countries: string[] = regionMappings[regionKey] || [];
@@ -457,7 +472,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return null;
   }
 
-  private zoomToRegion(regionName: string): void {
+  protected zoomToRegion(regionName: string): void {
     if (!this.chart || !this.regionBounds[regionName]) return;
 
     const bounds = this.regionBounds[regionName];
@@ -510,7 +525,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     }, 300);
   }
 
-  private zoomToBubble(point: any): void {
+  protected zoomToBubble(point: any): void {
     if (!this.chart || !point) return;
     const coords = this.getCoordsFromPoint(point);
     if (!coords) return;
@@ -533,20 +548,37 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private getCoordsFromPoint(point: any): [number, number] | null {
+  protected getCoordsFromPoint(point: any): [number, number] | null {
     if (!point) return null;
     const v = Array.isArray(point.value) ? point.value : (point && point.value && Array.isArray(point.value.value) ? point.value.value : null);
     if (!v || v.length < 2) return null;
     return [v[0], v[1]];
   }
 
-  private filterSeriesTo(data: any[]) {
+  protected filterSeriesTo(data: any[]) {
     const currentOpt: any = this.chart.getOption();
     if (currentOpt && Array.isArray(currentOpt.series) && this.bubbleSeriesIndex >= 0 && this.bubbleSeriesIndex < currentOpt.series.length) {
       currentOpt.series[this.bubbleSeriesIndex].data = data;
       this.chart.setOption(currentOpt, true);
     } else {
       this.chart.setOption({ series: [{ data }] }, { notMerge: false, lazyUpdate: false });
+    }
+  }
+
+  protected zoomToSelectedMine(selectedMine: any): void {
+    if (!this.chart || !selectedMine) return;
+    const coords = this.getCoordsFromPoint(selectedMine);
+    if (!coords) return;
+    const [lon, lat] = coords;
+    const zoomLevel = this.data?.bubbleClickZoom ?? 6;
+
+    try {
+      this.chart.setOption({ geo: { center: [lon, lat], zoom: zoomLevel, roam: false } }, { notMerge: false, lazyUpdate: false });
+      // Filter to show only the selected mine
+      this.filterSeriesTo([selectedMine]);
+      setTimeout(() => this.chart.resize(), 300);
+    } catch (e) {
+      console.warn('WorldMap: zoomToSelectedMine failed', e);
     }
   }
 

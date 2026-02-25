@@ -40,6 +40,10 @@ export class ChartRendererService {
     ): void {
         viewContainerRef.clear();
 
+        // Debug: log render attempts
+        // eslint-disable-next-line no-console
+        console.log('[ChartRendererService] renderChart', type, chartData?.widgetId || chartData?.title || chartData);
+
         let component: any;
         switch (type) {
             case 'count':
