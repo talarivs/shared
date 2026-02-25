@@ -10,7 +10,7 @@ import { environment } from '../../../../../../../projects/my-app/src/environmen
 export class ConfigService {
   protected router = inject(Router);
 
-  constructor(protected http: HttpClient) {}
+  constructor(protected http: HttpClient) { }
 
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
@@ -158,6 +158,8 @@ export class ConfigService {
   ): Observable<any> {
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
+
+    console.log('lclick 39 inside getConfig config service', url, data, filters, method, isTable);
 
     // Embed Query Params into URL
     if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {

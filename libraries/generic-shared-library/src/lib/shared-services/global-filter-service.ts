@@ -33,7 +33,7 @@ export class GlobalFilterService {
     emit: boolean = true,
     filterListener?: string,
   ): void {
-    console.log("inside updateFilterSelection", keyOrKeys, values, isQueryParam, widgetId, emit, filterListener)
+    console.log("lclick 30 inside updateFilterSelection", keyOrKeys, values, isQueryParam, widgetId, emit, filterListener)
     const keys = Array.isArray(keyOrKeys)
       ? keyOrKeys
       : (keyOrKeys || '')
@@ -43,15 +43,18 @@ export class GlobalFilterService {
 
     keys.forEach((key) => {
       // console.log('[GlobalFilterService] updateFilterSelection called with:', { key, values, isQueryParam });
+      console.log("lclick 31 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop", key, values, isQueryParam);
       this.selectedFilters[key] = values?.[0] || null;
 
       if (isQueryParam) {
         this.filters.queryParams[key] = values;
+        console.log("lclick 33 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop if block", this.filters.queryParams);
       } else {
+        console.log("lclick 32 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop else block", this.filters.requestParams);
         this.filters.requestParams[key] = values;
       }
     });
-
+    console.log("lclick 34 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop");
     this.widgetId = widgetId || null;
     if (emit) {
       const filterData = {
@@ -61,9 +64,14 @@ export class GlobalFilterService {
         filterListener,
       };
       // console.log('[GlobalFilterService] Emitting filter data:', filterData);
+      console.log('lclick 35 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
+
       this.filterSubject.next(filterData);
+      console.log('lclick 36 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
       this.currentSelectedFilter.next({ key: keys });
+      console.log('lclick 37 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
     }
+    // console.log('lclick 38 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
   }
 
   resetFilterSelection(key: string, isQueryParam = false): void {

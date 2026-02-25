@@ -33,11 +33,12 @@ export class ChartFilterHandlerService {
    * 3. Calls GlobalFilterService to update filter state.
    */
   updateFilterSelection(data: any, name: string | any | any[]): void {
-    console.log("inside updateFilterSelection chart-filter-handler", data, name);
+    console.log("lclick 22 inside updateFilterSelection chart-filter-handler", data, name);
     if (!data?.filterKey) return;
 
     // Support both spellings: filterListener and filterListner
     const listener = data?.filterListener || data?.filterListner;
+    console.log("lclick 23 inside updateFilterSelection chart-filter-handler listener is ", listener);
 
     // Normalize filter keys to an array
     const filterKeys: string[] = Array.isArray(data.filterKey)
@@ -46,6 +47,7 @@ export class ChartFilterHandlerService {
         .split(',')
         .map((k: string) => k.trim())
         .filter((k: string) => k);
+    console.log("lclick 24 inside updateFilterSelection chart-filter-handler filterKeys is ", filterKeys);
 
     // Determine if we should toggle OFF (remove) or ON (update)
     // Rule: If ALL keys are currently selected with the same value, then we remove them.
@@ -71,10 +73,13 @@ export class ChartFilterHandlerService {
         allSelected = false;
       }
     }
+    console.log("lclick 25 inside updateFilterSelection chart-filter-handler allSelected is ", allSelected);
 
     if (allSelected) {
+      console.log("lclick 26 inside updateFilterSelection chart-filter-handler allSelected is true");
       // Toggle OFF: Remove all filters
       filterKeys.forEach((key, index) => {
+        console.log("lclick 28 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop");
         const isLast = index === filterKeys.length - 1;
         if (isLast) {
           this.globalFilterService.resetFilterSelection(key, false);
@@ -83,8 +88,10 @@ export class ChartFilterHandlerService {
         }
       });
     } else {
+      console.log("lclick 27 inside updateFilterSelection chart-filter-handler allSelected is false");
       // Toggle ON: Update all filters
       filterKeys.forEach((key, index) => {
+        console.log("lclick 29 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop");
         const val = keyValues[key];
         const isLast = index === filterKeys.length - 1;
         // We call updateFilterSelection for each key individually.

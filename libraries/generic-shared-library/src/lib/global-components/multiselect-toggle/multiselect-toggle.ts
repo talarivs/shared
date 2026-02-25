@@ -46,14 +46,17 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   ) { }
 
   ngOnChanges(changes: SimpleChanges): void {
+    console.log("kjevfiwefw");
     if (changes['optionsMap']) {
       this.applyDynamicOptions();
     }
   }
 
   ngOnInit(): void {
+
     if (Array.isArray(this.data?.groups) && this.data?.groups.length > 0) {
       this.groups = this.data.groups;
+      this.normalizeSubRegionTitle();
       this.initialGroups = JSON.parse(JSON.stringify(this.groups));
       this.applyDynamicOptions();
       this.subscribeToFilterReset();
@@ -61,10 +64,12 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
     }
 
     const url = this.data?.dataUrl || this.dataUrl;
+    console.log('kjevfiwefw 6');
     this.http.get<ToggleGroupResponse>(url).subscribe({
       next: (response) => {
         if (Array.isArray(response?.groups) && response.groups.length > 0) {
           this.groups = response.groups;
+          this.normalizeSubRegionTitle();
           this.initialGroups = JSON.parse(JSON.stringify(this.groups));
           this.applyDynamicOptions();
         }
@@ -77,6 +82,7 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   }
 
   private subscribeToFilterReset(): void {
+    console.log("kjevfiwefw 5");
     this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe((filters) => {
@@ -90,6 +96,7 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   }
 
   toggleOption(groupTitle: string, option: string): void {
+    console.log("kjevfiwefw 2");
     const selected = this.selectedByGroup.get(groupTitle) ?? new Set<string>();
     if (selected.has(option)) {
       selected.delete(option);
@@ -97,9 +104,10 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
       selected.add(option);
     }
     this.selectedByGroup.set(groupTitle, selected);
-
+    console.log('kjevfiwefw 3.1 group', groupTitle);
     const group = this.groups.find((item) => item.title === groupTitle);
     const filterKey = this.resolveFilterKey(group);
+    console.log("kjevfiwefw 3.5", filterKey);
     if (!filterKey) {
       return;
     }
@@ -114,11 +122,27 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
 
     // Uppercase only specific region labels for the payload, keep UI labels unchanged
     const TARGET_UPPER_KEYS = ['latin america', 'north america', 'south pacific'];
-    const payloadValues = selectedValues.map(v => {
+    let payloadValues = selectedValues.map(v => {
       if (typeof v !== 'string') return v;
       const norm = v.trim().toLowerCase();
       return TARGET_UPPER_KEYS.includes(norm) ? v.toUpperCase() : v;
     });
+
+
+    if (filterKey === 'sub_region') {
+      const EXPAND: Record<string, string[]> = {
+        AME: ['AFRICA', 'MIDDLE EAST'],
+        CIS: ['CIS - AME', 'CIS - Europe'],
+      };
+
+      // Expand + dedupe
+      const expanded = payloadValues.flatMap(v => {
+        if (typeof v !== 'string') return [String(v)];
+        return EXPAND[v] ?? [v];
+      });
+
+      payloadValues = Array.from(new Set(expanded));
+    }
 
     this.globalFilterService.updateFilterSelection(
       filterKey,
@@ -132,17 +156,25 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   }
 
   private applyDynamicOptions(): void {
+
+    console.log("kjevfiwefw 3");
     if (!this.optionsMap || Object.keys(this.optionsMap).length === 0) {
       return;
     }
 
     this.groups = this.groups.map((group) => {
+      // const key = this.resolveFilterKey(group);
+      // const dynamicOptions = this.optionsMap[key];
+
       const key = this.resolveFilterKey(group);
-      const dynamicOptions = this.optionsMap[key];
+      const dynamicOptions = this.optionsMap[this.resolveOptionsMapKey(group)];
+
 
       if (Array.isArray(dynamicOptions) && dynamicOptions.length > 0) {
         // Find the matching initial group to preserve original casing
-        const initialGroup = this.initialGroups.find(ig => this.resolveFilterKey(ig) === key);
+        // const initialGroup = this.initialGroups.find(ig => this.resolveFilterKey(ig) === key);
+        const initialGroup = this.initialGroups.find(ig => this.resolveOptionsMapKey(ig) === this.resolveOptionsMapKey(group));
+
         const processedOptions = dynamicOptions.map(opt => {
           if (initialGroup) {
             // Find a match in the original options, ignoring case
@@ -164,18 +196,38 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
     });
   }
 
+  private resolveOptionsMapKey(group?: ToggleGroup): string {
+    const filterKey = this.resolveFilterKey(group);
+    return filterKey === 'sub_region' ? 'region' : filterKey;
+  }
+
+  private normalizeSubRegionTitle(): void {
+    this.groups = this.groups.map(g => {
+      const normalizedTitle = (g.title || '').trim().toLowerCase();
+      if (normalizedTitle === 'sub region' || normalizedTitle === 'sub_region') {
+        return { ...g, title: 'Region', key: 'sub_region' }; // UI shows Region, payload stays sub_region
+      }
+      return g;
+    });
+  }
+
   private resolveFilterKey(group?: ToggleGroup): string {
+    console.log("kjevfiwefw 4");
     if (!group) {
       return '';
     }
 
     if (group.key) {
+      console.log("kjevfiwefw 4.1", group.key);
       return group.key;
     }
 
     const normalizedTitle = group.title.toLowerCase().replace(/\s+/g, '_');
     if (normalizedTitle === 'engine_family') {
       return 'engine_family';
+    }
+    if (normalizedTitle === 'sub_region') {
+      return 'sub_region';
     }
 
     return normalizedTitle;
