@@ -14,6 +14,10 @@ export class ChartFilterHandlerService {
    * 2. If filterListener IS present, return true only if this widgetId is in the list.
    */
   shouldReload(filters: any, widgetId: string): boolean {
+    // If the emission is marked as skipReload (e.g. initialTrigger),
+    // charts should NOT fire an API call — they already loaded via ngAfterViewInit.
+    if (filters?.skipReload) return false;
+
     if (filters?.filterListener) {
       const listenerData = filters.filterListener;
       const listeners = Array.isArray(listenerData)
@@ -33,6 +37,7 @@ export class ChartFilterHandlerService {
    * 3. Calls GlobalFilterService to update filter state.
    */
   updateFilterSelection(data: any, name: string | any | any[]): void {
+    console.log('inside updateFilterSelection chart-filter-handler', data, name);
     if (!data?.filterKey) return;
 
     // Support both spellings: filterListener and filterListner
@@ -76,7 +81,8 @@ export class ChartFilterHandlerService {
       filterKeys.forEach((key, index) => {
         const isLast = index === filterKeys.length - 1;
         if (isLast) {
-          this.globalFilterService.resetFilterSelection(key, false);
+          // Pass listener so only targeted charts reload, not ALL charts
+          this.globalFilterService.resetFilterSelection(key, false, listener);
         } else {
           this.globalFilterService.deleteKey(key, false);
         }

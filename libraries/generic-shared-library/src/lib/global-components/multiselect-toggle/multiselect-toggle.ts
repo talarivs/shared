@@ -112,9 +112,17 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
       return;
     }
 
+    // Uppercase only specific region labels for the payload, keep UI labels unchanged
+    const TARGET_UPPER_KEYS = ['latin america', 'north america', 'south pacific'];
+    const payloadValues = selectedValues.map(v => {
+      if (typeof v !== 'string') return v;
+      const norm = v.trim().toLowerCase();
+      return TARGET_UPPER_KEYS.includes(norm) ? v.toUpperCase() : v;
+    });
+
     this.globalFilterService.updateFilterSelection(
       filterKey,
-      selectedValues,
+      payloadValues,
       this.data?.isQueryParam === true,
     );
   }

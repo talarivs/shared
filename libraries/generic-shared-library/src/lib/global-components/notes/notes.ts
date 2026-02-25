@@ -12,12 +12,13 @@ type NoteItem = { id: number; label: string; text: string };
   styleUrl: './notes.css'
 })
 export class Notes implements OnInit {
-  @Input() data?: { notes?: NoteItem[]; notesApiUrl?: string };
+  @Input() data?: { notes?: NoteItem[]; notesApiUrl?: string; marginTop?: string };
   notes: NoteItem[] = [];
 
   constructor(private http: HttpClient) {}
 
   ngOnInit(): void {
+    console.log("Notes component initialized with data:", this.data?.marginTop);
     if (Array.isArray(this.data?.notes) && this.data.notes.length > 0) {
       this.notes = this.data.notes;
       return;
