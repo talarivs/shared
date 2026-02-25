@@ -1,4 +1,4 @@
-<div class="notes-container">
+<div class="notes-container" [style.margin-top]="data?.marginTop" >
   <p class="note-line" *ngFor="let note of notes; trackBy: trackById">
     <span class="note-label">{{ note.label }} :-</span>
     {{ note.text }}
