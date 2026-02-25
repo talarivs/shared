@@ -12,6 +12,7 @@ import { HorizontalBarChartComponent } from '../chart-components/horizontal-bar-
 import { TreemapChartComponent } from '../chart-components/treemap-chart/treemap-chart.component';
 import { LineColumnChartComponent } from '../chart-components/line-column-chart/line-column-chart.component';
 import { CombinedChartComponent } from '../chart-components/combined-chart/combined-chart.component';
+import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
 import { MatSliderComponent } from '../global-components/mat-slider/mat-slider.component';
 import { WaterfallStackChartComponent } from '../chart-components/waterfall-stack-chart/waterfall-stack-chart.component';
 import { InputBoxComponent } from '../global-components/input-box/input-box.component';
@@ -87,6 +88,9 @@ export class ChartRendererService {
             case 'combined-chart':
                 component = CombinedChartComponent;
                 break;  
+            case 'mixed-stackbar-chart':
+                component = MixedStackbarChartComponent;
+                break;
             case 'waterfall-stack':
                 component = WaterfallStackChartComponent;
                 break;     

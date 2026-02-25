@@ -30,6 +30,35 @@ export class ChartFilterHandlerService {
   }
 
   /**
+   * Reset/remove filters for the provided widget data.
+   * Accepts widget config (with `filterKey` as string or array) or a plain key string.
+   */
+  resetFilterSelection(dataOrKey: any): void {
+    if (!dataOrKey) return;
+    let keys: string[] = [];
+    if (typeof dataOrKey === 'string') {
+      keys = [dataOrKey];
+    } else if (Array.isArray(dataOrKey)) {
+      keys = dataOrKey;
+    } else if (dataOrKey.filterKey) {
+      keys = Array.isArray(dataOrKey.filterKey)
+        ? dataOrKey.filterKey
+        : String(dataOrKey.filterKey).split(',').map((k: string) => k.trim()).filter((k: string) => k);
+    }
+
+    if (!keys.length) return;
+
+    keys.forEach((key, index) => {
+      const isLast = index === keys.length - 1;
+      if (isLast) {
+        this.globalFilterService.resetFilterSelection(key, false);
+      } else {
+        this.globalFilterService.deleteKey(key, false);
+      }
+    });
+  }
+
+  /**
    * Handles user interaction (click) on the chart.
    * Logic:
    * 1. Extracts keys (string or array).
