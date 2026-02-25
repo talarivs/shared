@@ -25,9 +25,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   constructor() {
     this.globalFilterService.filter$.subscribe((filters) => {
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
-        if (Object.keys(filters).length !== 0) {
-          this.loadAndRenderChart(filters);
-        }
+        this.loadAndRenderChart(filters);
       }
     });
   }
