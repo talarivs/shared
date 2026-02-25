@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
 // Use relative imports within the same library (libs/shared-lib-platform)
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 // Import utility functions for chart operations
 import {
@@ -41,6 +42,8 @@ import {
 })
 export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   protected allSeriesNames: string[] = []; // Store all series names for legend sync
   protected allCategories: string[] = []; // Store all category names for x-axis filtering
@@ -105,6 +108,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // Wait for the div to render
     setTimeout(() => this.loadAndRenderChart(), 0);
 
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
+
     // Add keyboard listeners for Ctrl key (multi-select)
     this.addKeyboardListeners();
   }
@@ -151,6 +158,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
 
+
       console.log(
         `[GenericStackbar] Widget ${this.data?.widgetId} - dataKey: ${this.data?.dataKey}, seriesKey: ${this.data?.seriesKey}, categoryFields:`,
         this.data?.categoryFields,
@@ -180,6 +188,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           console.error(`[GenericStackbar] Widget ${this.data?.widgetId} - API error:`, err);
           this.myChart.hideLoading();
         },
+
 
       });
     } else {
@@ -397,6 +406,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         label: {
           show: true,
           position: 'top',
+          distance: 8,
           formatter: (params: any) =>
             stackType === 'percentage' ? '100%' : formatValueLabel(totals[params.dataIndex]),
           fontSize: 11,
@@ -413,6 +423,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       show: showLegend,
       data: sortedSeriesData.map((s) => s.name).reverse(),
       type: 'scroll',
+      itemGap: 16,
+      padding: [5, 10, 10, 10],
     };
     if (legendPosition === 'top') legendConfig.top = 0;
     else if (legendPosition === 'bottom') legendConfig.bottom = 0;
@@ -466,8 +478,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       grid: {
         left: '3%',
         right: '4%',
-        top: legendPosition === 'top' && showLegend ? '12%' : '5%',
-        bottom: '3%',
+        top: legendPosition === 'top' && showLegend ? '20%' : '5%',
+        bottom: legendPosition === 'bottom' && showLegend ? '15%' : '3%',
         containLabel: true,
       },
       xAxis: {
@@ -1074,9 +1086,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
-    // Unsubscribe from filter$ to prevent stale subscriptions from accumulating
-    // (each stale sub fires an extra API call on every filter change)
-    this.filterSubscription?.unsubscribe();
+    this.reflowSub?.unsubscribe();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;

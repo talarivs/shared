@@ -52,6 +52,9 @@
   overflow: auto; /* Enable both horizontal and vertical scroll */
   width: 100%;
 }
+.table-height {
+  height: 100%;
+}
 
 ::ng-deep .mat-mdc-table {
   table-layout: fixed;   // distribute column widths evenly

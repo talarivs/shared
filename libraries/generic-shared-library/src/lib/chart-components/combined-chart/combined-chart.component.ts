@@ -1,8 +1,9 @@
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { formatStatOneDecimal } from '../../utils/format.utils';
 
 @Component({
@@ -13,6 +14,8 @@ import { formatStatOneDecimal } from '../../utils/format.utils';
 })
 export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   protected resizeHandler = () => this.myChart?.resize();
   protected unSubscribe$: Subject<void> = new Subject();
@@ -41,6 +44,10 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         this.filter = filters;
         this.loadAndRenderChart(filters);
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -646,6 +653,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     window.removeEventListener('resize', this.resizeHandler);
