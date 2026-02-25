@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -25,6 +27,8 @@ const ecStat: any = ecStatRaw;
 })
 export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected chart!: echarts.ECharts;
 
   ngAfterViewInit(): void {
@@ -34,6 +38,10 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       this.renderChart();
       window.addEventListener('resize', this.resizeChart);
     }
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chart?.resize();
+    });
   }
 
   protected renderChart(): void {
@@ -141,6 +149,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeChart);
     this.chart?.dispose();
   }

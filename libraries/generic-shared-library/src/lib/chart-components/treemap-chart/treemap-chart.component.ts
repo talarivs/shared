@@ -4,12 +4,14 @@ import {
   Component,
   ElementRef,
   HostListener,
+  inject,
   Input,
   OnDestroy,
   ViewChild,
 } from '@angular/core';
 import * as echarts from 'echarts';
 import { debounceTime, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { commaSeparatedValue, formatDecimalWithCommas } from '../../utils/format.utils';
@@ -23,6 +25,8 @@ import { DataErrorComponent } from '../../global-components/data-error/data-erro
   styleUrl: './treemap-chart.component.scss',
 })
 export class TreemapChartComponent implements AfterViewInit, OnDestroy {
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   @Input() data!: any;
   @Input() set widgetId(val: string) {
     this._widgetId = val;
@@ -106,6 +110,10 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
           this.myChart.hideLoading();
         },
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   @HostListener('window:resize')
@@ -371,6 +379,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();

@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { formatStat, commaSeparatedValue, formatDecimalWithCommas } from '../../utils/format.utils';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
-import { debounceTime, Subject, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 
 
@@ -29,6 +30,8 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
   @Input() data!: any;
 
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
 
   protected currentFilters: any = {};
@@ -148,6 +151,10 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
         },
 
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
 
   }
 
@@ -482,6 +489,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   };
 
    ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     window.removeEventListener('resize', this.handleResize);

@@ -1,33 +1,44 @@
 .toggle-button-group {
-  display: inline-flex;
+  display: grid; 
+  /* Creates two columns for the bottom row symbols */
+  grid-template-columns: repeat(2, 1fr); 
   border: 1px solid #d1d5db;
   border-radius: 6px;
   overflow: hidden;
-  margin-bottom: 65px;
+  width: max-content; /* Keeps the group tight to the content */
+  margin-bottom: 60px;
 }
 
 .toggle-btn {
-  padding: 6px 18px;
+  /* Use a fixed height and flex centering for perfectly still symbols */
+  height: 38px;
   font-size: 13px;
   font-weight: 500;
   border: none;
   background: #ffffff;
   color: #374151;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s; /* Optional: adds a smooth fade */
 
-  &:not(:last-child) {
-    border-right: 1px solid #d1d5db;
+  /* Target the first button ("Yearly Overview") */
+  &:first-child {
+    grid-column: 1 / span 2; /* Spans across both columns */
+    border-bottom: 1px solid #d1d5db; /* Separates it from the symbols below */
+    padding: 10px 18px;
+    font-weight: 600;
   }
 
-  &:hover:not(.active) {
-    background: #f3f4f6;
+  /* Target the symbol buttons for the vertical divider */
+  &:nth-child(2) {
+    border-right: 1px solid #d1d5db;
   }
 
   &.active {
     background: #b4061b;
     color: #ffffff;
-    cursor: default;
+    
   }
 }
