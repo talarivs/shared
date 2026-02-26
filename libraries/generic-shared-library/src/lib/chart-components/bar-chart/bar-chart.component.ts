@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription, of } from 'rxjs';
+import { takeUntil, switchMap } from 'rxjs/operators';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+
 @Component({
   selector: 'app-bar-chart',
   imports: [CommonModule],
@@ -18,27 +20,57 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   protected currentFilters: any = {};
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
+  protected filterSub?: Subscription;
+  protected unSubscribe$: Subject<void> = new Subject();
 
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
     protected chartFilterHandler: ChartFilterHandlerService,
-  ) {
-    this.globalFilterService.filter$.subscribe((filters) => {
-      if (this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
-        this.loadAndRenderChart(filters);
-      }
-    });
-  }
+  ) {}
 
   ngAfterViewInit(): void {
-    this.loadAndRenderChart();
+    // Initial load
+    this.loadAndRenderChart()?.subscribe({
+      next: (res: any) => {
+        if (!res) return;
+        this.renderChart(res?.data);
+        this.addResizeListener();
+      },
+      error: () => {
+        this.myChart?.showLoading();
+      },
+    });
+
+    // Reload when filter$ emits and this chart is a target
+    this.filterSub = this.globalFilterService.filter$
+      .pipe(
+        takeUntil(this.unSubscribe$),
+        switchMap((filters: any) => {
+          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+            return of(null);
+          }
+          return this.loadAndRenderChart(filters) || of(null);
+        }),
+      )
+      .subscribe({
+        next: (res: any) => {
+          if (!res) return;
+          this.renderChart(res?.data);
+          this.addResizeListener();
+        },
+        error: () => {
+          this.myChart?.showLoading();
+        },
+      });
+
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
   }
 
-  protected loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): any {
+    this.currentFilters = filters;
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -48,15 +80,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
-      next: (res) => {
-        this.renderChart(res?.data);
-        this.addResizeListener();
-      },
-      error: () => {
-        this.myChart.showLoading();
-      },
-    });
+    return this.configService.getConfig(this.data.apiUrl, this.data, filters);
   }
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
@@ -84,6 +108,15 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => {
       this.myChart.hideLoading();
     }, 1000);
+
+    this.setupChartClickEvent();
+  }
+
+  protected setupChartClickEvent(): void {
+    this.myChart.off('click');
+    this.myChart.on('click', (params: any) => {
+      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+    });
   }
 
   protected addResizeListener(): void {
@@ -93,8 +126,12 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   protected handleResize = (): void => {
     this.myChart?.resize();
   };
+
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.filterSub?.unsubscribe();
+    this.unSubscribe$.next();
+    this.unSubscribe$.complete();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

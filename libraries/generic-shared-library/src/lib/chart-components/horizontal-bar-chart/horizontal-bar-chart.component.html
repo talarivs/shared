@@ -6,7 +6,7 @@
   </div>
   <div class="card-body">
     <ng-container *ngIf="!hasError; else errorBlock">
-      <div [id]="data.widgetId" style="height: var(--dvm-chart-height, 300px); width: 100%;"></div>
+      <div [id]="data.widgetId" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'" style="width: 100%"></div>
     </ng-container>
 
     <ng-template #errorBlock>
