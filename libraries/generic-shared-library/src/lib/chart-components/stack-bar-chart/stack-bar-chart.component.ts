@@ -162,9 +162,10 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
         type: 'scroll', // In case of many engine models
       },
       grid: {
-        left: '3%',
+        top: '15%',
+        left: '2%',
         right: '4%',
-        bottom: '10%',
+        bottom: '20%',
         containLabel: true,
       },
       xAxis: { type: 'category', data: categories },

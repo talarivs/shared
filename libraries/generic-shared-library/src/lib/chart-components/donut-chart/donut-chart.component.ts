@@ -49,7 +49,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     private configService: ConfigService,
     private globalFilterService: GlobalFilterService,
     protected chartFilterHandler: ChartFilterHandlerService,
-  ) { }
+  ) {}
 
   ngAfterViewInit(): void {
     // Initial load
@@ -192,12 +192,10 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         formatter: (param: any) => {
           const categoryKey = this.data?.categoryKey || 'Category';
           const valueKey = this.data?.valueKey || 'Value';
-          const value = typeof param.value === 'number' 
-            ? param.value.toLocaleString('en-US')
-            : param.value;
+          const value =
+            typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
           return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
-        }
-
+        },
       },
       legend: {
         show: false, // ❗ disable default legend
@@ -211,7 +209,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
           // start from top
           startAngle: 90,
           radius: [this.data?.innerRadius || '20%', this.data?.outerRadius || '50%'],
-          center: ['50%', '45%'],
+          center: ['50%', '50%'], // Center vertically perfectly
           data: seriesData,
           emphasis: {
             itemStyle: {
@@ -240,19 +238,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       const clickedName = params.name;
       if (!clickedName) return;
 
-      // Toggle: click same segment again → reset
-      if (this.selectedSegment === clickedName) {
-        this.selectedSegment = null;
-        this.chartFilterHandler.resetFilterSelection(this.data);
-        // Reload self with current filters (chart-click filters removed)
-        this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
-        return;
-      }
-
-      this.selectedSegment = clickedName;
-      this.chartFilterHandler.updateFilterSelection(this.data, [clickedName]);
-      // Reload self with updated filters to show only clicked data
-      this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+      this.chartFilterHandler.updateFilterSelection(this.data, clickedName);
     });
   }
 

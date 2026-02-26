@@ -31,7 +31,7 @@ export class GlobalFilterService {
     isQueryParam = false,
     widgetId?: string,
     emit: boolean = true,
-    filterListener?: string,
+    filterListener?: string | string[],
   ): void {
     console.log(
       'inside updateFilterSelection',
@@ -74,7 +74,11 @@ export class GlobalFilterService {
     }
   }
 
-  resetFilterSelection(key: string, isQueryParam = false, filterListener?: string): void {
+  resetFilterSelection(
+    key: string,
+    isQueryParam = false,
+    filterListener?: string | string[],
+  ): void {
     console.log('inside resetFilterSelection', key, isQueryParam);
     delete this.selectedFilters[key];
     if (isQueryParam) {
