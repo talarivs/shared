@@ -4,6 +4,7 @@ import * as echarts from 'echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 @Component({
   selector: 'app-bar-chart',
@@ -21,9 +22,10 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService,
   ) {
     this.globalFilterService.filter$.subscribe((filters) => {
-      if (Object.keys(filters).length !== 0) {
+      if (this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
         this.loadAndRenderChart(filters);
       }
     });

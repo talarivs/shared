@@ -26,6 +26,7 @@ import { GenericTableComponent } from '@shared-lib/chart-components/generic-tabl
 import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
+import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
 
 @Injectable({
     providedIn: 'root'
@@ -125,7 +126,10 @@ export class ChartRendererService {
                     break;  
              case 'tree-drill-down':
                 component = TreeDrillDownComponent;
-                break;          
+                break; 
+             case 'donut-chart':
+                component = DonutChartComponent;
+                break;              
             default:
                 console.error(`Unknown chart type: ${type}`);
                 return;
