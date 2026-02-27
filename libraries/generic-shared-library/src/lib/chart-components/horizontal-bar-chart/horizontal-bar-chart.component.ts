@@ -5,6 +5,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { formatStat, commaSeparatedValue, formatDecimalWithCommas } from '../../utils/format.utils';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { debounceTime, Subject, Subscription, switchMap, takeUntil, of } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
@@ -155,23 +156,22 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
         axisPointer: { type: 'shadow' },
 
-        formatter: (params: any) => {
-          const data = params[0];
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter;
 
-          const category = data?.name || '';
-
-          const value = data?.value || 0;
-
-          const tooltipLabels = this.data?.tooltipLabels || {};
-
-          const categoryLabel = tooltipLabels.category || 'Category';
-
-          const valueLabel = tooltipLabels.value || 'Value';
-
-          const formattedValue = this.data?.useCommaStat ? formatDecimalWithCommas(value) : value;
-
-          return `${categoryLabel}: ${category}<br/>${valueLabel}: ${formattedValue}`;
-        },
+          return (params: any) => {
+            const data = params[0];
+            const category = data?.name || '';
+            const value = data?.value || 0;
+            const tooltipLabels = this.data?.tooltipLabels || {};
+            const categoryLabel = tooltipLabels.category || 'Category';
+            const valueLabel = tooltipLabels.value || 'Value';
+            const formattedValue = this.data?.useCommaStat ? formatDecimalWithCommas(value) : value;
+            return `${categoryLabel}: ${category}<br/>${valueLabel}: ${formattedValue}`;
+          };
+        })(),
       },
 
       grid: {

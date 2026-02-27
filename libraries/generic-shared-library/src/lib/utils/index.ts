@@ -11,6 +11,7 @@ export {
   // Types
   type ChartConfig,
   type TooltipConfig,
+  type TooltipFieldConfig,
   type LegendConfig,
   type GridConfig,
   type SeriesConfig,
@@ -22,6 +23,12 @@ export {
   // Tooltip
   buildTooltipConfig,
   buildStackedBarTooltipFormatter,
+  // Configurable Tooltip
+  formatTooltipValue,
+  getTooltipLabel,
+  buildConfigurableTooltipFormatter,
+  buildConfigurableStackedTooltipFormatter,
+  buildTreemapTooltipFormatter,
   // Series
   buildSeriesWithLabels,
   buildTotalLabelSeries,
@@ -146,4 +153,8 @@ export {
   roundToNearestInteger,
   formatDecimalWithCommas,
   oneDecimalWithCommas,
+  // Wrapper Utilities
+  roundOff,
+  wrapWithPrefixSuffix,
+  capitalizeKey,
 } from './formatting.utils';

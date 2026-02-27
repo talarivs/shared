@@ -6,6 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-line-chart',
@@ -80,8 +81,14 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
+    const tooltipCfg = this.data?.chartConfig?.tooltip;
+    const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+
     const option = {
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: tooltipCfg?.trigger || 'axis',
+        ...(formatter ? { formatter } : {}),
+      },
       xAxis: {
         type: 'category',
         data: chartData?.category || [],

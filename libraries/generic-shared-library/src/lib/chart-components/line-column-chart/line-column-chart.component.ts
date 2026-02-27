@@ -12,6 +12,7 @@ import {
 } from '../../utils/format.utils';
 import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-line-column-chart',
@@ -204,16 +205,22 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        formatter: ((params: any[]) => {
-          const items = params.map((p) => {
-            const isPercentage = p.seriesName.includes('%');
-            const formattedValue = isPercentage
-              ? formatStat(p.value, '%')
-              : formatDecimalWithCommas(p.value);
-            return `${p.seriesName}: ${formattedValue}`;
-          });
-          return items.join('<br/>');
-        }) as echarts.TooltipComponentOption['formatter'],
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter as echarts.TooltipComponentOption['formatter'];
+
+          return ((params: any[]) => {
+            const items = params.map((p) => {
+              const isPercentage = p.seriesName.includes('%');
+              const formattedValue = isPercentage
+                ? formatStat(p.value, '%')
+                : formatDecimalWithCommas(p.value);
+              return `${p.seriesName}: ${formattedValue}`;
+            });
+            return items.join('<br/>');
+          }) as echarts.TooltipComponentOption['formatter'];
+        })(),
       },
       legend: {
         data: this.data.seriesNames || [],

@@ -19,6 +19,7 @@ import {
   buildLegendSelectedState,
   applyOpacityToSeries,
   resetSeriesOpacity,
+  buildConfigurableTooltipFormatter,
 } from './../../utils/chart.utils';
 import {
   getSeriesColor,
@@ -445,34 +446,40 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         borderWidth: 1,
         padding: [10, 14],
         textStyle: { color: '#333', fontSize: 13 },
-        formatter: (params: any) => {
-          if (params.seriesName === 'Total') return '';
-          const categoryIndex = params.dataIndex;
-          const total = totals[categoryIndex];
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter;
 
-          if (stackType === 'percentage') {
-            const originalSeries = seriesData.find((s) => s.name === params.seriesName);
-            const originalValue = originalSeries?.data[categoryIndex] || 0;
+          return (params: any) => {
+            if (params.seriesName === 'Total') return '';
+            const categoryIndex = params.dataIndex;
+            const total = totals[categoryIndex];
+
+            if (stackType === 'percentage') {
+              const originalSeries = seriesData.find((s) => s.name === params.seriesName);
+              const originalValue = originalSeries?.data[categoryIndex] || 0;
+              return `
+                <div style="line-height: 1.8;">
+                  <div><b>Year Quarter:</b> ${params.name}</div>
+                  <div><b>Updated Segment:</b> ${params.seriesName}</div>
+                  <div><b>Percentage:</b> ${params.value.toFixed(1)}%</div>
+                  <div><b>Value:</b> ${formatNumberWithCommas(originalValue)}</div>
+                  <div><b>Total:</b> ${formatNumberWithCommas(total)}</div>
+                </div>
+              `;
+            }
+
             return `
               <div style="line-height: 1.8;">
                 <div><b>Year Quarter:</b> ${params.name}</div>
                 <div><b>Updated Segment:</b> ${params.seriesName}</div>
-                <div><b>Percentage:</b> ${params.value.toFixed(1)}%</div>
-                <div><b>Value:</b> ${formatNumberWithCommas(originalValue)}</div>
+                <div><b>Sum of Total Sales:</b> ${formatNumberWithCommas(params.value)}</div>
                 <div><b>Total:</b> ${formatNumberWithCommas(total)}</div>
               </div>
             `;
-          }
-
-          return `
-            <div style="line-height: 1.8;">
-              <div><b>Year Quarter:</b> ${params.name}</div>
-              <div><b>Updated Segment:</b> ${params.seriesName}</div>
-              <div><b>Sum of Total Sales:</b> ${formatNumberWithCommas(params.value)}</div>
-              <div><b>Total:</b> ${formatNumberWithCommas(total)}</div>
-            </div>
-          `;
-        },
+          };
+        })(),
       },
       legend: legendConfig,
       grid: {

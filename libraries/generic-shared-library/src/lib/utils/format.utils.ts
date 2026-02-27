@@ -106,3 +106,45 @@ export function oneDecimalWithCommas(value: number | string): string {
   });
 }
 
+// ============ WRAPPER UTILITIES ============
+
+/**
+ * Round a value to a configurable number of decimal places.
+ * Returns '-' for null/undefined/NaN.
+ */
+export function roundOff(value: any, decimals: number = 0): string {
+  if (value === null || value === undefined || value === '') return '-';
+  const num = Number(value);
+  if (isNaN(num)) return '-';
+  return num.toFixed(decimals);
+}
+
+/**
+ * Wrap a formatted string value with an optional prefix and/or suffix.
+ * Skips wrapping for null/dash placeholder values.
+ */
+export function wrapWithPrefixSuffix(
+  formattedValue: string,
+  prefix: string = '',
+  suffix: string = ''
+): string {
+  if (formattedValue === '-' || formattedValue === '') return formattedValue;
+  return `${prefix}${formattedValue}${suffix}`;
+}
+
+/**
+ * Convert an API response key (snake_case or camelCase) to a
+ * human-readable label with each word capitalized.
+ * e.g., "total_sales" -> "Total Sales"
+ *       "yearQuarter" -> "Year Quarter"
+ */
+export function capitalizeKey(key: string): string {
+  if (!key) return '';
+  let result = key.replace(/([a-z])([A-Z])/g, '$1 $2');
+  result = result.replace(/[_-]/g, ' ');
+  return result
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+

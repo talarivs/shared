@@ -5,6 +5,7 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWithCommas } from '../../utils/format.utils';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 @Component({
   selector: 'lib-waterfall-stack-chart',
@@ -148,6 +149,13 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
 
 
         formatter: (params: any) => {
+          // Try configurable tooltip first (if configured and not custom mode)
+          if (this.data?.tooltip !== 'custom') {
+            const tooltipCfg = this.data?.chartConfig?.tooltip;
+            const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+            if (configurableFormatter) return (configurableFormatter as Function)(params);
+          }
+
           // Custom tooltip case (chart inside tooltip)
           if (
             this.data?.tooltip === 'custom' &&

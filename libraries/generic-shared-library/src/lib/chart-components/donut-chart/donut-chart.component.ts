@@ -15,6 +15,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 interface DonutSegment {
   label: string;
@@ -197,13 +198,19 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
 
-        formatter: (param: any) => {
-          const categoryKey = this.data?.categoryKey || 'Category';
-          const valueKey = this.data?.valueKey || 'Value';
-          const value =
-            typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
-          return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
-        },
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter;
+
+          return (param: any) => {
+            const categoryKey = this.data?.categoryKey || 'Category';
+            const valueKey = this.data?.valueKey || 'Value';
+            const value =
+              typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
+            return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
+          };
+        })(),
       },
       legend: {
         show: false, // ❗ disable default legend
