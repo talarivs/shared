@@ -26,6 +26,7 @@ import { GenericStackbarChart } from '@shared-lib/chart-components/generic-stack
 import { GenericTableComponent } from '@shared-lib/chart-components/generic-table/generic-table';
 import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
+import { MbarMline } from '@shared-lib/chart-components/mbar-mline/mbar-mline';
 
 
 @Injectable({
@@ -75,48 +76,51 @@ export class ChartRendererService {
                 break;
             case 'horizontal-bar-chart':
                 component = HorizontalBarChartComponent;
-                break;    
+                break;
             case 'treemap-chart':
                 component = TreemapChartComponent;
-                break; 
+                break;
             case 'line-column-chart':
                 component = LineColumnChartComponent;
-                break;  
+                break;
             case 'slider':
                 component = MatSliderComponent;
                 break;
             case 'combined-chart':
                 component = CombinedChartComponent;
-                break;  
+                break;
             case 'mixed-stackbar-chart':
                 component = MixedStackbarChartComponent;
                 break;
             case 'waterfall-stack':
                 component = WaterfallStackChartComponent;
-                break;     
+                break;
             case 'input-box':
                 component = InputBoxComponent;
-                break;  
+                break;
             case 'editable-table':
                 component = EditableTableComponent;
                 break;
             case 'table':
                 component = TableComponent;
-                break; 
+                break;
             case 'stack-bar-chart':
                 component = StackBarChartComponent;
                 break;
-                 case 'dynamic-edit-table':
+            case 'dynamic-edit-table':
                 component = DynamicEditTableComponent;
-                break;  
+                break;
             case 'upload-file':
                 component = UploadFileComponent;
-                break; 
+                break;
             case 'notes':
                 component = Notes;
                 break;
             case 'multiselect-toggle':
                 component = MultiselectToggle;
+                break;
+            case 'mbar-mline':
+                component = MbarMline;
                 break;
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
@@ -126,7 +130,7 @@ export class ChartRendererService {
             case 'generic-table':
             case 'table-generic':
                 component = GenericTableComponent;
-                    break;    
+                break;
             default:
                 console.error(`Unknown chart type: ${type}`);
                 return;
