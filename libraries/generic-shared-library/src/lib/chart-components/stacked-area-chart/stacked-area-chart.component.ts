@@ -6,6 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-stacked-area-chart',
@@ -89,9 +90,14 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       data: s.value,
     }));
 
+    const tooltipCfg = this.data?.chartConfig?.tooltip;
+    const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+
     const option = {
       tooltip: {
-        trigger: 'axis',
+        trigger: tooltipCfg?.trigger || 'axis',
+        appendToBody: true,
+        ...(formatter ? { formatter } : {}),
       },
       legend: {
         data: series?.map((s) => s.name),
@@ -108,6 +114,9 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       },
       yAxis: {
         type: 'value',
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
       series,
     };

@@ -6,13 +6,16 @@ import {
   ViewChild,
   ElementRef,
   HostListener,
+  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 interface DonutSegment {
   label: string;
@@ -40,6 +43,9 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   showLeftArrow = false;
   showRightArrow = false;
 
+  private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private reflowSub?: Subscription;
+
   protected unSubscribe$ = new Subject<void>();
   protected filterSub!: Subscription;
   protected selectedSegment: string | null = null;
@@ -54,6 +60,8 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     // Initial load
     this.loadAndRenderChart();
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => this.myChart?.resize());
 
     this.filterSub = this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
@@ -70,6 +78,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
+    this.reflowSub?.unsubscribe();
     this.myChart?.dispose();
   }
 
@@ -188,14 +197,20 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter;
 
-        formatter: (param: any) => {
-          const categoryKey = this.data?.categoryKey || 'Category';
-          const valueKey = this.data?.valueKey || 'Value';
-          const value =
-            typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
-          return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
-        },
+          return (param: any) => {
+            const categoryKey = this.data?.categoryKey || 'Category';
+            const valueKey = this.data?.valueKey || 'Value';
+            const value =
+              typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
+            return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
+          };
+        })(),
       },
       legend: {
         show: false, // ❗ disable default legend
@@ -230,6 +245,8 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     if (this.data?.filterKey) {
       this.setupChartClickEvent();
     }
+    // Ensure chart resizes after flex layout is computed
+    setTimeout(() => this.myChart?.resize(), 0);
   }
 
   protected setupChartClickEvent(): void {

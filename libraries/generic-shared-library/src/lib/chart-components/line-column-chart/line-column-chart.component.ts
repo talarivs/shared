@@ -12,6 +12,7 @@ import {
 } from '../../utils/format.utils';
 import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-line-column-chart',
@@ -203,17 +204,24 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'axis',
+        appendToBody: true,
         axisPointer: { type: 'shadow' },
-        formatter: ((params: any[]) => {
-          const items = params.map((p) => {
-            const isPercentage = p.seriesName.includes('%');
-            const formattedValue = isPercentage
-              ? formatStat(p.value, '%')
-              : formatDecimalWithCommas(p.value);
-            return `${p.seriesName}: ${formattedValue}`;
-          });
-          return items.join('<br/>');
-        }) as echarts.TooltipComponentOption['formatter'],
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter as echarts.TooltipComponentOption['formatter'];
+
+          return ((params: any[]) => {
+            const items = params.map((p) => {
+              const isPercentage = p.seriesName.includes('%');
+              const formattedValue = isPercentage
+                ? formatStat(p.value, '%')
+                : formatDecimalWithCommas(p.value);
+              return `${p.seriesName}: ${formattedValue}`;
+            });
+            return items.join('<br/>');
+          }) as echarts.TooltipComponentOption['formatter'];
+        })(),
       },
       legend: {
         data: this.data.seriesNames || [],
@@ -234,7 +242,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => formatStat(value),
+            formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)?.formatter
+              || ((value: number) => formatStat(value)),
           },
         },
         {
@@ -247,7 +256,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => `${Math.round(value)}`,
+            formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxisRight)?.formatter
+              || ((value: number) => `${Math.round(value)}`),
           },
         },
       ],

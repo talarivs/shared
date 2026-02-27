@@ -16,6 +16,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { commaSeparatedValue, formatDecimalWithCommas } from '../../utils/format.utils';
+import { buildTreemapTooltipFormatter } from '../../utils/chart.utils';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 
 @Component({
@@ -238,32 +239,38 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
-        formatter: (params: any) => {
-          const path = params.treePathInfo;
-          const parentName = path?.[1]?.name || '';
-          const childName = params.name || '';
-          const value = params.value ?? '';
-          const currentSales = params.data?.CurrentSales ?? null;
+        appendToBody: true,
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const treemapFormatter = buildTreemapTooltipFormatter(tooltipCfg);
+          if (treemapFormatter) return treemapFormatter;
 
-          const formattedValue = this.data.useCommaStat ? formatDecimalWithCommas(value) : value;
+          return (params: any) => {
+            const path = params.treePathInfo;
+            const parentName = path?.[1]?.name || '';
+            const childName = params.name || '';
+            const value = params.value ?? '';
+            const currentSales = params.data?.CurrentSales ?? null;
 
-          const formattedSales = this.data.useCommaStat
-            ? formatDecimalWithCommas(currentSales)
-            : currentSales;
+            const formattedValue = this.data.useCommaStat ? formatDecimalWithCommas(value) : value;
+            const formattedSales = this.data.useCommaStat
+              ? formatDecimalWithCommas(currentSales)
+              : currentSales;
 
-          const tooltipLabels = this.data.tooltipLabels || {};
-          const parentLabel = tooltipLabels.parent || 'Parent';
-          const childLabel = tooltipLabels.child || 'Child';
-          const valueLabel = tooltipLabels.value || 'Value';
-          const salesLabel = tooltipLabels.sales || 'Current Sales';
+            const tooltipLabels = this.data.tooltipLabels || {};
+            const parentLabel = tooltipLabels.parent || 'Parent';
+            const childLabel = tooltipLabels.child || 'Child';
+            const valueLabel = tooltipLabels.value || 'Value';
+            const salesLabel = tooltipLabels.sales || 'Current Sales';
 
-          return `
-          ${parentLabel}: ${parentName}<br/>
-          ${childLabel}: ${childName}<br/>
-          ${valueLabel}: ${formattedValue}<br/>
-          ${salesLabel}: ${formattedSales}
-        `;
-        },
+            return `
+            ${parentLabel}: ${parentName}<br/>
+            ${childLabel}: ${childName}<br/>
+            ${valueLabel}: ${formattedValue}<br/>
+            ${salesLabel}: ${formattedSales}
+          `;
+          };
+        })(),
       },
       series: [
         {

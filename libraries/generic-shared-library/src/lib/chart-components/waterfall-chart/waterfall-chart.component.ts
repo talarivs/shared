@@ -7,6 +7,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -121,16 +122,23 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       title: {},
       tooltip: {
         trigger: 'axis',
+        appendToBody: true,
         axisPointer: { type: 'shadow' },
-        formatter: function (params: any) {
-          let tar;
-          if (params[1] && params[1].value !== '-') {
-            tar = params[1];
-          } else {
-            tar = params[2];
-          }
-          return `${tar.name}<br/>${tar.seriesName} : ${tar.value}`;
-        },
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter;
+
+          return (params: any) => {
+            let tar;
+            if (params[1] && params[1].value !== '-') {
+              tar = params[1];
+            } else {
+              tar = params[2];
+            }
+            return `${tar.name}<br/>${tar.seriesName} : ${tar.value}`;
+          };
+        })(),
       },
       legend: {
         data: ['Expenses', 'Income'],
@@ -146,6 +154,9 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
       yAxis: {
         type: 'value',
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
       series: chartData?.series,
     };

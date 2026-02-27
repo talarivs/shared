@@ -4,6 +4,16 @@
  * Used by: financial-metrics, detailed_view dashboards
  */
 
+import {
+  roundOff,
+  wrapWithPrefixSuffix,
+  capitalizeKey,
+  formatDecimalWithCommas,
+  oneDecimalWithCommas,
+  formatStat,
+  formatStatOneDecimal,
+} from './format.utils';
+
 // ============ TYPES ============
 
 export interface ChartConfig {
@@ -31,6 +41,28 @@ export interface ChartConfig {
   colorSyncEnabled?: boolean;
   enableFilterSync?: boolean;
   tooltip?: TooltipConfig;
+  yAxis?: AxisConfig;
+  /** For dual-axis charts (line-column) */
+  yAxisRight?: AxisConfig;
+}
+
+export interface TooltipFieldConfig {
+  /** The key from the API response data or a special key prefixed with _ */
+  key: string;
+  /** Display label (overrides auto-capitalize) */
+  label?: string;
+  /** Prefix to prepend (e.g., "$", "Rs.") */
+  prefix?: string;
+  /** Suffix to append (e.g., "%", " units") */
+  suffix?: string;
+  /** Number of decimal places (default: 0) */
+  decimals?: number;
+  /** Formatting strategy */
+  format?: 'raw' | 'commas' | 'shorthand' | 'shorthandOneDecimal' | 'commasOneDecimal';
+  /** Whether to auto-capitalize the key as a fallback label (default: true) */
+  autoCapitalize?: boolean;
+  /** When true, format values using formatStat (K/M/B shorthand). Overrides format. */
+  useFormatStat?: boolean;
 }
 
 export interface TooltipConfig {
@@ -44,6 +76,35 @@ export interface TooltipConfig {
     color?: string;
     fontSize?: number;
   };
+  /** Trigger type: 'item' or 'axis' */
+  trigger?: 'item' | 'axis';
+  /** Fields to display in tooltip, in order */
+  fields?: TooltipFieldConfig[];
+  /** Title template. Supports {param.name}, {param.seriesName} placeholders */
+  titleTemplate?: string;
+  /** When true, auto-capitalize all API keys used as labels (default: true) */
+  autoCapitalizeKeys?: boolean;
+  /** Show percentage for pie/donut (default: false) */
+  showPercentage?: boolean;
+}
+
+export interface AxisConfig {
+  /** Prefix to prepend to axis labels (e.g., "$") */
+  prefix?: string;
+  /** Suffix to append to axis labels (e.g., "%", " units") */
+  suffix?: string;
+  /** When true, format values using formatStat (K/M/B shorthand) */
+  useFormatStat?: boolean;
+  /** Number of decimal places */
+  decimals?: number;
+  /** Show axis labels (default: true) */
+  show?: boolean;
+  /** Axis name/title (e.g., "Revenue ($)") */
+  name?: string;
+  /** Name position */
+  nameLocation?: 'start' | 'center' | 'end';
+  /** Name gap from axis */
+  nameGap?: number;
 }
 
 export interface LegendConfig {
@@ -160,7 +221,7 @@ export function buildGridConfig(
  */
 export function buildTooltipConfig(customConfig?: TooltipConfig): any {
   const defaultConfig = {
-    trigger: 'item',
+    trigger: customConfig?.trigger || 'item',
     backgroundColor: '#fff',
     borderColor: '#ccc',
     borderWidth: 1,
@@ -173,7 +234,7 @@ export function buildTooltipConfig(customConfig?: TooltipConfig): any {
 
   if (!customConfig) return defaultConfig;
 
-  return {
+  const result: any = {
     ...defaultConfig,
     ...(customConfig.backgroundColor && { backgroundColor: customConfig.backgroundColor }),
     ...(customConfig.borderColor && { borderColor: customConfig.borderColor }),
@@ -183,6 +244,14 @@ export function buildTooltipConfig(customConfig?: TooltipConfig): any {
       textStyle: { ...defaultConfig.textStyle, ...customConfig.textStyle },
     }),
   };
+
+  // Build formatter if fields are configured
+  const formatter = buildConfigurableTooltipFormatter(customConfig);
+  if (formatter) {
+    result.formatter = formatter;
+  }
+
+  return result;
 }
 
 /**
@@ -235,6 +304,218 @@ export function buildStackedBarTooltipFormatter(
         <div><b>${totalLabel}:</b> ${formatNumberWithCommas(total)}</div>
       </div>
     `;
+  };
+}
+
+// ============ CONFIGURABLE TOOLTIP UTILITIES ============
+
+/**
+ * Format a single tooltip value according to a TooltipFieldConfig.
+ */
+export function formatTooltipValue(value: any, fieldConfig?: TooltipFieldConfig): string {
+  if (value === null || value === undefined || value === '') return '-';
+  if (!fieldConfig) return String(value);
+
+  const num = Number(value);
+  const isNumeric = !isNaN(num);
+
+  let formatted: string;
+
+  if (!isNumeric) {
+    formatted = String(value);
+  } else if (fieldConfig.useFormatStat) {
+    // useFormatStat: true → use formatStat with prefix baked in (K/M/B shorthand)
+    return formatStat(num, '', fieldConfig.prefix || '') + (fieldConfig.suffix || '');
+  } else {
+    const format = fieldConfig.format || 'raw';
+    const decimals = fieldConfig.decimals ?? 0;
+
+    switch (format) {
+      case 'commas':
+        formatted = formatDecimalWithCommas(num);
+        break;
+      case 'commasOneDecimal':
+        formatted = oneDecimalWithCommas(num);
+        break;
+      case 'shorthand':
+        formatted = formatStat(num);
+        break;
+      case 'shorthandOneDecimal':
+        formatted = formatStatOneDecimal(num);
+        break;
+      case 'raw':
+      default:
+        formatted = decimals > 0 ? roundOff(num, decimals) : String(num);
+        break;
+    }
+  }
+
+  return wrapWithPrefixSuffix(formatted, fieldConfig.prefix || '', fieldConfig.suffix || '');
+}
+
+/**
+ * Get the display label for a tooltip field.
+ * Uses explicit label if provided, otherwise auto-capitalizes the key.
+ */
+export function getTooltipLabel(fieldConfig: TooltipFieldConfig, autoCapitalize: boolean = true): string {
+  if (fieldConfig.label) return fieldConfig.label;
+  // Strip leading underscore from special keys for auto-capitalize
+  const cleanKey = fieldConfig.key.startsWith('_') ? fieldConfig.key.slice(1) : fieldConfig.key;
+  if (autoCapitalize || fieldConfig.autoCapitalize !== false) {
+    return capitalizeKey(cleanKey);
+  }
+  return cleanKey;
+}
+
+/**
+ * Build a configurable ECharts tooltip formatter from a TooltipConfig.
+ * Returns null if no fields are configured, allowing the chart to use its default.
+ */
+export function buildConfigurableTooltipFormatter(
+  tooltipConfig?: TooltipConfig,
+): ((params: any) => string) | null {
+  if (!tooltipConfig?.fields || tooltipConfig.fields.length === 0) {
+    return null;
+  }
+
+  const autoCapitalize = tooltipConfig.autoCapitalizeKeys !== false;
+
+  return (params: any) => {
+    const data = Array.isArray(params) ? params[0] : params;
+    const dataObj = data?.data || {};
+
+    const lines: string[] = [];
+
+    if (tooltipConfig.titleTemplate) {
+      let title = tooltipConfig.titleTemplate;
+      title = title.replace('{param.name}', data?.name || '');
+      title = title.replace('{param.seriesName}', data?.seriesName || '');
+      title = title.replace('{param.value}', data?.value ?? '');
+      lines.push(`<b>${title}</b>`);
+    }
+
+    for (const field of tooltipConfig.fields!) {
+      const label = getTooltipLabel(field, autoCapitalize);
+
+      let rawValue = dataObj[field.key];
+      if (rawValue === undefined) {
+        if (field.key === '_name' || field.key === '_category') rawValue = data?.name;
+        else if (field.key === '_value') rawValue = data?.value;
+        else if (field.key === '_seriesName' || field.key === '_series') rawValue = data?.seriesName;
+        else if (field.key === '_percent' || field.key === '_percentage') rawValue = data?.percent;
+        // For array-index keys (bubble chart: "0", "1", "2")
+        else if (!isNaN(Number(field.key)) && Array.isArray(data?.data)) {
+          rawValue = data.data[Number(field.key)];
+        }
+      }
+
+      const formattedValue = formatTooltipValue(rawValue, field);
+      lines.push(`<div><b>${label}:</b> ${formattedValue}</div>`);
+    }
+
+    if (tooltipConfig.showPercentage && data?.percent !== undefined) {
+      lines.push(`<div><b>Percentage:</b> ${Number(data.percent).toFixed(1)}%</div>`);
+    }
+
+    return `<div style="line-height: 1.8;">${lines.join('')}</div>`;
+  };
+}
+
+/**
+ * Build a configurable tooltip formatter for stacked bar charts.
+ * Supports special keys: _category, _series, _value, _percentage, _total.
+ * Falls back to buildStackedBarTooltipFormatter if no fields configured.
+ */
+export function buildConfigurableStackedTooltipFormatter(
+  tooltipConfig: TooltipConfig | undefined,
+  stackType: 'normal' | 'percentage',
+  totals: number[],
+  seriesData: any[],
+  defaultLabels?: {
+    categoryLabel?: string;
+    seriesLabel?: string;
+    valueLabel?: string;
+    percentageLabel?: string;
+    totalLabel?: string;
+  },
+): (params: any) => string {
+  if (tooltipConfig?.fields && tooltipConfig.fields.length > 0) {
+    const autoCapitalize = tooltipConfig.autoCapitalizeKeys !== false;
+
+    return (params: any) => {
+      if (params.seriesName === 'Total') return '';
+
+      const categoryIndex = params.dataIndex;
+      const total = totals[categoryIndex];
+      const lines: string[] = [];
+
+      for (const field of tooltipConfig.fields!) {
+        const label = getTooltipLabel(field, autoCapitalize);
+        let rawValue: any;
+
+        if (field.key === '_category' || field.key === '_name') rawValue = params.name;
+        else if (field.key === '_series' || field.key === '_seriesName') rawValue = params.seriesName;
+        else if (field.key === '_value') {
+          if (stackType === 'percentage') {
+            const orig = seriesData.find(s => s.name === params.seriesName);
+            rawValue = orig?.data[categoryIndex] || 0;
+          } else {
+            rawValue = params.value;
+          }
+        }
+        else if (field.key === '_percentage') {
+          rawValue = stackType === 'percentage' ? params.value?.toFixed(1) + '%' : undefined;
+        }
+        else if (field.key === '_total') rawValue = total;
+        else rawValue = params.data?.[field.key];
+
+        if (rawValue !== undefined) {
+          const formattedValue = formatTooltipValue(rawValue, field);
+          lines.push(`<div><b>${label}:</b> ${formattedValue}</div>`);
+        }
+      }
+
+      return `<div style="line-height: 1.8;">${lines.join('')}</div>`;
+    };
+  }
+
+  return buildStackedBarTooltipFormatter(stackType, totals, seriesData, defaultLabels);
+}
+
+/**
+ * Build treemap-specific configurable tooltip formatter.
+ * Resolves _parent and _child from treePathInfo.
+ * Returns null if no fields configured.
+ */
+export function buildTreemapTooltipFormatter(
+  tooltipConfig?: TooltipConfig,
+): ((params: any) => string) | null {
+  if (!tooltipConfig?.fields || tooltipConfig.fields.length === 0) {
+    return null;
+  }
+
+  const autoCapitalize = tooltipConfig.autoCapitalizeKeys !== false;
+
+  return (params: any) => {
+    const path = params.treePathInfo;
+    const parentName = path?.[1]?.name || '';
+    const childName = params.name || '';
+    const lines: string[] = [];
+
+    for (const field of tooltipConfig.fields!) {
+      const label = getTooltipLabel(field, autoCapitalize);
+      let rawValue: any;
+
+      if (field.key === '_parent') rawValue = parentName;
+      else if (field.key === '_child') rawValue = childName;
+      else if (field.key === '_value') rawValue = params.value;
+      else rawValue = params.data?.[field.key];
+
+      const formattedValue = formatTooltipValue(rawValue, field);
+      lines.push(`${label}: ${formattedValue}`);
+    }
+
+    return lines.join('<br/>');
   };
 }
 
@@ -365,19 +646,53 @@ export function buildXAxisConfig(categories: string[], enableClickEvents: boolea
 }
 
 /**
+ * Build configurable axis label from an AxisConfig.
+ * Returns an object with `formatter` and/or `show` to spread into `axisLabel`,
+ * or undefined if no config is provided.
+ */
+export function buildConfigurableAxisLabel(
+  axisConfig?: AxisConfig,
+): { formatter?: (value: number) => string; show?: boolean } | undefined {
+  if (!axisConfig) return undefined;
+
+  const result: any = {};
+  if (axisConfig.show === false) result.show = false;
+
+  if (axisConfig.useFormatStat || axisConfig.prefix || axisConfig.suffix) {
+    result.formatter = (value: number) => {
+      if (axisConfig.useFormatStat) {
+        return formatStat(value, '', axisConfig.prefix || '') + (axisConfig.suffix || '');
+      }
+      const decimals = axisConfig.decimals ?? 0;
+      const formatted = decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
+      return (axisConfig.prefix || '') + formatted + (axisConfig.suffix || '');
+    };
+  }
+
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
  * Build Y-axis configuration
  */
 export function buildYAxisConfig(
   stackType: 'normal' | 'percentage',
   showLabels: boolean = true,
+  axisConfig?: AxisConfig,
 ): any {
+  const configurableLabel = buildConfigurableAxisLabel(axisConfig);
+
   return {
     type: 'value',
     axisLabel: {
       show: showLabels,
-      formatter: stackType === 'percentage' ? '{value}%' : undefined,
+      formatter: stackType === 'percentage'
+        ? '{value}%'
+        : configurableLabel?.formatter || undefined,
+      ...(configurableLabel?.show === false ? { show: false } : {}),
     },
     ...(stackType === 'percentage' ? { max: 100 } : {}),
+    ...(axisConfig?.name ? { name: axisConfig.name, nameLocation: axisConfig.nameLocation || 'center', nameGap: axisConfig.nameGap || 40 } : {}),
   };
 }
 
