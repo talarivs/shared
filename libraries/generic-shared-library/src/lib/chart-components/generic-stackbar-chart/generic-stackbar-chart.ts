@@ -160,7 +160,6 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     } else if (this.data?.apiUrl) {
       // Fetch from API or local JSON
 
-
       console.log(
         `[GenericStackbar] Widget ${this.data?.widgetId} - dataKey: ${this.data?.dataKey}, seriesKey: ${this.data?.seriesKey}, categoryFields:`,
         this.data?.categoryFields,
@@ -190,8 +189,6 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           console.error(`[GenericStackbar] Widget ${this.data?.widgetId} - API error:`, err);
           this.myChart.hideLoading();
         },
-
-
       });
     } else {
       this.myChart.hideLoading();
@@ -371,7 +368,16 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // Build series with labels and colors using utility for color retrieval
     const seriesWithLabels = displaySeriesData.map((s, index) => {
       // Get color using utility (position-based first, then name-based)
-      const seriesColor = getSeriesColor(index, s.name, colorConfig);
+      let seriesColor = getSeriesColor(index, s.name, colorConfig);
+
+      if (this.data?.enableColorConsistency) {
+        const globalColor = this.chartFilterHandler.getItemColor(s.name);
+        if (globalColor) {
+          seriesColor = globalColor;
+        } else if (seriesColor) {
+          this.chartFilterHandler.registerItemColor(s.name, seriesColor);
+        }
+      }
 
       const seriesConfig: any = {
         ...s,
@@ -529,7 +535,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       console.log('2334 params 1', params);
-      this.updateFilterSelection(params);
+      if (params.componentType === 'xAxis' && this.data?.enableLabelClick) {
+        this.chartFilterHandler.handleLabelClick(this.data, params);
+      } else {
+        this.updateFilterSelection(params);
+      }
     });
   }
 
@@ -537,7 +547,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.myChart.off('legendselectchanged');
     this.myChart.on('legendselectchanged', (params: any) => {
       console.log('2334 params 2', params);
-      this.updateLegendFilterSelection(params);
+      if (this.data?.enableLegendClick) {
+        this.chartFilterHandler.handleLegendClick(this.data, params);
+      } else {
+        this.updateLegendFilterSelection(params);
+      }
     });
   }
 

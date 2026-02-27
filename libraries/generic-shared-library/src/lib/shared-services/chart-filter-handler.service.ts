@@ -5,7 +5,95 @@ import { GlobalFilterService } from './global-filter-service';
   providedIn: 'root',
 })
 export class ChartFilterHandlerService {
+  private globalColorMap = new Map<string, string>();
+
   constructor(protected globalFilterService: GlobalFilterService) {}
+
+  /**
+   * Color Consistency Methods
+   */
+  registerItemColor(item: string, color: string): void {
+    if (item && color && !this.globalColorMap.has(item)) {
+      this.globalColorMap.set(item, color);
+    }
+  }
+
+  getItemColor(item: string): string | undefined {
+    return this.globalColorMap.get(item);
+  }
+
+  clearColorMap(): void {
+    this.globalColorMap.clear();
+  }
+
+  /**
+   * Legend Click Wrapper
+   */
+  handleLegendClick(data: any, params: any): void {
+    if (!data?.enableLegendClick) return;
+
+    const legendKey = data.legendKey || 'legendKey';
+    const listener = data.legendListener || data.legendListner; // support typo
+
+    if (!listener) {
+      console.warn('Legend click enabled but no listener defined', data);
+      return;
+    }
+
+    const clickedLegend = params.name;
+    const isSelected = params.selected ? params.selected[clickedLegend] : true;
+
+    // Check if the legend was clicked off or on
+    // Some charts emit selection state. If deselecting, we remove the filter.
+    if (!isSelected) {
+      this.globalFilterService.deleteKey(legendKey, false);
+      return;
+    }
+
+    this.globalFilterService.updateFilterSelection(
+      legendKey,
+      [clickedLegend],
+      false, // skipReload
+      data.widgetId,
+      true, // emit
+      listener,
+    );
+  }
+
+  /**
+   * Label Click Wrapper (X-Axis)
+   */
+  handleLabelClick(data: any, params: any): void {
+    if (!data?.enableLabelClick) return;
+
+    const labelKey = data.labelKey || 'labelKey';
+    const listener = data.labelListener || data.labelListner;
+
+    if (!listener) {
+      console.warn('Label click enabled but no listener defined', data);
+      return;
+    }
+
+    const clickedLabel = params.value || params.name;
+    if (!clickedLabel) return;
+
+    // Toggle logic: if already selected, deselect it. Otherwise, select it.
+    // X-axis clicks often behave as toggles.
+    if (this.globalFilterService.isSelected(labelKey, clickedLabel)) {
+      this.globalFilterService.deleteKey(labelKey, false);
+      // It might be better to reset with listener to target specific charts
+      // this.globalFilterService.resetFilterSelection(labelKey, false, listener);
+    } else {
+      this.globalFilterService.updateFilterSelection(
+        labelKey,
+        [clickedLabel],
+        false,
+        data.widgetId,
+        true,
+        listener,
+      );
+    }
+  }
 
   /**
    * Checks if the chart should reload based on the filter event.
