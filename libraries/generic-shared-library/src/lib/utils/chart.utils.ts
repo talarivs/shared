@@ -41,6 +41,9 @@ export interface ChartConfig {
   colorSyncEnabled?: boolean;
   enableFilterSync?: boolean;
   tooltip?: TooltipConfig;
+  yAxis?: AxisConfig;
+  /** For dual-axis charts (line-column) */
+  yAxisRight?: AxisConfig;
 }
 
 export interface TooltipFieldConfig {
@@ -83,6 +86,25 @@ export interface TooltipConfig {
   autoCapitalizeKeys?: boolean;
   /** Show percentage for pie/donut (default: false) */
   showPercentage?: boolean;
+}
+
+export interface AxisConfig {
+  /** Prefix to prepend to axis labels (e.g., "$") */
+  prefix?: string;
+  /** Suffix to append to axis labels (e.g., "%", " units") */
+  suffix?: string;
+  /** When true, format values using formatStat (K/M/B shorthand) */
+  useFormatStat?: boolean;
+  /** Number of decimal places */
+  decimals?: number;
+  /** Show axis labels (default: true) */
+  show?: boolean;
+  /** Axis name/title (e.g., "Revenue ($)") */
+  name?: string;
+  /** Name position */
+  nameLocation?: 'start' | 'center' | 'end';
+  /** Name gap from axis */
+  nameGap?: number;
 }
 
 export interface LegendConfig {
@@ -624,19 +646,53 @@ export function buildXAxisConfig(categories: string[], enableClickEvents: boolea
 }
 
 /**
+ * Build configurable axis label from an AxisConfig.
+ * Returns an object with `formatter` and/or `show` to spread into `axisLabel`,
+ * or undefined if no config is provided.
+ */
+export function buildConfigurableAxisLabel(
+  axisConfig?: AxisConfig,
+): { formatter?: (value: number) => string; show?: boolean } | undefined {
+  if (!axisConfig) return undefined;
+
+  const result: any = {};
+  if (axisConfig.show === false) result.show = false;
+
+  if (axisConfig.useFormatStat || axisConfig.prefix || axisConfig.suffix) {
+    result.formatter = (value: number) => {
+      if (axisConfig.useFormatStat) {
+        return formatStat(value, '', axisConfig.prefix || '') + (axisConfig.suffix || '');
+      }
+      const decimals = axisConfig.decimals ?? 0;
+      const formatted = decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
+      return (axisConfig.prefix || '') + formatted + (axisConfig.suffix || '');
+    };
+  }
+
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
  * Build Y-axis configuration
  */
 export function buildYAxisConfig(
   stackType: 'normal' | 'percentage',
   showLabels: boolean = true,
+  axisConfig?: AxisConfig,
 ): any {
+  const configurableLabel = buildConfigurableAxisLabel(axisConfig);
+
   return {
     type: 'value',
     axisLabel: {
       show: showLabels,
-      formatter: stackType === 'percentage' ? '{value}%' : undefined,
+      formatter: stackType === 'percentage'
+        ? '{value}%'
+        : configurableLabel?.formatter || undefined,
+      ...(configurableLabel?.show === false ? { show: false } : {}),
     },
     ...(stackType === 'percentage' ? { max: 100 } : {}),
+    ...(axisConfig?.name ? { name: axisConfig.name, nameLocation: axisConfig.nameLocation || 'center', nameGap: axisConfig.nameGap || 40 } : {}),
   };
 }
 

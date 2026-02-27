@@ -6,7 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
-import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-stack-bar-chart',
@@ -178,7 +178,12 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
         containLabel: true,
       },
       xAxis: { type: 'category', data: categories },
-      yAxis: { type: 'value' },
+      yAxis: {
+        type: 'value',
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
+      },
       series: seriesData,
     };
 

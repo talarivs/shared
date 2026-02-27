@@ -8,7 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
 import { NgxEchartsModule } from 'ngx-echarts';
 import * as ecStatRaw from 'echarts-stat';
-import { buildConfigurableTooltipFormatter, formatTooltipValue, getTooltipLabel } from '../../utils/chart.utils';
+import { buildConfigurableTooltipFormatter, formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 const ecStat: any = ecStatRaw;
 
@@ -119,7 +119,10 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       yAxis: {
         min: this.data.yAxis?.min ?? 0,
         max: this.data.yAxis?.max ?? 10,
-        splitLine: { show: false }
+        splitLine: { show: false },
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
       grid: { left: 60, right: 20, top: 20, bottom: 30 },
       series: [

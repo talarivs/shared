@@ -7,7 +7,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
-import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -154,6 +154,9 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
       yAxis: {
         type: 'value',
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
       series: chartData?.series,
     };

@@ -20,6 +20,7 @@ import {
   applyOpacityToSeries,
   resetSeriesOpacity,
   buildConfigurableTooltipFormatter,
+  buildConfigurableAxisLabel,
 } from './../../utils/chart.utils';
 import {
   getSeriesColor,
@@ -498,14 +499,21 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           clickable: true,
         },
       },
-      yAxis: {
-        type: 'value',
-        axisLabel: {
-          show: showYAxisLabels,
-          formatter: stackType === 'percentage' ? '{value}%' : undefined,
-        },
-        ...(stackType === 'percentage' ? { max: 100 } : {}),
-      },
+      yAxis: (() => {
+        const yAxisCfg = this.data?.chartConfig?.yAxis;
+        const configurableLabel = buildConfigurableAxisLabel(yAxisCfg);
+        return {
+          type: 'value',
+          axisLabel: {
+            show: showYAxisLabels,
+            formatter: stackType === 'percentage'
+              ? '{value}%'
+              : configurableLabel?.formatter || undefined,
+          },
+          ...(stackType === 'percentage' ? { max: 100 } : {}),
+          ...(yAxisCfg?.name ? { name: yAxisCfg.name, nameLocation: yAxisCfg.nameLocation || 'center', nameGap: yAxisCfg.nameGap || 40 } : {}),
+        };
+      })(),
       series: allSeries,
     };
 

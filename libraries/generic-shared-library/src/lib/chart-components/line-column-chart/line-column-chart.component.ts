@@ -12,7 +12,7 @@ import {
 } from '../../utils/format.utils';
 import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
-import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-line-column-chart',
@@ -242,7 +242,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => formatStat(value),
+            formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)?.formatter
+              || ((value: number) => formatStat(value)),
           },
         },
         {
@@ -255,7 +256,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => `${Math.round(value)}`,
+            formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxisRight)?.formatter
+              || ((value: number) => `${Math.round(value)}`),
           },
         },
       ],
