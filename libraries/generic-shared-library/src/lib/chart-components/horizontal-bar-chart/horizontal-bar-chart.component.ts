@@ -153,7 +153,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'axis',
-
+        appendToBody: true,
         axisPointer: { type: 'shadow' },
 
         formatter: (() => {

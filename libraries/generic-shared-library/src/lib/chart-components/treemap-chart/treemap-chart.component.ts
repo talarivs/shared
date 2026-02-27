@@ -239,6 +239,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const treemapFormatter = buildTreemapTooltipFormatter(tooltipCfg);

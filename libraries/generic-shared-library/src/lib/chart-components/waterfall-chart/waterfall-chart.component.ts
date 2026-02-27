@@ -122,6 +122,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       title: {},
       tooltip: {
         trigger: 'axis',
+        appendToBody: true,
         axisPointer: { type: 'shadow' },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;

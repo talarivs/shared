@@ -204,6 +204,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'axis',
+        appendToBody: true,
         axisPointer: { type: 'shadow' },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;

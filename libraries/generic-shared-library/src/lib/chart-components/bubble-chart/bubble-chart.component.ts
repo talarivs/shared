@@ -84,6 +84,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           if (tooltipCfg?.fields?.length) {

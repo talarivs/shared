@@ -226,6 +226,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         confine: false,
         position: (
           point: [number, number],

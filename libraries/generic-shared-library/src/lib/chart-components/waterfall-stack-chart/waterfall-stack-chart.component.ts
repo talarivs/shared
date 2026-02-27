@@ -146,7 +146,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'item',
-
+        appendToBody: true,
 
         formatter: (params: any) => {
           // Try configurable tooltip first (if configured and not custom mode)

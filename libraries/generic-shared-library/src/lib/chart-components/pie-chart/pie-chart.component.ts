@@ -86,6 +86,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         formatter: buildConfigurableTooltipFormatter(this.data?.chartConfig?.tooltip) || '{a} <br/>{b} : {c} ({d}%)',
       },
       legend: {

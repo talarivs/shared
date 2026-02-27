@@ -82,6 +82,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       ],
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           if (tooltipCfg?.fields?.length) {

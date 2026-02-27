@@ -441,6 +441,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const option: any = {
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         backgroundColor: '#fff',
         borderColor: '#ccc',
         borderWidth: 1,

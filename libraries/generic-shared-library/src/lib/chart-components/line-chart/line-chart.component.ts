@@ -87,6 +87,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
+        appendToBody: true,
         ...(formatter ? { formatter } : {}),
       },
       xAxis: {
