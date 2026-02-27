@@ -216,6 +216,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const categoryFields: string[] = this.data?.categoryFields || ['quarter', 'year']; // Fields to combine for category
     const categoryDelimiter: string = this.data?.categoryDelimiter ?? ' '; // Delimiter between category fields
     const valueField: string = this.data?.valueField || 'value'; // Field containing the value
+    
+    // Line series configuration (optional)
+    const lineSeriesDataKey = this.data?.lineSeriesDataKey;
+    const lineSeriesKey = this.data?.lineSeriesKey;
+    const lineSeriesValueField = this.data?.lineSeriesValueField || 'value'; // Field for line series values
 
     // Helper to build category string from configurable fields
     const buildCategoryString = (item: any): string => {
@@ -224,6 +229,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     let categories: string[] = [];
     let seriesData: any[] = [];
+    let lineSeriesData: any[] = []; // Store line series separately
 
     // 1. GENERIC FLAT ARRAY FORMAT (Configurable Keys)
     const dataKey = this.data?.dataKey;
@@ -308,6 +314,87 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       }));
     }
 
+    // 4. PARSE LINE SERIES DATA (Optional)
+    // If lineSeriesDataKey is configured, parse line data separately
+    console.log('[LineSeriesDebug] lineSeriesDataKey:', lineSeriesDataKey, 'chartData[lineSeriesDataKey]:', chartData[lineSeriesDataKey]);
+    if (lineSeriesDataKey && chartData[lineSeriesDataKey] && Array.isArray(chartData[lineSeriesDataKey])) {
+      const flatLineData = chartData[lineSeriesDataKey];
+      console.log('[LineSeriesDebug] flatLineData length:', flatLineData.length, 'useSingleLineSeries:', this.data?.useSingleLineSeries);
+
+      // Try to use existing categories, or extract from line data
+      if (categories.length === 0) {
+        const uniqueCategories = Array.from(
+          new Set(flatLineData.map((d: any) => buildCategoryString(d))),
+        );
+        categories = uniqueCategories;
+      }
+
+      // Check if we should create a single line series or multiple grouped by lineSeriesKey
+      const useSingleLineSeries = this.data?.useSingleLineSeries === true;
+
+      if (useSingleLineSeries) {
+        // Create a single line series taking first value per category
+        const lineSeriesPoints = categories.map((cat) => {
+          const point = flatLineData.find(
+            (d: any) => buildCategoryString(d) === cat,
+          );
+
+          if (point) {
+            return {
+              ...point,
+              value: point[lineSeriesValueField] ?? 0,
+            };
+          }
+
+          return { value: 0 };
+        });
+
+        lineSeriesData = [
+          {
+            name: this.data?.lineSeriesName || 'Trend',
+            type: 'line',
+            smooth: true,
+            yAxisIndex: 1,
+            emphasis: { focus: 'series' },
+            data: lineSeriesPoints,
+          },
+        ];
+      } else {
+        // Create multiple line series grouped by lineSeriesKey
+        const uniqueLineSeriesNames = Array.from(
+          new Set(flatLineData.map((d: any) => d[lineSeriesKey] || 'Unknown')),
+        );
+
+        lineSeriesData = uniqueLineSeriesNames.map((name: any) => {
+          const seriesPoints = categories.map((cat) => {
+            const point = flatLineData.find(
+              (d: any) => d[lineSeriesKey] === name && buildCategoryString(d) === cat,
+            );
+
+            if (point) {
+              return {
+                ...point,
+                value: point[lineSeriesValueField] ?? 0,
+              };
+            }
+
+            return { value: 0 };
+          });
+
+          return {
+            name: name,
+            type: 'line',
+            smooth: true,
+            yAxisIndex: 1, // Use secondary Y-axis for line series
+            emphasis: { focus: 'series' },
+            data: seriesPoints,
+          };
+        });
+      }
+    }
+
+    console.log('[LineSeriesDebug] Final lineSeriesData:', lineSeriesData);
+
     // Sort series based on configuration:
     // 1. If seriesOrder is provided, use that exact manual order (overrides stackOrder)
     // 2. Otherwise, sort by total value using stackOrder ('desc' = largest on top, 'asc' = smallest on top)
@@ -337,7 +424,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     }
 
     // CRITICAL: Store all series names for legend sync (DO NOT CHANGE)
-    this.allSeriesNames = sortedSeriesData.map((s) => s.name);
+    this.allSeriesNames = sortedSeriesData.map((s) => s.name).concat(lineSeriesData.map((s) => s.name));
 
     // Store categories for x-axis click filtering (used for table cross-filtering)
     this.allCategories = categories;
@@ -385,6 +472,42 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // Build final series array
     const allSeries: any[] = [...seriesWithLabels];
 
+    // Add line series if configured
+    if (lineSeriesData.length > 0) {
+      const lineSeriesWithLabels = lineSeriesData.map((s, index) => {
+        // Get color for line series (position-based or name-based)
+        const seriesColor = getSeriesColor(index, s.name, colorConfig);
+
+        const seriesConfig: any = {
+          ...s,
+          smooth: true,
+          yAxisIndex: 1,
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: {
+            width: 2,
+            ...(seriesColor ? { color: seriesColor } : {}),
+          },
+          ...(seriesColor ? { itemStyle: { color: seriesColor } } : {}),
+        };
+
+        if (showDataLabels) {
+          seriesConfig.label = {
+            show: true,
+            position: 'top',
+            formatter: (params: any) => formatValueLabel(params.value),
+            fontSize: 10,
+            color: '#333',
+          };
+        }
+
+        return seriesConfig;
+      });
+
+      // Add line series to the array (after bars, before Total)
+      allSeries.push(...lineSeriesWithLabels);
+    }
+
     // Add total series if enabled
     if (showTotalLabels) {
       allSeries.push({
@@ -407,9 +530,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     }
 
     // Build legend config
+    const allSeriesNames = [
+      ...sortedSeriesData.map((s) => s.name),
+      ...lineSeriesData.map((s) => s.name),
+    ];
+    
     const legendConfig: any = {
       show: showLegend,
-      data: sortedSeriesData.map((s) => s.name).reverse(),
+      data: allSeriesNames.reverse(),
       type: 'scroll',
     };
     if (legendPosition === 'top') legendConfig.top = 0;
@@ -463,7 +591,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       legend: legendConfig,
       grid: {
         left: '3%',
-        right: '4%',
+        right: lineSeriesData.length > 0 ? '8%' : '4%', // Add more right margin for secondary Y-axis
         top: legendPosition === 'top' && showLegend ? '12%' : '5%',
         bottom: '3%',
         containLabel: true,
@@ -476,14 +604,37 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           clickable: true,
         },
       },
-      yAxis: {
-        type: 'value',
-        axisLabel: {
-          show: showYAxisLabels,
-          formatter: stackType === 'percentage' ? '{value}%' : undefined,
-        },
-        ...(stackType === 'percentage' ? { max: 100 } : {}),
-      },
+      yAxis: lineSeriesData.length > 0 
+        ? [
+            {
+              type: 'value',
+              name: 'Sales',
+              position: 'left',
+              axisLabel: {
+                show: showYAxisLabels,
+                formatter: stackType === 'percentage' ? '{value}%' : undefined,
+              },
+              ...(stackType === 'percentage' ? { max: 100 } : {}),
+            },
+            {
+              type: 'value',
+              name: 'Gross Margin %',
+              position: 'right',
+              axisLabel: {
+                show: true,
+                formatter: '{value}%',
+              },
+              max: 100,
+            },
+          ]
+        : {
+            type: 'value',
+            axisLabel: {
+              show: showYAxisLabels,
+              formatter: stackType === 'percentage' ? '{value}%' : undefined,
+            },
+            ...(stackType === 'percentage' ? { max: 100 } : {}),
+          },
       series: allSeries,
     };
 
