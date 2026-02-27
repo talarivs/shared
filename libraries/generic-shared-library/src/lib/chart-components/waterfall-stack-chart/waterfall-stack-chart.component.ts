@@ -5,6 +5,7 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWithCommas } from '../../utils/format.utils';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'lib-waterfall-stack-chart',
@@ -145,9 +146,16 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'item',
-
+        appendToBody: true,
 
         formatter: (params: any) => {
+          // Try configurable tooltip first (if configured and not custom mode)
+          if (this.data?.tooltip !== 'custom') {
+            const tooltipCfg = this.data?.chartConfig?.tooltip;
+            const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+            if (configurableFormatter) return (configurableFormatter as Function)(params);
+          }
+
           // Custom tooltip case (chart inside tooltip)
           if (
             this.data?.tooltip === 'custom' &&
@@ -207,17 +215,20 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         axisTick: { show: false },
       },
 
-      yAxis: {
-        type: 'value',
-        name: 'ESP ($)',
-        axisLabel: {
-          formatter: (value: number) => formatStat(value)
-        },
-        
-        nameLocation: 'center',
-        nameGap: 40,
-        splitLine: { show: true },
-      },
+      yAxis: (() => {
+        const yAxisCfg = this.data?.chartConfig?.yAxis;
+        const configurableLabel = buildConfigurableAxisLabel(yAxisCfg);
+        return {
+          type: 'value',
+          name: yAxisCfg?.name || 'ESP ($)',
+          axisLabel: {
+            formatter: configurableLabel?.formatter || ((value: number) => formatStat(value)),
+          },
+          nameLocation: yAxisCfg?.nameLocation || 'center',
+          nameGap: yAxisCfg?.nameGap || 40,
+          splitLine: { show: true },
+        };
+      })(),
       grid: {
         right: '5%',
         left: '6%',

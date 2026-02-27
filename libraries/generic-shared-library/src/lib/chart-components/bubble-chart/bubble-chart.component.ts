@@ -6,6 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 @Component({
   selector: 'app-bubble-chart',
   imports: [],
@@ -83,15 +84,32 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'item',
-        formatter: function (params: any) {
-          const [gdp, lifeExp, pop, country] = params.data;
-          return `
-          <strong>${country}</strong><br/>
-          GDP: ${gdp}<br/>
-          Life Expectancy: ${lifeExp}<br/>
-          Population: ${pop}
-        `;
-        },
+        appendToBody: true,
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          if (tooltipCfg?.fields?.length) {
+            return (params: any) => {
+              const d = params.data;
+              const lines: string[] = [];
+              for (const field of tooltipCfg.fields) {
+                const label = getTooltipLabel(field, tooltipCfg.autoCapitalizeKeys !== false);
+                const idx = parseInt(field.key, 10);
+                const rawValue = !isNaN(idx) ? d[idx] : d[field.key];
+                lines.push(`<b>${label}:</b> ${formatTooltipValue(rawValue, field)}`);
+              }
+              return lines.join('<br/>');
+            };
+          }
+          return (params: any) => {
+            const [gdp, lifeExp, pop, country] = params.data;
+            return `
+            <strong>${country}</strong><br/>
+            GDP: ${gdp}<br/>
+            Life Expectancy: ${lifeExp}<br/>
+            Population: ${pop}
+          `;
+          };
+        })(),
       },
       xAxis: {
         scale: true,
@@ -100,6 +118,9 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       yAxis: {
         scale: true,
         min: 60,
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
       series: [
         {

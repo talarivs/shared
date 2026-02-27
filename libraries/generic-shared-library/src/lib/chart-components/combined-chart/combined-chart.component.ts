@@ -5,6 +5,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { formatStatOneDecimal } from '../../utils/format.utils';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 @Component({
   selector: 'lib-combined-chart',
@@ -225,6 +226,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
       tooltip: {
         trigger: 'item',
+        appendToBody: true,
         confine: false,
         position: (
           point: [number, number],
@@ -263,6 +265,9 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         },
         formatter: (params: any) => {
           if (!config || config.tooltip !== 'custom') {
+            const tooltipCfg = this.data?.chartConfig?.[0]?.tooltipConfig;
+            const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+            if (configurableFormatter) return (configurableFormatter as Function)(params);
             return `${params.seriesName}<br/>${params.name}: ${params.value}`;
           }
 

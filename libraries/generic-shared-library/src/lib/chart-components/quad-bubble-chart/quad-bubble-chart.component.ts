@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
 import { NgxEchartsModule } from 'ngx-echarts';
 import * as ecStatRaw from 'echarts-stat';
+import { buildConfigurableTooltipFormatter, formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 const ecStat: any = ecStatRaw;
 
@@ -81,7 +82,24 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       ],
       tooltip: {
         trigger: 'item',
-        formatter: (params: any) => `x: ${params.data[0]}, y: ${params.data[1]}`
+        appendToBody: true,
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          if (tooltipCfg?.fields?.length) {
+            return (params: any) => {
+              const d = params.data;
+              const lines: string[] = [];
+              for (const field of tooltipCfg.fields) {
+                const label = getTooltipLabel(field, tooltipCfg.autoCapitalizeKeys !== false);
+                const idx = parseInt(field.key, 10);
+                const rawValue = !isNaN(idx) ? d[idx] : d[field.key];
+                lines.push(`<b>${label}:</b> ${formatTooltipValue(rawValue, field)}`);
+              }
+              return lines.join('<br/>');
+            };
+          }
+          return (params: any) => `x: ${params.data[0]}, y: ${params.data[1]}`;
+        })()
       },
       visualMap: {
         type: 'piecewise',
@@ -101,7 +119,10 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       yAxis: {
         min: this.data.yAxis?.min ?? 0,
         max: this.data.yAxis?.max ?? 10,
-        splitLine: { show: false }
+        splitLine: { show: false },
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
       grid: { left: 60, right: 20, top: 20, bottom: 30 },
       series: [
