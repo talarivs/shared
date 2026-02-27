@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, Input, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, Input, OnDestroy, ViewChild, HostListener } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 // Use relative imports within the same library (libs/shared-lib-platform)
 import { ConfigService } from '../../shared-services/config.service';
@@ -33,6 +33,11 @@ import { paginate } from './../../utils/data-transform.utils';
 export class GenericTableComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   displayedColumns: string[] = [];
+  columnWidths: { [col: string]: number } = {};
+  protected readonly DEFAULT_COL_WIDTH: number = 100;
+  protected resizingCol: string | null = null;
+  protected resizeStartX = 0;
+  protected resizeStartWidth = 0;
   filter: any;
   isLoading = true;
   columnLabels: { [key: string]: string } = {};
@@ -77,8 +82,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
   public isQuarterlyIdentifierColumn(column: string): boolean {
-    return this.data?.enableQuarterlyPivot === true &&
-      (column === 'customer_name' || column === 'channel_type');
+    return (
+      this.data?.enableQuarterlyPivot === true &&
+      (column === 'customer_name' || column === 'channel_type')
+    );
   }
 
   public isQuarterlyIdentifierGroup(group: { columns?: string[] } | null | undefined): boolean {
@@ -102,8 +109,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         if (filters?.legendSync) {
           this.handleLegendSync(filters);
         } else {
-
-          console.log("filters 22", filters);
+          console.log('filters 22', filters);
           this.loadAndRenderChart(filters);
         }
       }
@@ -162,6 +168,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     this.columnLabels = Object.fromEntries(
       this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
     );
+
+    this.initColumnWidths();
 
     // Initialize grouped headers if configured
     this.initGroupedHeaders();
@@ -278,7 +286,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     const columnFilterKeyMap: { [col: string]: string } = this.data?.columnFilterKeyMap || {};
     const listener = this.data?.filterListener || this.data?.filterListner;
-    const listenerStr = Array.isArray(listener) ? listener.join(',') : (listener || '');
+    const listenerStr = Array.isArray(listener) ? listener.join(',') : listener || '';
     const widgetId = this.data?.widgetId;
 
     // All possible API keys this table manages (for cleanup)
@@ -306,7 +314,6 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       : [this.data.filterKey];
     // Respect configured total key (defaults to 'TOTAL') - do not include it as a filter attribute
     const totalKey = (this.data && this.data.totalKey) || 'TOTAL';
-
 
     for (const cell of this.selectedCells) {
       const apiKey = columnFilterKeyMap[cell.column] || cell.column;
@@ -347,7 +354,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     // Clear keys no longer active
-    allFilterKeys.forEach(key => {
+    allFilterKeys.forEach((key) => {
       if (!filterMap.has(key)) {
         this.globalFilterService.deleteKey(key, false);
       }
@@ -403,7 +410,6 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
           filterValues.push(idVal);
         }
       });
-
     });
 
     this.emitLegendFilter(filterValues);
@@ -690,9 +696,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Load table data from mock JSON file (for POC - uses GET request)
   protected loadAndRenderChart(filters?: any): void {
-
-
-    console.log("filters", filters);
+    console.log('filters', filters);
     this.isLoading = true;
 
     // Clear highlight selections on global reset so highlighted cells don't linger
@@ -803,6 +807,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
     );
 
+    this.initColumnWidths();
+
     console.log(
       '[Base GenericTableComponent] processApiResponse - widgetId:',
       this.widgetId,
@@ -842,6 +848,38 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   protected setPagedData() {
     // Use paginate utility (1-indexed internally, so add 1 to pageIndex)
     this.pagedData = paginate(this.dataSource, this.pageIndex + 1, this.pageSize);
+  }
+
+  // ─── Column Resize ────────────────────────────────────────────────────────
+
+  protected initColumnWidths(): void {
+    const configured: { [key: string]: number } = this.data?.columnWidths || {};
+    for (const col of this.displayedColumns || []) {
+      if (this.columnWidths[col] === undefined) {
+        this.columnWidths[col] = configured[col] ?? this.DEFAULT_COL_WIDTH;
+      }
+    }
+  }
+
+  onResizeStart(event: MouseEvent, column: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.resizingCol = column;
+    this.resizeStartX = event.clientX;
+    this.resizeStartWidth = this.columnWidths[column] ?? this.DEFAULT_COL_WIDTH;
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onMouseMove(event: MouseEvent): void {
+    if (!this.resizingCol) return;
+    const delta = event.clientX - this.resizeStartX;
+    const newWidth = Math.max(50, this.resizeStartWidth + delta);
+    this.columnWidths[this.resizingCol] = newWidth;
+  }
+
+  @HostListener('document:mouseup')
+  onMouseUp(): void {
+    this.resizingCol = null;
   }
 
   filterByLegend(legendType: string | null): void {

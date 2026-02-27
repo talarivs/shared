@@ -1,4 +1,4 @@
-<div class="legend-container" *ngIf="!!dataSource?.length && data?.showLegend">
+<div class="legend-container" *ngIf="!!dataSource.length && data?.showLegend">
   <div class="legend-item" (click)="filterByLegend('impact drivers')"
     [class.active]="activeLegend?.toLowerCase() === 'impact drivers'">
     <div class="legend-color-box" style="background-color: #DCEAF7;"></div>
@@ -15,7 +15,8 @@
     <mat-spinner diameter="40"></mat-spinner>
   </div>
 
-  <div class="table-container" *ngIf="!!dataSource?.length">
+  <div class="table-scroll-container" *ngIf="!!dataSource.length">
+    <div class="table-content-wrapper">
     <!-- Grouped header row (year headers) - clickable for filtering -->
     <div class="grouped-header-row" *ngIf="hasGroupedHeaders">
       <ng-container *ngFor="let group of headerGroups">
@@ -27,15 +28,23 @@
       </ng-container>
     </div>
 
-    <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table">
+    <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table">
       <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
         <th class="tableheader" mat-header-cell *matHeaderCellDef
           [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"
           [class.quarterly-subheader-hidden]="isQuarterlyIdentifierColumn(column)"
           [class.selected-header]="isColumnHeaderSelected(column)"
-          (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)"> {{
-          columnLabels[column] }} </th>
+          [style.width.px]="columnWidths[column]"
+          [style.min-width.px]="columnWidths[column]"
+          (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)">
+          <span class="header-label">{{ columnLabels[column] }}</span>
+          <!-- Resize handle -->
+          <div class="resize-handle"
+            (mousedown)="onResizeStart($event, column)" (click)="$event.stopPropagation()">
+          </div>
+        </th>
         <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
+          [style.width.px]="columnWidths[column]" [style.min-width.px]="columnWidths[column]"
           [class.selected-cell]="isCellSelected(row, column)" [class.highlighted-column]="isColumnHighlighted(column)">
           {{ row[column] }}
         </td>
@@ -51,6 +60,7 @@
       </tr>
 
     </table>
+    </div>
   </div>
   @if (!!data?.isPagination && !!dataSource.length ) {
   <app-paginator (pageChange)="onPageChange($event)" #paginatorComp></app-paginator>
