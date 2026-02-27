@@ -1,206 +1,636 @@
-import { Component, OnInit, Input, OnDestroy } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { GlobalFilterService } from '../../../lib/shared-services/global-filter-service'; // Adjust path accordingly
-import * as echarts from 'echarts';
+import { CommonModule } from '@angular/common';
+import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
+import * as echarts from 'echarts';
+
+import { ConfigService } from '../../shared-services/config.service';
+import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+
+type SeriesMode = 'bar' | 'line';
+
+interface MixedSeriesConfig {
+  mode: SeriesMode;
+  name: string;
+  valueField: string;
+  dimensionField: string;
+  dimensionValue: string | number;
+  yAxisIndex?: number;
+}
+
+interface NormalizedInputResult {
+  categories: string[];
+  recordsByCategory: Record<string, any[]>;
+  categoryMetaByCategory: Record<string, { quarter: string; year: string }>;
+  isFlatArrayFormat: boolean;
+  metaInfo: {
+    totalRecords?: number;
+    totalPages?: number;
+    currentPage?: number;
+    pageSize?: number;
+  };
+}
 
 @Component({
   selector: 'mbar-mline',
-  imports: [],
+  standalone: true,
+  imports: [CommonModule],
   templateUrl: './mbar-mline.html',
-  styleUrl: './mbar-mline.css'
+  styleUrls: ['./mbar-mline.css'],
 })
+export class MbarMline implements AfterViewInit, OnDestroy {
+  @Input() data: any;
+  metaInfo: { totalRecords?: number; totalPages?: number; currentPage?: number; pageSize?: number } = {};
 
-
-
-
-
-
-
-export class MbarMline implements OnInit, OnDestroy {
-  @Input() data: any; // Input property to accept the JSON configuration
-  private filterSub!: Subscription; // Subscription for filter changes
-  chartInstance: any;
-  dummyData: any;
-  bars: string[] = [];
-  lines: string[] = [];
+  protected myChart!: echarts.ECharts;
+  private filterSubscription!: Subscription;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(
-    private http: HttpClient,
-    private globalFilterService: GlobalFilterService
-  ) { }
-
-  ngOnInit(): void {
-    if (this.data) {
-      this.bars = this.data.bars || [];
-      this.lines = this.data.lines || [];
-      this.loadFilters();
-      this.loadData();
-    }
-
-    // Subscribe to global filter updates
-    this.filterSub = this.globalFilterService.filter$.subscribe((filterData) => {
-      // Check if the filter key matches the selected filter and update accordingly
-      if (this.data.filterKey) {
-        const selectedFilterValue = filterData.requestParams[this.data.filterKey[0]];
-        if (selectedFilterValue) {
-          this.applyFilter(selectedFilterValue);
+    protected configService: ConfigService,
+    protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService,
+  ) {
+    this.filterSubscription = this.globalFilterService.filter$.subscribe((filters) => {
+      if (!this.data?.widgetId) return;
+      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (!filters?.legendSync) {
+          this.loadAndRenderChart(filters);
         }
       }
     });
   }
 
-  ngOnDestroy(): void {
-    if (this.filterSub) {
-      this.filterSub.unsubscribe();
+  ngAfterViewInit(): void {
+    setTimeout(() => this.loadAndRenderChart(), 0);
+  }
+
+  private loadAndRenderChart(filters?: any): void {
+    const chartDom = document.getElementById(this.data?.widgetId || '');
+    if (!chartDom) {
+      console.warn('Chart DOM not found:', this.data?.widgetId);
+      return;
     }
-  }
 
-  loadFilters() {
-    this.globalFilterService.filter$.subscribe((filterData) => {
-      console.log('Updated Filters:', filterData);
-      // You can now update chart based on new filters if required
-    });
-  }
-
-  loadData() {
-    const dummyDataUrl = this.data.apiUrl;
-    if (dummyDataUrl) {
-      this.loadDummyData(dummyDataUrl);
-    } else {
-      console.error('No data URL provided!');
+    const config = this.data?.chartConfig || {};
+    if (config.height) {
+      chartDom.style.height = config.height;
     }
-  }
 
-  // Load the dummy data from a JSON file or API
-  loadDummyData(url: string) {
-    this.http.get(url).subscribe((data: any) => {
-      this.dummyData = data;
-      this.setupChart();
+    if (!this.myChart) {
+      this.myChart = echarts.init(chartDom);
+    }
+    this.myChart.showLoading();
+
+    if (this.data?.data) {
+      this.initChart(this.data.data);
+      return;
+    }
+
+    if (!this.data?.apiUrl) {
+      this.myChart.hideLoading();
+      console.warn('No data or apiUrl provided for widget:', this.data?.widgetId);
+      return;
+    }
+
+    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
+      next: (res) => {
+        const chartData = res?.data || res;
+        this.initChart(chartData);
+      },
+      error: (err) => {
+        console.error(`[MbarMline] API error for ${this.data?.widgetId}:`, err);
+        this.myChart.hideLoading();
+      },
     });
+
+    this.addResizeListener();
   }
 
-  setupChart(): void {
-    const options = {
-      color: this.data.colors || ['#5070dd', '#b6d634', '#505372'],
+  private initChart(chartData: any): void {
+    if (!chartData) {
+      this.myChart?.hideLoading();
+      return;
+    }
+
+    const config = this.data?.chartConfig || {};
+    const normalized = this.normalizeInput(chartData);
+    this.metaInfo = normalized.metaInfo;
+
+    const barMetric = this.data?.barValueField || config.barValueField || 'gross_value';
+    const rawLineMetric = this.data?.lineValueField ?? config.lineValueField ?? 'percentage';
+    const lineMetric = String(rawLineMetric || '').trim();
+    const dimensionField = this.data?.dimensionField || config.dimensionField || 'year';
+    const lineSeriesExplicitlyDisabled =
+      config.showLines === false ||
+      lineMetric.length === 0 ||
+      (Array.isArray(config.lineYears) && config.lineYears.length === 0);
+
+    const useSingleMetricSeries =
+      normalized.isFlatArrayFormat &&
+      (config.useSingleMetricSeries ?? this.data?.useSingleMetricSeries ?? true);
+
+    const barSeries = this.resolveSeriesConfig(
+      config.barSeries || [],
+      config.barYears,
+      'bar',
+      barMetric,
+      dimensionField,
+      config.barNamePrefix || '',
+    );
+    const lineSeries = lineSeriesExplicitlyDisabled
+      ? []
+      : this.resolveSeriesConfig(
+          config.lineSeries || [],
+          config.lineYears,
+          'line',
+          lineMetric,
+          dimensionField,
+          config.lineNamePrefix || 'Margin ',
+        );
+
+    const fallbackYears = this.resolveUniqueDimensionValues(
+      normalized.recordsByCategory,
+      dimensionField,
+    ).sort((a, b) => Number(b) - Number(a));
+
+    const finalBars = useSingleMetricSeries && !barSeries.length
+      ? [
+          {
+            mode: 'bar' as const,
+            name: String(config.barSeriesName || this.data?.barSeriesName || 'Total'),
+            valueField: barMetric,
+            dimensionField: '__all__',
+            dimensionValue: '__all__',
+            yAxisIndex: 0,
+          },
+        ]
+      : barSeries.length
+        ? barSeries
+        : fallbackYears.slice(0, 3).map((year) => ({
+            mode: 'bar' as const,
+            name: String(year),
+            valueField: barMetric,
+            dimensionField,
+            dimensionValue: year,
+            yAxisIndex: 0,
+          }));
+
+    const finalLines = lineSeriesExplicitlyDisabled
+      ? []
+      : useSingleMetricSeries && !lineSeries.length
+        ? [
+            {
+              mode: 'line' as const,
+              name: String(config.lineSeriesName || this.data?.lineSeriesName || 'Margin %'),
+              valueField: lineMetric,
+              dimensionField: '__all__',
+              dimensionValue: '__all__',
+              yAxisIndex: 1,
+            },
+          ]
+        : lineSeries.length
+          ? lineSeries
+          : fallbackYears.slice(0, 3).map((year) => ({
+              mode: 'line' as const,
+              name: `Margin ${year}`,
+              valueField: lineMetric,
+              dimensionField,
+              dimensionValue: year,
+              yAxisIndex: 1,
+            }));
+
+    const seriesConfig: MixedSeriesConfig[] = [...finalBars, ...finalLines];
+    const categories = normalized.categories;
+    const enableQuarterYearAxis = config.enableQuarterYearAxis === true;
+    const quarterAxisValues = categories.map(
+      (category) => normalized.categoryMetaByCategory?.[category]?.quarter || category,
+    );
+    const yearAxisRawValues = categories.map(
+      (category) => normalized.categoryMetaByCategory?.[category]?.year || '',
+    );
+    const yearAxisValues = yearAxisRawValues.map((year, idx) =>
+      idx === 0 || year !== yearAxisRawValues[idx - 1] ? year : '',
+    );
+
+    const colorPalette: string[] =
+      config.colors ||
+      this.data?.colors ||
+      ['#9e9e9e', '#000000', '#e53935', '#8b0000', '#16a34a', '#1e88e5', '#6b7280', '#ef4444'];
+
+    const barScale = Number(config.barScale || this.data?.barScale || 1000000);
+    const barSuffix = String(config.barSuffix || this.data?.barSuffix || 'M');
+    const lineSuffix = String(config.lineSuffix || this.data?.lineSuffix || '%');
+    const lineDecimals = Number(config.lineDecimals ?? this.data?.lineDecimals ?? 0);
+
+    const series = seriesConfig.map((item, idx) => {
+      const dataPoints = categories.map((category) => {
+        const rows = normalized.recordsByCategory[category] || [];
+        const row =
+          item.dimensionField === '__all__'
+            ? rows[0]
+            : rows.find(
+                (r: any) => String(r?.[item.dimensionField]) === String(item.dimensionValue),
+              );
+        const rawValue = Number(row?.[item.valueField] ?? 0);
+        const chartValue =
+          item.mode === 'bar' ? rawValue / (barScale || 1) : Number(rawValue.toFixed(lineDecimals));
+
+        return {
+          value: chartValue,
+          rawValue,
+          category,
+          quarter: normalized.categoryMetaByCategory?.[category]?.quarter,
+          year: normalized.categoryMetaByCategory?.[category]?.year,
+          [item.dimensionField]: item.dimensionValue,
+          metric: item.valueField,
+          series: item.name,
+        };
+      });
+
+      if (item.mode === 'bar') {
+        return {
+          name: item.name,
+          type: 'bar',
+          yAxisIndex: item.yAxisIndex ?? 0,
+          xAxisIndex: 0,
+          itemStyle: { color: colorPalette[idx % colorPalette.length] },
+          barMaxWidth: config.barMaxWidth || 22,
+          label:
+            config.showBarLabels === false
+              ? { show: false }
+              : {
+                  show: true,
+                  position: 'top',
+                  formatter: (params: any) => `${Math.round(params.value)}${barSuffix}`,
+                  fontSize: 10,
+                  color: '#444',
+                },
+          data: dataPoints,
+        };
+      }
+
+      return {
+        name: item.name,
+        type: 'line',
+        yAxisIndex: item.yAxisIndex ?? 1,
+        xAxisIndex: 0,
+        itemStyle: { color: colorPalette[idx % colorPalette.length] },
+        symbol: config.lineSymbol || 'circle',
+        symbolSize: config.lineSymbolSize || 6,
+        lineStyle: { width: config.lineWidth || 2 },
+        label:
+          config.showLineLabels === false
+            ? { show: false }
+            : {
+                show: true,
+                position: 'top',
+                formatter: (params: any) => `${Number(params.value).toFixed(lineDecimals)}${lineSuffix}`,
+                fontSize: 10,
+                color: '#444',
+              },
+        data: dataPoints,
+      };
+    });
+
+    const option: echarts.EChartsCoreOption = {
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'cross' }
+        axisPointer: { type: 'shadow' },
+        formatter: (items: any) => {
+          const rows = Array.isArray(items) ? items : [items];
+          const title = rows[0]?.axisValueLabel || rows[0]?.name || '';
+          const body = rows
+            .map((point: any) => {
+              const rawValue = point?.data?.rawValue ?? point?.value ?? 0;
+              const valueText =
+                point.seriesType === 'line'
+                  ? `${Number(rawValue).toFixed(lineDecimals)}${lineSuffix}`
+                  : `${Math.round(Number(rawValue) / (barScale || 1))}${barSuffix}`;
+              return `${point.marker} ${point.seriesName}: ${valueText}`;
+            })
+            .join('<br/>');
+          return `<b>${title}</b><br/>${body}`;
+        },
       },
-      grid: { right: '20%' },
-      toolbox: {
-        feature: {
-          dataView: { show: false, readOnly: false },
-          restore: { show: false },
-          saveAsImage: { show: false }
-        }
+      legend: {
+        top: 0,
+        left: 'center',
+        type: 'scroll',
+        data: seriesConfig.map((s) => s.name),
+        textStyle: { fontSize: 11 },
       },
-      legend: { data: [...this.bars, ...this.lines] },
-      xAxis: [{
-        type: 'category',
-        axisTick: { alignWithLabel: true },
-        data: this.dummyData.category
-      }],
+      grid: {
+        top: config.gridTop || 42,
+        left: config.gridLeft || 40,
+        right: config.gridRight || 48,
+        bottom: config.gridBottom || (enableQuarterYearAxis ? 92 : 72),
+        containLabel: true,
+      },
+      xAxis: enableQuarterYearAxis
+        ? [
+            {
+              type: 'category',
+              data: quarterAxisValues,
+              axisTick: { alignWithLabel: true },
+              axisLabel: {
+                interval: 0,
+                rotate: config.xAxisRotate ?? 0,
+                fontSize: 11,
+              },
+            },
+            {
+              type: 'category',
+              position: 'bottom',
+              offset: config.yearAxisOffset ?? 22,
+              data: yearAxisValues,
+              axisTick: { show: false },
+              axisLine: { show: false },
+              axisLabel: {
+                interval: 0,
+                rotate: 0,
+                fontSize: 11,
+                color: '#374151',
+                fontWeight: 600,
+              },
+            },
+          ]
+        : {
+            type: 'category',
+            data: categories,
+            axisLabel: {
+              interval: 0,
+              rotate: config.xAxisRotate ?? 45,
+              fontSize: 11,
+            },
+          },
       yAxis: [
-        ...this.bars.map((bar, index) => ({
+        {
           type: 'value',
-          name: bar,
-          position: index % 2 === 0 ? 'right' : 'left',
-          axisLine: { show: true, lineStyle: { color: this.data.colors[index] } },
-          axisLabel: { formatter: '{value} ml' }
-        })),
-        ...this.lines.map((line, index) => ({
+          name: config.leftAxisName || `Sales ($${barSuffix})`,
+          min: 0,
+          axisLabel: { formatter: `{value}${barSuffix}` },
+          splitLine: { lineStyle: { color: '#d1d5db' } },
+        },
+        {
           type: 'value',
-          name: line,
-          position: index % 2 === 0 ? 'left' : 'right',
-          axisLine: { show: true, lineStyle: { color: this.data.colors[index + this.bars.length] } },
-          axisLabel: { formatter: '{value} °C' }
-        }))
+          name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
+          min: config.rightAxisMin ?? 0,
+          max: config.rightAxisMax ?? 100,
+          axisLabel: { formatter: `{value}${lineSuffix}` },
+          splitLine: { show: false },
+          show: !lineSeriesExplicitlyDisabled,
+        },
       ],
-      series: [
-        ...this.bars.map((bar, index) => ({
-          name: bar,
-          type: 'bar',
-          data: this.dummyData[bar]
-        })),
-        ...this.lines.map((line, index) => ({
-          name: line,
-          type: 'line',
-          yAxisIndex: index + this.bars.length,
-          data: this.dummyData[line]
-        }))
-      ]
+      series: series as any,
     };
 
-    const chartElement = document.getElementById(this.data.widgetId);
-    if (chartElement) {
-      this.chartInstance = echarts.init(chartElement);
-      this.chartInstance.setOption(options);
-
-      // Set up click event after chart is initialized
-      this.setupChartClickEvent();
-    } else {
-      console.error('Chart element not found!');
-    }
-  }
-
-  // Apply filter to update the chart
-  applyFilter(filterValue: any): void {
-    console.log('Filter applied:', filterValue);
-    this.setupChart(); // Re-render chart with the filtered data
+    this.myChart.setOption(option, true);
+    this.myChart.hideLoading();
+    this.setupChartClickEvent();
   }
 
   private setupChartClickEvent(): void {
-    // 1. Remove any previous click event listeners
-    console.log('Step 1: Removing previous click event listeners');
-    this.chartInstance.off('click');
+    if (!this.myChart) return;
+    this.myChart.off('click');
+    this.myChart.on('click', (params: any) => {
+      if (!this.data?.filterKey) return;
 
-    // 2. Add a new click event listener
-    console.log('Step 2: Adding new click event listener');
-    this.chartInstance.on('click', (params: any) => {
-      // 3. Log the entire params object to inspect its structure
-      console.log('Step 3: Chart Clicked Params:', params);
+      const filterKeys: string[] = Array.isArray(this.data.filterKey)
+        ? this.data.filterKey
+        : String(this.data.filterKey)
+            .split(',')
+            .map((k: string) => k.trim())
+            .filter(Boolean);
 
-      const selectedCategory = params?.seriesName;
-      // The name of the clicked category
-      const selectedValue = params?.value;  // The value of the clicked bar or line
-      // console.log('3.1 selected category',selectedCategory ,'selectedvalue' ,selectedValue);
+      const payload: any = {};
+      const categoryKey = this.data?.categoryKey || this.data?.xAxis || 'category';
+      const dimensionField = this.data?.dimensionField || this.data?.chartConfig?.dimensionField || 'year';
+      const seriesKey = this.data?.seriesKey || 'series';
+      const qtrKeys = new Set(['qtr', 'quarter']);
 
-      // 4. Check if no valid selection exists
-      if (!selectedCategory || selectedValue === undefined) {
-        console.error('Step 4: Invalid selection: No category or value found in clicked element.');
-        return;
-      }
-
-      // 5. Log the selected category and value
-      console.log(`Step 5: Selected Category: ${selectedCategory}, Value: ${selectedValue}`);
-
-      // 6. Get the filterKey and filterListener from the JSON config
-      console.log('Step 6: Retrieving filterKey and filterListener from config');
-      const filterKey = this.data.filterKey; // Array of keys to be filtered
-      const filterListener = this.data.filterListener; // Array of widgetIds to be updated
-
-      // 7. Apply the selected filter to the current chart
-      if (filterKey && filterKey.length > 0) {
-        console.log('Step 7: Applying filter to globalFilterService');
-        this.globalFilterService.updateFilterSelection(
-          filterKey[0], [selectedCategory], false, this.data.widgetId, true
-        );
-
-        // 8. If filterListener is specified, propagate the filter change to other widgets
-        if (filterListener && filterListener.length > 0) {
-          console.log('Step 8: Applying filter to other widgets:', filterListener);
-          filterListener.forEach((listenerWidgetId: string) => {
-            this.globalFilterService.updateFilterSelection(
-              filterKey[0], [selectedCategory], false, listenerWidgetId, true
-            );
-          });
+      filterKeys.forEach((key: string) => {
+        if (params?.data && typeof params.data === 'object' && key in params.data) {
+          payload[key] = params.data[key];
+          return;
         }
-      } else {
-        console.error('Step 9: No valid filterKey found for filtering');
-      }
+
+        if (key === categoryKey || key === 'category') {
+          payload[key] = params?.data?.category ?? params?.name;
+          return;
+        }
+
+        if (qtrKeys.has(String(key).toLowerCase())) {
+          payload[key] = params?.data?.quarter;
+          return;
+        }
+
+        if (key === dimensionField || key === 'year') {
+          payload[key] = params?.data?.year ?? params?.data?.[dimensionField] ?? this.extractYear(params?.seriesName);
+          return;
+        }
+
+        if (key === seriesKey || key === 'series') {
+          payload[key] = params?.seriesName;
+        }
+      });
+
+      if (!Object.keys(payload).length) return;
+      this.chartFilterHandler.updateFilterSelection(this.data, payload);
     });
   }
 
-}
+  private extractYear(input: any): string {
+    const match = String(input || '').match(/(19|20)\d{2}/);
+    return match ? match[0] : '';
+  }
 
+  private normalizeInput(raw: any): NormalizedInputResult {
+    const config = this.data?.chartConfig || {};
+    const enableFlatArrayResponse =
+      (config.enableFlatArrayResponse ?? this.data?.enableFlatArrayResponse) === true;
+    const dataKey = this.data?.dataKey || config.dataKey;
+    const categoryFields: string[] = this.data?.categoryFields || config.categoryFields || ['quarter', 'year'];
+    const categoryDelimiter: string = this.data?.categoryDelimiter ?? config.categoryDelimiter ?? ' ';
+    const quarterField = this.data?.quarterField || config.quarterField || 'quarter';
+    const yearField = this.data?.yearField || config.yearField || 'year';
+
+    const data = raw?.data || raw;
+    const metaInfo = {
+      totalRecords: Number(data?.totalRecords),
+      totalPages: Number(data?.totalPages),
+      currentPage: Number(data?.currentPage),
+      pageSize: Number(data?.pageSize),
+    };
+
+    if (enableFlatArrayResponse) {
+      const flatData: any[] = Array.isArray(data)
+        ? data
+        : dataKey && Array.isArray(data?.[dataKey])
+          ? data[dataKey]
+          : [];
+
+      if (flatData.length > 0) {
+        const buildCategory = (row: any): string =>
+          categoryFields.map((field) => String(row?.[field] ?? '')).join(categoryDelimiter).trim();
+
+        const quarterOrder = (value: any): number => {
+          const match = String(value ?? '').toUpperCase().match(/Q\s*([1-4])/);
+          return match ? Number(match[1]) : 0;
+        };
+
+        const uniqueCategories = Array.from(new Set(flatData.map((row: any) => buildCategory(row))));
+        const categories = uniqueCategories.sort((a: string, b: string) => {
+          const rowA = flatData.find((row: any) => buildCategory(row) === a) || {};
+          const rowB = flatData.find((row: any) => buildCategory(row) === b) || {};
+          const yearA = Number(rowA?.[yearField] ?? 0);
+          const yearB = Number(rowB?.[yearField] ?? 0);
+          if (yearA !== yearB) return yearA - yearB;
+          return quarterOrder(rowA?.[quarterField]) - quarterOrder(rowB?.[quarterField]);
+        });
+
+        const recordsByCategory: Record<string, any[]> = {};
+        const categoryMetaByCategory: Record<string, { quarter: string; year: string }> = {};
+        categories.forEach((category) => {
+          const rows = flatData.filter((row: any) => buildCategory(row) === category);
+          recordsByCategory[category] = rows;
+          const firstRow = rows[0] || {};
+          categoryMetaByCategory[category] = {
+            quarter: String(firstRow?.[quarterField] ?? ''),
+            year: String(firstRow?.[yearField] ?? ''),
+          };
+        });
+
+        return {
+          categories,
+          recordsByCategory,
+          categoryMetaByCategory,
+          isFlatArrayFormat: true,
+          metaInfo,
+        };
+      }
+    }
+
+    if (data && typeof data === 'object' && !Array.isArray(data) && !data.category && !data.series) {
+      const categories = Object.keys(data).filter((key) => Array.isArray(data[key]));
+      const recordsByCategory: Record<string, any[]> = {};
+      const categoryMetaByCategory: Record<string, { quarter: string; year: string }> = {};
+      categories.forEach((cat) => {
+        recordsByCategory[cat] = Array.isArray(data[cat]) ? data[cat] : [];
+        const matchYear = String(cat).match(/(19|20)\d{2}/);
+        const matchQuarter = String(cat).match(/Q\s*[1-4]/i);
+        categoryMetaByCategory[cat] = {
+          quarter: matchQuarter ? matchQuarter[0].replace(/\s+/g, '').toUpperCase() : '',
+          year: matchYear ? matchYear[0] : '',
+        };
+      });
+      return { categories, recordsByCategory, categoryMetaByCategory, isFlatArrayFormat: false, metaInfo };
+    }
+
+    if (data?.category && data?.series) {
+      const categories = Array.isArray(data.category) ? data.category : [];
+      const recordsByCategory: Record<string, any[]> = {};
+      const categoryMetaByCategory: Record<string, { quarter: string; year: string }> = {};
+      categories.forEach((cat: string, idx: number) => {
+        recordsByCategory[cat] = (data.series || []).map((series: any) => ({
+          year: series?.name,
+          value: Array.isArray(series?.data) ? series.data[idx] : 0,
+        }));
+        const matchYear = String(cat).match(/(19|20)\d{2}/);
+        const matchQuarter = String(cat).match(/Q\s*[1-4]/i);
+        categoryMetaByCategory[cat] = {
+          quarter: matchQuarter ? matchQuarter[0].replace(/\s+/g, '').toUpperCase() : '',
+          year: matchYear ? matchYear[0] : '',
+        };
+      });
+      return { categories, recordsByCategory, categoryMetaByCategory, isFlatArrayFormat: false, metaInfo };
+    }
+
+    return {
+      categories: [],
+      recordsByCategory: {},
+      categoryMetaByCategory: {},
+      isFlatArrayFormat: false,
+      metaInfo,
+    };
+  }
+
+  private resolveSeriesConfig(
+    explicitSeries: any[],
+    yearList: Array<string | number>,
+    mode: SeriesMode,
+    defaultValueField: string,
+    defaultDimensionField: string,
+    namePrefix: string,
+  ): MixedSeriesConfig[] {
+    if (Array.isArray(explicitSeries) && explicitSeries.length > 0) {
+      return explicitSeries.map((item: any) => ({
+        mode,
+        name: String(item?.name || `${namePrefix}${item?.dimensionValue ?? ''}`),
+        valueField: String(item?.valueField || defaultValueField),
+        dimensionField: String(item?.dimensionField || defaultDimensionField),
+        dimensionValue: item?.dimensionValue,
+        yAxisIndex: mode === 'bar' ? 0 : 1,
+      }));
+    }
+
+    if (Array.isArray(yearList) && yearList.length > 0) {
+      return yearList.map((year) => ({
+        mode,
+        name: mode === 'bar' ? String(year) : `${namePrefix}${year}`,
+        valueField: defaultValueField,
+        dimensionField: defaultDimensionField,
+        dimensionValue: year,
+        yAxisIndex: mode === 'bar' ? 0 : 1,
+      }));
+    }
+
+    return [];
+  }
+
+  private resolveUniqueDimensionValues(
+    recordsByCategory: Record<string, any[]>,
+    dimensionField: string,
+  ): Array<string | number> {
+    const values = new Set<string | number>();
+    Object.values(recordsByCategory).forEach((rows: any[]) => {
+      rows.forEach((row: any) => {
+        if (row?.[dimensionField] !== undefined && row?.[dimensionField] !== null) {
+          values.add(row[dimensionField]);
+        }
+      });
+    });
+    return Array.from(values);
+  }
+
+  private addResizeListener(): void {
+    const chartDom = document.getElementById(this.data?.widgetId || '');
+    if (!chartDom) return;
+
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+    }
+
+    this.resizeObserver = new ResizeObserver(() => this.myChart?.resize());
+    this.resizeObserver.observe(chartDom);
+    window.addEventListener('resize', this.handleResize);
+  }
+
+  private handleResize = (): void => {
+    this.myChart?.resize();
+  };
+
+  hasMetaValue(value: any): boolean {
+    return value !== undefined && value !== null && Number.isFinite(Number(value));
+  }
+
+  ngOnDestroy(): void {
+    this.filterSubscription?.unsubscribe();
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    window.removeEventListener('resize', this.handleResize);
+    this.myChart?.dispose();
+  }
+}
