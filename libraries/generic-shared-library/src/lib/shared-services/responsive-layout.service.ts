@@ -44,6 +44,11 @@ export class ResponsiveLayoutService {
     const root = document.documentElement;
     if (!value) {
       root.classList.add('dvm-no-scroll');
+      // Reset scroll position of the main content container
+      const sidenavContent = document.querySelector('mat-sidenav-content, .mat-sidenav-content');
+      if (sidenavContent) {
+        sidenavContent.scrollTop = 0;
+      }
     } else {
       root.classList.remove('dvm-no-scroll');
     }
@@ -63,9 +68,9 @@ export class ResponsiveLayoutService {
     if (this.rowCount > 0) {
       if (!this._screenFloating) {
         // No-scroll: fit everything in viewport
-        // With CSS stripping: card-header(24px) + card-body-padding(4px) + card-margin(4px) = 32px per row
-        // Plus row title(~20px) + gap(2px) = ~54px per row
-        const fixedOverhead = 140; // toolbar(40) + filters(60) + container-margins(40)
+        // Available = vh - toolbar(40) - container-margins(48) - dashboard-title(30) - filters(70)
+        const fixedOverhead = 190;
+        // Per-row: card-header(28px) + card-body-padding(4px) + card-margin(4px) + row-title(~15px) + gap(2px)
         const rowOverhead = 54;
 
         const available = vh - fixedOverhead - (this.rowCount * rowOverhead);
