@@ -20,15 +20,20 @@
     <div class="grouped-header-row" *ngIf="hasGroupedHeaders">
       <ng-container *ngFor="let group of headerGroups">
         <span class="grouped-header-cell" [style.flex]="group.colspan"
-          [class.selected-header]="isGroupHeaderSelected(group.label)" [class.clickable-header]="!!group.label"
-          (click)="onGroupHeaderClick(group, $event)">{{ group.label }}</span>
+          [class.selected-header]="isGroupHeaderSelected(group.label)"
+          [class.clickable-header]="!!group.label && !isQuarterlyIdentifierGroup(group)"
+          [class.quarterly-static-group]="isQuarterlyIdentifierGroup(group)"
+          (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">{{ group.label }}</span>
       </ng-container>
     </div>
 
     <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table">
       <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
-        <th class="tableheader clickable-header" mat-header-cell *matHeaderCellDef
-          [class.selected-header]="isColumnHeaderSelected(column)" (click)="onColumnHeaderClick(column, $event)"> {{
+        <th class="tableheader" mat-header-cell *matHeaderCellDef
+          [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"
+          [class.quarterly-subheader-hidden]="isQuarterlyIdentifierColumn(column)"
+          [class.selected-header]="isColumnHeaderSelected(column)"
+          (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)"> {{
           columnLabels[column] }} </th>
         <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
           [class.selected-cell]="isCellSelected(row, column)" [class.highlighted-column]="isColumnHighlighted(column)">

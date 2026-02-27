@@ -76,6 +76,17 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
+  public isQuarterlyIdentifierColumn(column: string): boolean {
+    return this.data?.enableQuarterlyPivot === true &&
+      (column === 'customer_name' || column === 'channel_type');
+  }
+
+  public isQuarterlyIdentifierGroup(group: { columns?: string[] } | null | undefined): boolean {
+    if (this.data?.enableQuarterlyPivot !== true) return false;
+    const cols = group?.columns || [];
+    return cols.length === 1 && this.isQuarterlyIdentifierColumn(cols[0]);
+  }
+
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
@@ -175,9 +186,22 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         columns: group.columns || [],
       }));
       this.groupHeaderDisplayedColumns = this.headerGroups.map((g) => g.key);
+      console.log(
+        '[Base GenericTableComponent] initGroupedHeaders - widgetId:',
+        this.widgetId,
+        'headerGroups:',
+        this.headerGroups,
+        'hasGroupedHeaders:',
+        this.hasGroupedHeaders,
+      );
     } else {
       this.hasGroupedHeaders = false;
       this.groupHeaderDisplayedColumns = [];
+      console.log(
+        '[Base GenericTableComponent] initGroupedHeaders - widgetId:',
+        this.widgetId,
+        'NO headerGroups configured. hasGroupedHeaders set to false.',
+      );
     }
   }
 
@@ -718,6 +742,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.pageSize = this.data.pageSize;
     }
 
+    console.log(
+      '[Base GenericTableComponent] processApiResponse - widgetId:',
+      this.widgetId,
+      'raw response keys:',
+      res ? Object.keys(res) : null,
+    );
+
     // Handle new nested structure with pivoting
     if (res?.customer) {
       const map = new Map<string, any>();
@@ -770,6 +801,17 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
     this.columnLabels = Object.fromEntries(
       this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
+    );
+
+    console.log(
+      '[Base GenericTableComponent] processApiResponse - widgetId:',
+      this.widgetId,
+      'displayedColumns:',
+      this.displayedColumns,
+      'headerColumns:',
+      this.data?.headerColumns,
+      'headerGroups:',
+      this.data?.headerGroups,
     );
 
     this.initGroupedHeaders();

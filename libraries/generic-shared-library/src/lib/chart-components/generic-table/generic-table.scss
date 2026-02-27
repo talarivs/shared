@@ -5,6 +5,7 @@
   display: flex;
   flex-direction: column;
 }
+
 .tableheader {
   font-size: 13px;
   background: black !important;
@@ -13,21 +14,21 @@
   top: 0;
   z-index: 2;
   font-weight: 600;
-   white-space: pre-line
-  // text-align: center;
+  white-space: pre-line // text-align: center;
 }
-.tablebody
-{
+
+.tablebody {
   font-size: 11px;
   font-weight: 400;
 
 }
+
 .common-background {
   background-color: #DCEAF7;
 }
 
 .non-common-background {
-  background-color: #f2f2f2;
+  background-color: #000000;
 }
 
 .table-spinner-overlay {
@@ -48,14 +49,16 @@
 }
 
 .table-container {
-  flex: 1; /* Take remaining height */
-  overflow: auto; /* Enable both horizontal and vertical scroll */
+  flex: 1;
+  /* Take remaining height */
+  overflow: auto;
+  /* Enable both horizontal and vertical scroll */
   width: 100%;
 }
 
 ::ng-deep .mat-mdc-table {
-  table-layout: fixed;   // distribute column widths evenly
-  width: 100%;           // fit table inside container
+  table-layout: fixed; // distribute column widths evenly
+  width: 100%; // fit table inside container
   border-collapse: collapse;
 }
 
@@ -64,22 +67,25 @@
   font-weight: 600;
   padding: 4px 6px;
   text-align: center;
-  white-space: normal;       /* Allow multi-line wrapping */
+  white-space: normal;
+  /* Allow multi-line wrapping */
   // word-break: break-word;    /* Break long words */
   line-height: 1.3;
-  height: auto;              /* Allow height to grow for wrapping */
+  height: auto;
+  /* Allow height to grow for wrapping */
 }
 
 /* Body cells */
 ::ng-deep .mat-mdc-cell {
   font-size: 11px;
   padding: 4px 6px;
-  white-space: normal;       // wrap to next line
-  word-break: break-word;    // break long content
+  white-space: normal; // wrap to next line
+  word-break: break-word; // break long content
   line-height: 1.3;
 }
 
-::ng-deep .mdc-data-table__cell, .mdc-data-table__header-cell {
+::ng-deep .mdc-data-table__cell,
+.mdc-data-table__header-cell {
   padding: 0 10px !important;
 }
 
@@ -137,6 +143,18 @@
   &:empty {
     background: #1a1a1a;
   }
+}
+
+.grouped-header-cell.quarterly-static-group {
+  cursor: default;
+}
+
+::ng-deep .mat-mdc-header-cell.quarterly-subheader-hidden {
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: 0 !important;
+  line-height: 0 !important;
+  border: 0 !important;
 }
 
 // Clickable header styling

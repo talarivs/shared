@@ -630,20 +630,23 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const axisIndex = params?.axisIndex ?? 0;
+    const axisIndex = params?.axisIndex;
     const idx = params?.valueIndex ?? params?.dataIndex;
     if (idx == null || idx < 0) return;
+    const rawValue = String(params?.value ?? '').trim();
+    const isYearValue = /^(19|20)\d{2}$/.test(rawValue);
+    const isQuarterValue = /^Q\s*[1-4]$/i.test(rawValue);
 
     // axis 0 = quarter row → map index to full category like "Q1 2024"
-    if (axisIndex === 0) {
+    if (axisIndex === 0 || (axisIndex == null && isQuarterValue)) {
       const fullCategory = this.allCategories[idx];
       this.applyCategorySelection(fullCategory, params);
       return;
     }
 
     // axis 1 = year row → select all quarters of that year
-    if (axisIndex === 1) {
-      const clickedYear = this.xAxisYears[idx]; // e.g. "2024"
+    if (axisIndex === 1 || (axisIndex == null && isYearValue)) {
+      const clickedYear = this.xAxisYears[idx] || rawValue; // e.g. "2024"
       if (!clickedYear) return;
 
       const nativeEvent = params.event?.event || params.event;
@@ -682,13 +685,60 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       if (nextCategories.length === 0) {
         this.selectedCategories = [];
         this.resetCategoryHighlight();
+        this.updateXAxisFiltersFromSelectedCategories();
         this.broadcastCategoryFilter([]);
       } else {
         this.selectedCategories = nextCategories;
         this.highlightCategories(nextCategories);
+        this.updateXAxisFiltersFromSelectedCategories();
         this.broadcastCategoryFilter(nextCategories);
       }
       return;
+    }
+
+    // Fallback for ambiguous dual-axis click events.
+    if (isYearValue) {
+      const clickedYear = rawValue;
+      const nativeEvent = params.event?.event || params.event;
+      const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+      const selectedYears = Array.from(
+        new Set(
+          (this.selectedCategories || [])
+            .map((c: string) => this.extractYearFromCategory(c))
+            .filter(Boolean),
+        ),
+      );
+
+      const nextYears = ctrlPressed
+        ? selectedYears.includes(clickedYear)
+          ? selectedYears.filter((y) => y !== clickedYear)
+          : [...selectedYears, clickedYear]
+        : selectedYears.length === 1 && selectedYears[0] === clickedYear
+          ? []
+          : [clickedYear];
+
+      const nextCategories =
+        nextYears.length === 0
+          ? []
+          : this.allCategories.filter((c: string) =>
+              nextYears.includes(this.extractYearFromCategory(c)),
+            );
+
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+
+      if (nextCategories.length === 0) {
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+        this.updateXAxisFiltersFromSelectedCategories();
+        this.broadcastCategoryFilter([]);
+      } else {
+        this.selectedCategories = nextCategories;
+        this.highlightCategories(nextCategories);
+        this.updateXAxisFiltersFromSelectedCategories();
+        this.broadcastCategoryFilter(nextCategories);
+      }
     }
   }
 
@@ -717,9 +767,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     if (this.selectedCategories.length === 0) {
       this.resetCategoryHighlight();
+      this.updateXAxisFiltersFromSelectedCategories();
       this.broadcastCategoryFilter([]);
     } else {
       this.highlightCategories(this.selectedCategories);
+      this.updateXAxisFiltersFromSelectedCategories();
       this.broadcastCategoryFilter(this.selectedCategories);
     }
   }
@@ -727,6 +779,71 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   private extractYearFromCategory(cat: string): string {
     const m = String(cat).match(/(19|20)\d{2}/);
     return m ? m[0] : '';
+  }
+
+  private extractQuarterFromCategory(cat: string): string {
+    const str = String(cat ?? '').toUpperCase();
+    const qMatch = str.match(/\bQ\s*([1-4])\b/);
+    if (qMatch) return `Q${qMatch[1]}`;
+
+    const quarterWordMatch = str.match(/\bQUARTER\s*([1-4])\b/);
+    if (quarterWordMatch) return `Q${quarterWordMatch[1]}`;
+
+    const qtrMatch = str.match(/\bQTR\s*([1-4])\b/);
+    if (qtrMatch) return `Q${qtrMatch[1]}`;
+
+    return '';
+  }
+
+  protected updateXAxisFiltersFromSelectedCategories(): void {
+    const enableQtr = !!this.data?.chartConfig?.enableQuarterYearAxis;
+    const listener = this.data?.filterListener || this.data?.filterListner;
+
+    if (!this.selectedCategories?.length) {
+      const keysToClear = enableQtr ? ['year', 'qtr'] : ['year'];
+      keysToClear.forEach((key, index) => {
+        const isLast = index === keysToClear.length - 1;
+        if (isLast) {
+          this.globalFilterService.resetFilterSelection(key, false, listener);
+        } else {
+          this.globalFilterService.deleteKey(key, false);
+        }
+      });
+      return;
+    }
+
+    const yearValues = this.selectedCategories
+      .map((cat: string) => this.extractYearFromCategory(cat))
+      .filter(Boolean);
+
+    if (!yearValues.length) {
+      return;
+    }
+
+    if (!enableQtr) {
+      const payload = {
+        year: yearValues.length === 1 ? yearValues[0] : yearValues,
+      };
+      const cfg = { ...this.data, filterKey: ['year'] };
+      this.chartFilterHandler.updateFilterSelection(cfg, payload);
+      return;
+    }
+
+    const qtrValues = this.selectedCategories
+      .map((cat: string) => this.extractQuarterFromCategory(cat))
+      .filter(Boolean);
+
+    if (!qtrValues.length) {
+      return;
+    }
+
+    const payload = {
+      year: yearValues.length === 1 ? yearValues[0] : yearValues,
+      qtr: qtrValues.length === 1 ? qtrValues[0] : qtrValues,
+    };
+
+    const cfg = { ...this.data, filterKey: ['year', 'qtr'] };
+    this.chartFilterHandler.updateFilterSelection(cfg, payload);
   }
 
   /**
