@@ -2,10 +2,11 @@ import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+
 @Component({
   selector: 'app-bubble-chart',
-  imports: [],
   standalone: true,
+  imports: [],
   templateUrl: './bubble-chart.component.html',
   styleUrl: './bubble-chart.component.scss',
 })
@@ -17,20 +18,27 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
   ) {
-    this.globalFilterService.filter$.subscribe((filters: {}) => {
-      if (Object.keys(filters).length !== 0) {
+    this.globalFilterService.filter$.subscribe((filters: any) => {
+      if (filters && Object.keys(filters).length !== 0) {
         this.loadAndRenderChart(filters);
       }
     });
   }
 
   ngAfterViewInit(): void {
-    this.loadAndRenderChart();
+    // We use a small delay to ensure the [id] binding is finished
+    setTimeout(() => {
+      this.loadAndRenderChart();
+    }, 100);
   }
 
   protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
-    if (!chartDom) return;
+    
+    if (!chartDom) {
+      console.error('ECharts: Element not found with ID', this.data.widgetId);
+      return;
+    }
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
@@ -38,74 +46,79 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
-      next: (res) => {
-        this.renderChart(res?.data);
-        this.addResizeListener();
+    // Build Payload
+    const sourceParams = filters?.requestParams || filters || {};
+    const whereConditions: any[] = [];
+    Object.keys(sourceParams).forEach((key) => {
+      const vals = Array.isArray(sourceParams[key]) ? sourceParams[key] : [sourceParams[key]];
+      if (vals.length > 0 && vals[0] !== '') {
+        whereConditions.push({
+          attributeName: key, operator: vals.length > 1 ? 'IN' : '=', attributeValues: vals, logicalOperator: 'AND'
+        });
+      }
+    });
+    if (whereConditions.length > 0) whereConditions[whereConditions.length - 1].logicalOperator = '';
+
+    this.data = { ...this.data, customPayload: { filter: { where: whereConditions, join: {}, orderBy: {} } } };
+
+    this.configService.getConfig(this.data.apiUrl, this.data, filters, 'post').subscribe({
+      next: (res: any) => {
+        const rawData = res?.data || [];
+        if (Array.isArray(rawData) && rawData.length > 0) {
+          // Format: [X (Margin), Y (%), Size (Sales), Label (Region)]
+          const points = rawData.map((item: any) => [
+            Number(item.margin) / 1000000,
+            Number(item.percentage),
+            Number(item.nrp_sales) / 1000000,
+            item.region
+          ]);
+          this.renderChart(points);
+        } else {
+          this.myChart?.hideLoading();
+        }
       },
-      error: () => {
-        this.myChart.showLoading();
-      },
+      error: () => this.myChart?.hideLoading()
     });
   }
 
-  protected renderChart(chartData?: { points: any[] }): void {
+  protected renderChart(points: any[]): void {
     const option = {
+      grid: { top: '10%', left: '10%', right: '10%', bottom: '15%' },
       tooltip: {
         trigger: 'item',
-        formatter: function (params: any) {
-          const [gdp, lifeExp, pop, country] = params.data;
-          return `
-          <strong>${country}</strong><br/>
-          GDP: ${gdp}<br/>
-          Life Expectancy: ${lifeExp}<br/>
-          Population: ${pop}
-        `;
+        formatter: (params: any) => {
+          return `<b>${params.data[3]}</b><br/>Margin: $${params.data[0].toFixed(2)}M<br/>Sales: $${params.data[2].toFixed(2)}M`;
+        }
+      },
+      xAxis: { name: 'Margin (M)', scale: true, splitLine: { show: true } },
+      yAxis: { name: 'Margin %', scale: true, splitLine: { show: true } },
+      series: [{
+        type: 'scatter',
+        data: points,
+        // symbolSize: ensure a minimum size of 15 so they are visible
+        symbolSize: (data: any) => Math.max(15, Math.sqrt(data[2]) * 12),
+        itemStyle: {
+          color: '#DA291C',
+          opacity: 0.7,
+          borderColor: '#fff',
+          borderWidth: 1
         },
-      },
-      xAxis: {
-        scale: true,
-        min: 0,
-      },
-      yAxis: {
-        scale: true,
-        min: 60,
-      },
-      series: [
-        {
-          type: 'scatter',
-          data: chartData?.points,
-          symbolSize: function (data: any[]) {
-            return Math.sqrt(data[2]) / 100;
-          },
-          emphasis: {
-            focus: 'series',
-            label: {
-              show: true,
-              formatter: (param: any) => param.data[3],
-              position: 'top',
-            },
-          },
-          itemStyle: { color: '#5470C6' },
-        },
-      ],
+        label: {
+          show: true,
+          formatter: (p: any) => p.data[3],
+          position: 'right'
+        }
+      }]
     };
 
-    this.myChart.setOption(option);
-    setTimeout(() => {
-      this.myChart.hideLoading();
-    }, 1000);
+    this.myChart.setOption(option, true);
+    this.myChart.hideLoading();
+    
+    // Crucial: Call resize once after data is set
+    setTimeout(() => this.myChart.resize(), 50);
   }
-
-  protected addResizeListener(): void {
-    window.addEventListener('resize', this.resizeChart);
-  }
-  protected resizeChart = () => {
-    this.myChart?.resize();
-  };
 
   ngOnDestroy(): void {
-    window.removeEventListener('resize', this.resizeChart);
-    this.myChart?.dispose();
+    if (this.myChart) this.myChart.dispose();
   }
 }
