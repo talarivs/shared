@@ -48,6 +48,8 @@ export class GlobalFilterComponent {
   filterForm: FormGroup = new FormGroup({});
   selectedKey: string = '';
   showResetButton = false;
+  hasInsightsButton = false;
+  isEccMarginPage = false;
   private defaultAppliedKeys = new Set<string>();
   private manualSelection: Set<string> = new Set();
   private autoPatchedKeys = new Set<string>();
@@ -62,9 +64,18 @@ export class GlobalFilterComponent {
 
   ngOnInit(): void {
     const { apiUrl } = this.config;
-    this.filters = [...(this.config?.content || [])];
+    const currentPath = this.router.url.split('?')[0];
+    this.isEccMarginPage = currentPath === '/ecc-wise-margin';
 
-    this.showResetButton = this.filters.some((f) => f.type !== 'search');
+    const configuredFilters = [...(this.config?.content || [])];
+    this.filters = this.isEccMarginPage
+      ? configuredFilters.filter((f: any) => !(f?.type === 'button' && f?.key === 'insights'))
+      : configuredFilters;
+
+    this.showResetButton = !this.isEccMarginPage && this.filters.some((f) => f.type !== 'search');
+    this.hasInsightsButton = !this.isEccMarginPage && this.filters.some(
+      (f) => f?.type === 'button' && f?.key === 'insights' && f?.enableInsight !== false,
+    );
     const queryParams = this.route?.snapshot?.queryParams;
 
     this.filters.forEach((item: any) => {

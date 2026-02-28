@@ -31,6 +31,14 @@ import { paginate } from './../../utils/data-transform.utils';
   styleUrl: './generic-table.scss',
 })
 export class GenericTableComponent implements AfterViewInit, OnDestroy {
+  private readonly documentMouseMoveHandler = (event: MouseEvent): void => {
+    this.onMouseMove(event);
+  };
+
+  private readonly documentMouseUpHandler = (): void => {
+    this.onMouseUp();
+  };
+
   @Input() data!: any;
   displayedColumns: string[] = [];
   columnWidths: { [col: string]: number } = {};
@@ -38,6 +46,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   protected resizingCol: string | null = null;
   protected resizeStartX = 0;
   protected resizeStartWidth = 0;
+  protected suppressNextHeaderClick = false;
   filter: any;
   isLoading = true;
   columnLabels: { [key: string]: string } = {};
@@ -92,6 +101,24 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     if (this.data?.enableQuarterlyPivot !== true) return false;
     const cols = group?.columns || [];
     return cols.length === 1 && this.isQuarterlyIdentifierColumn(cols[0]);
+  }
+
+  public isSingleQuarterYearGroup(
+    group: { label?: string; columns?: string[] } | null | undefined,
+  ): boolean {
+    if (this.data?.enableQuarterlyPivot !== true) return false;
+    const label = String(group?.label || '');
+    const cols = group?.columns || [];
+    return /^\d{4}$/.test(label) && cols.length === 1;
+  }
+
+  public getGroupWidthPx(group: { columns?: string[] } | null | undefined): number {
+    const cols = group?.columns || [];
+    if (!cols.length) return this.DEFAULT_COL_WIDTH;
+    return cols.reduce(
+      (sum, col) => sum + (this.columnWidths[col] ?? this.DEFAULT_COL_WIDTH),
+      0,
+    );
   }
 
   constructor(
@@ -459,6 +486,11 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Column header click handler (e.g., Q4, Q1, Q2)
   onColumnHeaderClick(column: string, event: MouseEvent): void {
+    if (this.suppressNextHeaderClick) {
+      this.suppressNextHeaderClick = false;
+      return;
+    }
+
     if (event.ctrlKey || event.metaKey) {
       // Ctrl+click: toggle selection
       if (this.selectedColumnHeaders.has(column)) {
@@ -864,9 +896,39 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   onResizeStart(event: MouseEvent, column: string): void {
     event.preventDefault();
     event.stopPropagation();
+    this.suppressNextHeaderClick = true;
     this.resizingCol = column;
     this.resizeStartX = event.clientX;
     this.resizeStartWidth = this.columnWidths[column] ?? this.DEFAULT_COL_WIDTH;
+    this.attachResizeListeners();
+  }
+
+  onHeaderMouseDown(event: MouseEvent, column: string): void {
+    const target = event.currentTarget as HTMLElement | null;
+    if (!target) return;
+
+    const rect = target.getBoundingClientRect();
+    const distanceFromRightEdge = rect.right - event.clientX;
+
+    if (distanceFromRightEdge <= 16) {
+      this.onResizeStart(event, column);
+    }
+  }
+
+  private attachResizeListeners(): void {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('mousemove', this.documentMouseMoveHandler);
+    document.addEventListener('mouseup', this.documentMouseUpHandler);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }
+
+  private detachResizeListeners(): void {
+    if (typeof document === 'undefined') return;
+    document.removeEventListener('mousemove', this.documentMouseMoveHandler);
+    document.removeEventListener('mouseup', this.documentMouseUpHandler);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
   }
 
   @HostListener('document:mousemove', ['$event'])
@@ -880,6 +942,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   @HostListener('document:mouseup')
   onMouseUp(): void {
     this.resizingCol = null;
+    this.detachResizeListeners();
+    setTimeout(() => {
+      this.suppressNextHeaderClick = false;
+    }, 0);
   }
 
   filterByLegend(legendType: string | null): void {
@@ -915,6 +981,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.detachResizeListeners();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.legendFilterSub?.unsubscribe();

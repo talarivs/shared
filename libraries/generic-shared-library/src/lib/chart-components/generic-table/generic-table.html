@@ -17,25 +17,30 @@
 
   <div class="table-scroll-container" *ngIf="!!dataSource.length">
     <div class="table-content-wrapper">
-      <!-- Grouped header row (year headers) - clickable for filtering -->
-      <div class="grouped-header-row" *ngIf="hasGroupedHeaders">
-        <ng-container *ngFor="let group of headerGroups">
-          <span class="grouped-header-cell" [style.flex]="group.colspan"
+      <!-- Grouped header row (year headers) - uses real table for pixel-perfect alignment -->
+      <table class="grouped-header-table" *ngIf="hasGroupedHeaders">
+        <colgroup>
+          <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]">
+        </colgroup>
+        <tr>
+          <th *ngFor="let group of headerGroups" class="grouped-header-cell"
+            [attr.colspan]="group.columns.length || 1"
             [class.selected-header]="isGroupHeaderSelected(group.label)"
+            [class.single-quarter-year-header]="isSingleQuarterYearGroup(group)"
             [class.clickable-header]="!!group.label && !isQuarterlyIdentifierGroup(group)"
             [class.quarterly-static-group]="isQuarterlyIdentifierGroup(group)"
             (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">{{ group.label
-            }}</span>
-        </ng-container>
-      </div>
+            }}</th>
+        </tr>
+      </table>
 
       <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table">
         <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
           <th class="tableheader" mat-header-cell *matHeaderCellDef
             [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"
-            [class.quarterly-subheader-hidden]="isQuarterlyIdentifierColumn(column)"
             [class.selected-header]="isColumnHeaderSelected(column)" [style.width.px]="columnWidths[column]"
             [style.min-width.px]="columnWidths[column]"
+            (mousedown)="onHeaderMouseDown($event, column)"
             (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)">
             <span class="header-label">{{ columnLabels[column] }}</span>
             <!-- Resize handle -->

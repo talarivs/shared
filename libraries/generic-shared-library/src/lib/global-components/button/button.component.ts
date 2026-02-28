@@ -16,7 +16,9 @@ import { HttpClient } from '@angular/common/http';
 export class ButtonComponent implements OnInit {
   @Input() data!: any;
   @Input() selectedKey!: string;
+  @Input() showResetButton = false;
   @Output() selectionChange = new EventEmitter<string>();
+  @Output() resetClick = new EventEmitter<void>();
   tooltipText = 'Insights';
   private readonly defaultInsightUrl = 'assets/tooltip-hover/tooltip-hover.json';
 
@@ -82,6 +84,11 @@ export class ButtonComponent implements OnInit {
 
   isSelected(): boolean {
     return this.selectedKey === this.data.key;
+  }
+
+  onResetClick(event: MouseEvent): void {
+    event.stopPropagation();
+    this.resetClick.emit();
   }
 
   private buildTooltipText(response: any): string {
