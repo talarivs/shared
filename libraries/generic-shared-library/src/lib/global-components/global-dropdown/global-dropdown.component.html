@@ -1,7 +1,7 @@
 <div class="filters-row" [style.margin-bottom]="data?.MarginBottom" [style.margin-top]="data?.MarginTop"
   [style.margin-left]="data?.MarginLeft" [style.margin-right]="data?.MarginRight"
   style="display: flex;  gap: 16px ; flex-direction: row-reverse;">
-  <div class="filter-container">
+  <div class="filter-container" [style.--dropdown-width]="data?.dropdownWidth">
     <label class="filter-label">{{ data?.name }}</label>
     <ng-select [items]="filteredOptions" [multiple]="data?.isMultiSelect" [closeOnSelect]="false" [(ngModel)]="selected"
       [searchable]="false" [clearable]="true" [placeholder]="'All'" (change)="onChange($event)"

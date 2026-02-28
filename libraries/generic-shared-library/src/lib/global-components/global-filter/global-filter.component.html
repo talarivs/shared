@@ -2,7 +2,7 @@
   <form [formGroup]="filterForm">
     <div class="row flex justify-between">
       @for(item of filters; track $index){
-      <div [ngClass]="item?.type === 'multiselect-toggle' ? 'col-12' : (item?.key === 'insights' ? 'col-auto ms-auto' : 'col-auto')">
+      <div [ngClass]="item?.colClass || (item?.type === 'multiselect-toggle' ? 'col' : (item?.key === 'insights' ? 'col-auto ms-auto d-flex align-items-center' : 'col-auto'))">
         @switch (item?.type) {
         @case ('multiselect-toggle') {
         <multiselect-toggle [data]="item" [optionsMap]="options"></multiselect-toggle>

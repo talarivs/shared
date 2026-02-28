@@ -49,7 +49,6 @@ export class GlobalFilterComponent {
   selectedKey: string = '';
   showResetButton = false;
   hasInsightsButton = false;
-  isEccMarginPage = true;
   private defaultAppliedKeys = new Set<string>();
   private manualSelection: Set<string> = new Set();
   private autoPatchedKeys = new Set<string>();
@@ -60,20 +59,20 @@ export class GlobalFilterComponent {
     private globalFilterService: GlobalFilterService,
     private route: ActivatedRoute,
     private router: Router,
-  ) { }
+  ) {}
 
   ngOnInit(): void {
     const { apiUrl } = this.config;
-    const currentPath = this.router.url.split('?')[0];
-    this.isEccMarginPage = currentPath === '/ecc-wise-margin';
+    this.filters = [...(this.config?.content || [])].map((item: any) => {
+      // Inherit filters-level dropdownWidth into each dropdown item if not already set
+      if (item?.type === 'dropdown' && !item?.dropdownWidth && this.config?.dropdownWidth) {
+        return { ...item, dropdownWidth: this.config.dropdownWidth };
+      }
+      return item;
+    });
 
-    const configuredFilters = [...(this.config?.content || [])];
-    this.filters = this.isEccMarginPage
-      ? configuredFilters.filter((f: any) => !(f?.type === 'button' && f?.key === 'insights'))
-      : configuredFilters;
-
-    this.showResetButton = !this.isEccMarginPage && this.filters.some((f) => f.type !== 'search');
-    this.hasInsightsButton = !this.isEccMarginPage && this.filters.some(
+    this.showResetButton = this.filters.some((f) => f.type !== 'search');
+    this.hasInsightsButton = this.filters.some(
       (f) => f?.type === 'button' && f?.key === 'insights' && f?.enableInsight !== false,
     );
     const queryParams = this.route?.snapshot?.queryParams;
@@ -168,7 +167,7 @@ export class GlobalFilterComponent {
                     filter?.key,
                     defaultValue,
                     this.filters?.find((elm: any) => elm.key === filter?.key)?.isQueryParam ||
-                    false,
+                      false,
                   );
                   this.autoPatchedKeys.add(filter?.key);
                 }

@@ -35,6 +35,9 @@
       </table>
 
       <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table">
+        <colgroup>
+          <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]">
+        </colgroup>
         <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
           <th class="tableheader" mat-header-cell *matHeaderCellDef
             [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"

@@ -34,6 +34,18 @@ export class ButtonComponent implements OnInit {
     return this.data?.enableInsight !== false;
   }
 
+  get isResetVisible(): boolean {
+    if (this.data?.showReset === true) return true;
+    if (this.data?.showReset === false) return false;
+    return this.showResetButton;
+  }
+
+  get isInsightVisible(): boolean {
+    if (this.data?.showInsight === true) return true;
+    if (this.data?.showInsight === false) return false;
+    return this.showInsightButton;
+  }
+
   get showMainButton(): boolean {
     return this.data?.iconOnly !== true;
   }
