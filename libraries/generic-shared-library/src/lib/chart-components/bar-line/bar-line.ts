@@ -494,42 +494,106 @@ export class BarLine implements AfterViewInit, OnDestroy {
     const idx = params?.valueIndex ?? params?.dataIndex;
     if (idx == null || idx < 0) return;
 
-    const axisIndex = params?.axisIndex;
-    let targetCategories: string[] = [];
-
     if (!this.enableQuarterYearAxis) {
-      const cat = this.allCategories[idx] ?? String(params?.value ?? '');
-      if (cat) targetCategories = [cat];
-    } else if (axisIndex === 1) {
-      const clickedYear = this.xAxisYearsRaw[idx] || String(params?.value ?? '').trim();
+      const clickedCategory = this.allCategories[idx] ?? String(params?.value ?? '');
+      this.applyCategorySelectionWithoutLegendReset(clickedCategory, params);
+      return;
+    }
+
+    const axisIndex = params?.axisIndex;
+    const rawValue = String(params?.value ?? '').trim();
+    const isYearValue = /^(19|20)\d{2}$/.test(rawValue);
+    const isQuarterValue = /^Q\s*[1-4]$/i.test(rawValue);
+
+    if (axisIndex === 0 || (axisIndex == null && isQuarterValue)) {
+      const fullCategory = this.allCategories[idx];
+      this.applyCategorySelectionWithoutLegendReset(fullCategory, params);
+      return;
+    }
+
+    if (axisIndex === 1 || (axisIndex == null && isYearValue)) {
+      const clickedYear =
+        this.xAxisYearsRaw[idx] ||
+        this.extractYearFromCategoryLocal(this.allCategories[idx]) ||
+        rawValue;
       if (!clickedYear) return;
-      targetCategories = this.allCategories.filter(
-        (cat) => String(this.categoryMetaByCategory?.[cat]?.year || '') === String(clickedYear),
+
+      const nativeEvent = params.event?.event || params.event;
+      const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+      const selectedYears = Array.from(
+        new Set(
+          (this.selectedCategories || [])
+            .map((c: string) => this.extractYearFromCategoryLocal(c))
+            .filter(Boolean),
+        ),
       );
-    } else {
-      const cat = this.allCategories[idx];
-      if (cat) targetCategories = [cat];
-    }
 
-    if (!targetCategories.length) return;
+      const nextYears = ctrlPressed
+        ? selectedYears.includes(clickedYear)
+          ? selectedYears.filter((y) => y !== clickedYear)
+          : [...selectedYears, clickedYear]
+        : selectedYears.length === 1 && selectedYears[0] === clickedYear
+          ? []
+          : [clickedYear];
 
-    if (this.isCtrlPressed) {
-      const set = new Set(this.selectedCategories);
-      const allSelected = targetCategories.every((c) => set.has(c));
-      if (allSelected) {
-        targetCategories.forEach((c) => set.delete(c));
+      const nextCategories =
+        nextYears.length === 0
+          ? []
+          : this.allCategories.filter((c: string) =>
+            nextYears.includes(this.extractYearFromCategoryLocal(c)),
+          );
+
+      if (nextCategories.length === 0) {
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+        this.updateXAxisFiltersFromSelectedCategories();
       } else {
-        targetCategories.forEach((c) => set.add(c));
+        this.selectedCategories = nextCategories;
+        this.highlightCategories(nextCategories);
+        this.updateXAxisFiltersFromSelectedCategories();
       }
-      this.selectedCategories = Array.from(set);
-    } else {
-      const same =
-        this.selectedCategories.length === targetCategories.length &&
-        this.selectedCategories.every((c) => targetCategories.includes(c));
-      this.selectedCategories = same ? [] : targetCategories;
+      return;
     }
 
-    this.updateXAxisFiltersFromSelectedCategories();
+    if (isYearValue) {
+      const clickedYear = rawValue;
+      const nativeEvent = params.event?.event || params.event;
+      const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+      const selectedYears = Array.from(
+        new Set(
+          (this.selectedCategories || [])
+            .map((c: string) => this.extractYearFromCategoryLocal(c))
+            .filter(Boolean),
+        ),
+      );
+
+      const nextYears = ctrlPressed
+        ? selectedYears.includes(clickedYear)
+          ? selectedYears.filter((y) => y !== clickedYear)
+          : [...selectedYears, clickedYear]
+        : selectedYears.length === 1 && selectedYears[0] === clickedYear
+          ? []
+          : [clickedYear];
+
+      const nextCategories =
+        nextYears.length === 0
+          ? []
+          : this.allCategories.filter((c: string) =>
+            nextYears.includes(this.extractYearFromCategoryLocal(c)),
+          );
+
+      if (nextCategories.length === 0) {
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+        this.updateXAxisFiltersFromSelectedCategories();
+      } else {
+        this.selectedCategories = nextCategories;
+        this.highlightCategories(nextCategories);
+        this.updateXAxisFiltersFromSelectedCategories();
+      }
+    }
   }
 
   private updateXAxisFiltersFromSelectedCategories(): void {
@@ -568,17 +632,17 @@ export class BarLine implements AfterViewInit, OnDestroy {
     const years = Array.from(
       new Set(
         this.selectedCategories
-          .map((cat) => String(this.categoryMetaByCategory?.[cat]?.year || ''))
+          .map((cat: string) => this.extractYearFromCategoryLocal(cat))
           .filter(Boolean),
       ),
     );
     const quarters = Array.from(
       new Set(
         this.selectedCategories
-          .map((cat) => String(this.categoryMetaByCategory?.[cat]?.quarter || ''))
+          .map((cat: string) => this.extractQuarterFromCategoryLocal(cat))
           .filter(Boolean),
       ),
-    );
+    ).sort((a, b) => this.getQuarterNum(a) - this.getQuarterNum(b));
 
     const payload: any = {};
     if (includeCategory) {
@@ -597,6 +661,34 @@ export class BarLine implements AfterViewInit, OnDestroy {
     this.chartFilterHandler.updateFilterSelection(this.data, payload);
   }
 
+  private applyCategorySelectionWithoutLegendReset(clickedCategory: any, params: any): void {
+    if (!clickedCategory) return;
+
+    const nativeEvent = params.event?.event || params.event;
+    const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+
+    if (ctrlPressed) {
+      const pos = this.selectedCategories.indexOf(clickedCategory);
+      this.selectedCategories =
+        pos === -1
+          ? [...this.selectedCategories, clickedCategory]
+          : this.selectedCategories.filter((c) => c !== clickedCategory);
+    } else {
+      this.selectedCategories =
+        this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory
+          ? []
+          : [clickedCategory];
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+      this.updateXAxisFiltersFromSelectedCategories();
+    } else {
+      this.highlightCategories(this.selectedCategories);
+      this.updateXAxisFiltersFromSelectedCategories();
+    }
+  }
+
   private handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Control' || event.key === 'Meta') {
       this.isCtrlPressed = true;
@@ -612,6 +704,30 @@ export class BarLine implements AfterViewInit, OnDestroy {
   private extractYear(input: any): string {
     const match = String(input || '').match(/(19|20)\d{2}/);
     return match ? match[0] : '';
+  }
+
+  private extractYearFromCategoryLocal(cat: string): string {
+    const m = String(cat).match(/(19|20)\d{2}/);
+    return m ? m[0] : '';
+  }
+
+  private extractQuarterFromCategoryLocal(cat: string): string {
+    const str = String(cat ?? '').toUpperCase();
+    const qMatch = str.match(/\bQ\s*([1-4])\b/);
+    if (qMatch) return `Q${qMatch[1]}`;
+
+    const quarterWordMatch = str.match(/\bQUARTER\s*([1-4])\b/);
+    if (quarterWordMatch) return `Q${quarterWordMatch[1]}`;
+
+    const qtrMatch = str.match(/\bQTR\s*([1-4])\b/);
+    if (qtrMatch) return `Q${qtrMatch[1]}`;
+
+    return '';
+  }
+
+  private getQuarterNum(q: string): number {
+    const m = String(q || '').match(/Q(\d)/i);
+    return m ? Number(m[1]) : 0;
   }
 
   private normalizeInput(raw: any): NormalizedInputResult {
@@ -793,6 +909,60 @@ export class BarLine implements AfterViewInit, OnDestroy {
   private handleResize = (): void => {
     this.myChart?.resize();
   };
+
+  private highlightCategories(categories: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const categoryIndices = categories
+      .map((cat: string) => this.allCategories.indexOf(cat))
+      .filter((i: number) => i !== -1);
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) return s;
+
+      const updatedData = s.data.map((val: any, i: number) => {
+        const isSelected = categoryIndices.includes(i);
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity: isSelected ? 1 : 0.08 },
+          label: { ...(val?.label || {}), opacity: isSelected ? 1 : 0 },
+        };
+      });
+
+      return { ...s, data: updatedData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
+
+  private resetCategoryHighlight(): void {
+    this.selectedCategories = [];
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) return s;
+
+      const updatedData = s.data.map((val: any) => {
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity: 1 },
+          label: { ...(val?.label || {}), opacity: 1 },
+        };
+      });
+
+      return { ...s, data: updatedData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
 
   hasMetaValue(value: any): boolean {
     return value !== undefined && value !== null && Number.isFinite(Number(value));

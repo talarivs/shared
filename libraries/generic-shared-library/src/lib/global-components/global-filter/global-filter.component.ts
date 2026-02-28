@@ -49,7 +49,7 @@ export class GlobalFilterComponent {
   selectedKey: string = '';
   showResetButton = false;
   hasInsightsButton = false;
-  isEccMarginPage = false;
+  isEccMarginPage = true;
   private defaultAppliedKeys = new Set<string>();
   private manualSelection: Set<string> = new Set();
   private autoPatchedKeys = new Set<string>();
@@ -60,7 +60,7 @@ export class GlobalFilterComponent {
     private globalFilterService: GlobalFilterService,
     private route: ActivatedRoute,
     private router: Router,
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     const { apiUrl } = this.config;
@@ -168,7 +168,7 @@ export class GlobalFilterComponent {
                     filter?.key,
                     defaultValue,
                     this.filters?.find((elm: any) => elm.key === filter?.key)?.isQueryParam ||
-                      false,
+                    false,
                   );
                   this.autoPatchedKeys.add(filter?.key);
                 }
