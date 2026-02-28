@@ -27,6 +27,7 @@ import { GenericTableComponent } from '@shared-lib/chart-components/generic-tabl
 import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 import { MbarMline } from '@shared-lib/chart-components/mbar-mline/mbar-mline';
+import { BarLine } from '@shared-lib/chart-components/bar-line/bar-line';
 
 
 @Injectable({
@@ -56,6 +57,7 @@ export class ChartRendererService {
             case 'pie-chart':
                 component = PieChartComponent;
                 break;
+            case 'numberstatscomponent':
             case 'number-stats':
                 component = NumberStatsComponent;
                 break;
@@ -73,6 +75,11 @@ export class ChartRendererService {
                 break;
             case 'drill-down':
                 component = DrillDownComponent;
+                break;
+            case 'barline':
+            case 'bar_line':
+            case 'bar-line':
+                component = BarLine;
                 break;
             case 'horizontal-bar-chart':
                 component = HorizontalBarChartComponent;

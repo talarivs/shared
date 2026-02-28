@@ -10,12 +10,11 @@ import { Subscription } from 'rxjs';
 import { ConfirmationDialogService } from '../../shared-services/confirmation-dialog.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { SearchContainerComponent } from '../../global-components/search-container/search-container.component';
 
 @Component({
   selector: 'app-dynamic-edit-table',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatIconModule, MatTooltipModule, SearchContainerComponent],
+  imports: [CommonModule, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './dynamic-edit-table.component.html',
   styleUrl: './dynamic-edit-table.component.scss'
 })

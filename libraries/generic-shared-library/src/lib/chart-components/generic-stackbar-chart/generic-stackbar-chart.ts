@@ -50,6 +50,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected enableQuarterYearAxis = false;
   protected xAxisQuarters: string[] = [];
   protected xAxisYears: string[] = [];
+  protected xAxisYearsRaw: string[] = [];
   private filterSubscription!: Subscription; // track subscription to unsubscribe on destroy
 
   constructor(
@@ -205,6 +206,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const barWidth = config.barWidth;
     const showYAxisLabels = config.showYAxisLabels !== false;
     const stackType = config?.stackType || 'normal';
+    this.enableQuarterYearAxis = config.enableQuarterYearAxis === true;
     const stackOrder = config?.stackOrder || 'desc'; // 'desc' = largest on top (default), 'asc' = smallest on top
     const seriesOrder: string[] = config?.seriesOrder || []; // Manual series order - if provided, overrides stackOrder
 
@@ -428,6 +430,21 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     // Store categories for x-axis click filtering (used for table cross-filtering)
     this.allCategories = categories;
+    if (this.enableQuarterYearAxis) {
+      this.xAxisQuarters = categories.map((cat: string) => {
+        const qMatch = String(cat).match(/Q\s*([1-4])/i);
+        return qMatch ? `Q${qMatch[1]}` : cat;
+      });
+      this.xAxisYearsRaw = categories.map((cat: string) => {
+        const yMatch = String(cat).match(/(19|20)\d{2}/);
+        return yMatch ? yMatch[0] : '';
+      });
+      this.xAxisYears = this.buildCenteredAxisLabels(this.xAxisYearsRaw);
+    } else {
+      this.xAxisQuarters = [];
+      this.xAxisYears = [];
+      this.xAxisYearsRaw = [];
+    }
 
     // Calculate totals for each category using utility
     const totals = calculateCategoryTotals(categories, seriesData);
@@ -551,6 +568,37 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     }
 
     // Build chart option
+    const yearAxisOffset = Number(config.yearAxisOffset ?? 22);
+    const xAxisConfig = this.enableQuarterYearAxis
+      ? ([
+          {
+            type: 'category',
+            data: this.xAxisQuarters,
+            triggerEvent: true,
+            axisLabel: { clickable: true },
+            axisTick: { alignWithLabel: true },
+          },
+          {
+            type: 'category',
+            data: this.xAxisYears,
+            position: 'bottom',
+            offset: yearAxisOffset,
+            triggerEvent: true,
+            axisLabel: {
+              clickable: true,
+              interval: 0,
+            },
+            axisTick: { show: false },
+            axisLine: { show: true },
+          },
+        ] as any)
+      : ({
+          type: 'category',
+          data: categories,
+          triggerEvent: true,
+          axisLabel: { clickable: true },
+        } as any);
+
     const option: any = {
       tooltip: {
         trigger: 'item',
@@ -593,17 +641,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         left: '3%',
         right: lineSeriesData.length > 0 ? '8%' : '4%', // Add more right margin for secondary Y-axis
         top: legendPosition === 'top' && showLegend ? '12%' : '5%',
-        bottom: '3%',
+        bottom: this.enableQuarterYearAxis ? (yearAxisOffset + 10) : '3%',
         containLabel: true,
       },
-      xAxis: {
-        type: 'category',
-        data: categories,
-        triggerEvent: true, // Enable click events on x-axis labels
-        axisLabel: {
-          clickable: true,
-        },
-      },
+      xAxis: xAxisConfig,
       yAxis: lineSeriesData.length > 0 
         ? [
             {
@@ -797,7 +838,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     // axis 1 = year row → select all quarters of that year
     if (axisIndex === 1 || (axisIndex == null && isYearValue)) {
-      const clickedYear = this.xAxisYears[idx] || rawValue; // e.g. "2024"
+      const clickedYear = this.xAxisYearsRaw[idx] || this.xAxisYears[idx] || rawValue; // e.g. "2024"
       if (!clickedYear) return;
 
       const nativeEvent = params.event?.event || params.event;
@@ -944,6 +985,23 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (qtrMatch) return `Q${qtrMatch[1]}`;
 
     return '';
+  }
+
+  protected buildCenteredAxisLabels(values: string[]): string[] {
+    const centered = new Array(values.length).fill('');
+    for (let start = 0; start < values.length;) {
+      const value = values[start];
+      let end = start;
+      while (end + 1 < values.length && values[end + 1] === value) {
+        end++;
+      }
+      if (value) {
+        const midpoint = Math.floor((start + end) / 2);
+        centered[midpoint] = value;
+      }
+      start = end + 1;
+    }
+    return centered;
   }
 
   protected updateXAxisFiltersFromSelectedCategories(): void {
