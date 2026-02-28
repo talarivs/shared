@@ -2,7 +2,8 @@
   <form [formGroup]="filterForm">
     <div class="row flex justify-between">
       @for(item of filters; track $index){
-      <div [ngClass]="item?.colClass || (item?.type === 'multiselect-toggle' ? 'col' : (item?.key === 'insights' ? 'col-auto ms-auto d-flex align-items-center' : 'col-auto'))">
+      <div
+        [ngClass]="item?.colClass || (item?.type === 'multiselect-toggle' ? 'col' : (item?.key === 'insights' ? 'col-auto ms-auto d-flex align-items-center' : 'col-auto'))">
         @switch (item?.type) {
         @case ('multiselect-toggle') {
         <multiselect-toggle [data]="item" [optionsMap]="options"></multiselect-toggle>
@@ -16,12 +17,9 @@
         </app-mat-slider>
         }
         @case ('button') {
-        <app-button
-          [data]="item"
-          [selectedKey]="selectedKey"
+        <app-button [data]="item" [selectedKey]="selectedKey"
           [showResetButton]="showResetButton && hasInsightsButton && item?.key === 'insights'"
-          (selectionChange)="onButtonSelectionChange($event)"
-          (resetClick)="resetButton()">
+          (selectionChange)="onButtonSelectionChange($event)" (resetClick)="resetButton()">
         </app-button>
 
         }
@@ -40,7 +38,7 @@
 
       <div class="col-auto mt-3" *ngIf="showResetButton && !hasInsightsButton">
         <div (click)="resetButton()" class="reset d-flex align-items-center"
-          style="cursor: pointer; margin-left: 60vw; margin-top: -114px;">
+          style="cursor: pointer; margin-left: 40vw; margin-top: -114px;">
           <mat-icon class="material-symbols-outlined me-1">filter_alt</mat-icon>
           <span></span>
         </div>

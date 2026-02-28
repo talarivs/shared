@@ -85,9 +85,15 @@ export class ButtonComponent implements OnInit {
 
     this.selectionChange.emit(value); // Notify parent
 
-    if (this.data && this.data?.key) {
+    // Insights button is informational only and should not mutate global filters.
+    if (this.data?.key === 'insights') {
+      return;
+    }
+
+    const filterKey = this.data?.filterKey || this.data?.key || this.data?.type;
+    if (this.data && filterKey) {
       this.globalFilterService.updateFilterSelection(
-        this.data?.type,
+        filterKey,
         [value],
         this.data.isQueryParam
       );

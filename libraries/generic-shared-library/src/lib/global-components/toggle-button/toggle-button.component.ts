@@ -84,6 +84,7 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
   @Input() data!: any;
 
   options: ToggleOption[] = [];
+  displayOptions: ToggleOption[] = [];
   activeRoute = '';
   private sub = new Subscription();
 
@@ -91,6 +92,7 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.options = this.data?.options || [];
+    this.displayOptions = this.getDisplayOptions(this.options);
     this.activeRoute = this.router.url.split('?')[0];
 
     // keep activeRoute updated on navigation
@@ -120,6 +122,23 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
   onToggle(option: ToggleOption): void {
     if (this.isActive(option)) return;
     this.router.navigateByUrl(option.route);
+  }
+
+  private getDisplayOptions(options: ToggleOption[]): ToggleOption[] {
+    if (options.length !== 4) {
+      return options;
+    }
+
+    // For 4-option layouts, keep "$" style toggles together in row 1
+    // (e.g. "$" + "$+%", or "$" + "$+&"), and the remaining 2 in row 2.
+    const moneyOptions = options.filter(option => option.label?.includes('$'));
+    if (moneyOptions.length !== 2) {
+      return options;
+    }
+
+    const remainingOptions = options.filter(option => !moneyOptions.includes(option));
+
+    return [...moneyOptions, ...remainingOptions];
   }
 }
 
