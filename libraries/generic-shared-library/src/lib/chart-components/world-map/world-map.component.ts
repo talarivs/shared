@@ -2,16 +2,19 @@ import {
   Component,
   AfterViewInit,
   OnDestroy,
-  Input
+  Input,
+  inject,
+  OnInit
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FloatingBoxComponent } from '../../global-components/floating-box/floating-box.component';
 import { GlobalFilterComponent } from '../../global-components/global-filter/global-filter.component';
 import { HttpClient } from '@angular/common/http';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { Router } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
 
 interface RegionBounds {
   center: [number, number];
@@ -21,11 +24,11 @@ interface RegionBounds {
 @Component({
   selector: 'app-world-map',
   standalone: true,
-  imports: [CommonModule, FloatingBoxComponent, GlobalFilterComponent],
+  imports: [CommonModule, GlobalFilterComponent],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss']
 })
-export class WorldMapComponent implements AfterViewInit, OnDestroy {
+export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
 
   @Input() data: any;
 
@@ -37,6 +40,9 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
   // last created bubble data (used to filter on region click)
   protected lastBubbleData: any[] = [];
   protected bubbleSeriesIndex = -1;
+  protected unSubscribe$ = new Subject<void>();
+  protected resizeListener: (() => void) | null = null;
+  protected clickListener: ((params: any) => void) | null = null;
 
   protected setRiskConfig(cfg: any) {
     this.riskConfig = cfg || null;
@@ -171,12 +177,36 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     protected globalFilterService: GlobalFilterService,
     private http: HttpClient,
     private router: Router,
-  ) {
-    this.globalFilterService.filter$.subscribe((filters) => {
-      if (Object.keys(filters).length !== 0) {
-        this.loadChart(filters);
-      }
-    });
+    protected chartFilterHandler: ChartFilterHandlerService,
+  ) {}
+
+  ngOnInit(): void {
+    // Now this.data is available since @Input is initialized
+    this.globalFilterService.filter$
+      .pipe(takeUntil(this.unSubscribe$))
+      .subscribe((filters) => {
+        console.log('[WorldMap] Filter received:', { widgetId: this.data?.widgetId, filters });
+        
+        // Check if this widget should respond to the filter change
+        const shouldReload = this.chartFilterHandler.shouldReload(filters, this.data?.widgetId);
+        console.log('[WorldMap] shouldReload?', shouldReload, 'filterListener:', filters?.filterListener);
+        
+        if (shouldReload) {
+          // Check if there are actual filter values (requestParams or queryParams)
+          const hasFilters = 
+            (filters?.requestParams && Object.keys(filters.requestParams).length > 0) ||
+            (filters?.queryParams && Object.keys(filters.queryParams).length > 0);
+          
+          console.log('[WorldMap] hasFilters?', hasFilters, 'requestParams:', filters?.requestParams, 'queryParams:', filters?.queryParams);
+          
+          // Always reload on shouldReload true, regardless of filter count
+          // This allows initial load and filter updates
+          if (Object.keys(filters).length > 0 || !this.chart) {
+            console.log('[WorldMap] Calling loadChart with filters');
+            this.loadChart(filters);
+          }
+        }
+      });
   }
 
   ngAfterViewInit(): void {
@@ -246,7 +276,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
     return null;
   }
 
-  private renderChart(chartData?: any): void {
+  protected renderChart(chartData?: any): void {
     if (!this.data) return;
 
     const isStatic = this.data?.static === true || this.data?.isStatic === true;
@@ -407,8 +437,14 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
       setTimeout(() => this.zoomToSelectedMine(this.data.selectedMine), 500);
     }
 
+    // Clean up old event listeners before registering new ones
+    this.chart.off('click');
+    if (this.resizeListener) {
+      window.removeEventListener('resize', this.resizeListener);
+    }
+
     // Click handler: zoom to region on map click, or zoom+filter on bubble click
-    this.chart.on('click', (params: any) => {
+    this.clickListener = (params: any) => {
       // Map region clicked
       if (params.componentType === 'geo') {
         const region = this.getRegionForCountry(params.name);
@@ -456,9 +492,12 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
           console.warn('WorldMap: failed handling bubble click', e);
         }
       }
-    });
+    };
+    this.chart.on('click', this.clickListener);
 
-    window.addEventListener('resize', () => this.chart?.resize());
+    // Register resize listener
+    this.resizeListener = () => this.chart?.resize();
+    window.addEventListener('resize', this.resizeListener);
   }
 
   protected getRegionForCountry(countryName: string): string | null {
@@ -583,6 +622,18 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // Clean up event listeners
+    if (this.resizeListener) {
+      window.removeEventListener('resize', this.resizeListener);
+      this.resizeListener = null;
+    }
+    if (this.clickListener && this.chart) {
+      this.chart.off('click', this.clickListener);
+      this.clickListener = null;
+    }
+    
+    this.unSubscribe$.next();
+    this.unSubscribe$.complete();
     this.chart?.dispose();
   }
 }

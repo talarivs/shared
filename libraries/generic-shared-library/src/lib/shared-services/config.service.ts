@@ -156,6 +156,8 @@ export class ConfigService {
     method?: string,
     isTable = false,
   ): Observable<any> {
+    console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
+    
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
 
@@ -183,7 +185,16 @@ export class ConfigService {
       data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
 
     if (data?.skipDefaultPayload) {
-      payload = data?.customPayload || {};
+      // When skipDefaultPayload is true, still merge filters into customPayload
+      payload = JSON.parse(JSON.stringify(data?.customPayload || {}));
+      
+      // Merge request params into the payload's requestData
+      if (hasRequestParams && payload.requestData) {
+        payload.requestData = {
+          ...payload.requestData,
+          ...filters.requestParams,
+        };
+      }
     } else {
       payload = {
         requestData: {
@@ -204,6 +215,8 @@ export class ConfigService {
         version: data?.version || '1.0',
       };
     }
+
+    console.log('[ConfigService.getConfig] Built payload:', payload);
 
     // Query Params Logic
     const useQueryParams = filters?.useQueryParams === true || data?.useQueryParam === true;
