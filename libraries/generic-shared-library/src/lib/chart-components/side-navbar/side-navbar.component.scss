@@ -86,3 +86,40 @@ button {
 .menuItems.child-menu:hover {
   background-color: rgba(255, 255, 255, 0.1);
 }
+
+.sidenav-footer {
+  position: absolute;
+  bottom: 20px;
+  left: 2px;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  /* keep footer area from growing too tall */
+  max-height: 18%;
+  overflow: hidden;
+}
+
+.secondary-logo {
+  /* larger default size but constrained to the sidenav */
+  height: 48px;
+  max-height: 180vh;
+  max-width: calc(110% );
+  object-fit: contain;
+  pointer-events: auto;
+  transition: height 200ms ease-in-out, opacity 200ms ease-in-out, transform 200ms ease-in-out;
+}
+
+.secondary-logo.collapsed {
+  height: 34px;
+  margin: 0 auto;
+  transform: translateX(0);
+}
+
+/* Ensure very small sidebars still show a constrained logo */
+@media (max-width: 480px) {
+  .secondary-logo {
+    height: 28px;
+    max-height: 120vh;
+  }
+}

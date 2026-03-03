@@ -35,6 +35,8 @@ export class SideNavbarComponent {
   username!: string;
   logo = environment.COMPANY_LOGO_SRC;
   companyText = environment.COMPANY_LOGO_TEXT;
+  secondaryLogo = environment.SECONDARY_LOGO_SRC;
+  secondaryLogoUrl: string | null = null;
 
   menuItems: any[] = [];
   expandedMenus: Set<string> = new Set();
@@ -61,6 +63,14 @@ export class SideNavbarComponent {
         `${userDetails?.firstName} ${userDetails?.lastName}`.trim() || 'user';
     }
     this.loadSidenavConfig();
+    // normalize secondary logo URL so it works with different asset roots
+    if (this.secondaryLogo) {
+      this.secondaryLogoUrl = this.secondaryLogo.startsWith('/')
+        ? this.secondaryLogo
+        : '/' + this.secondaryLogo;
+      // quick debug log to help verify path at runtime
+      console.log('SideNavbar secondaryLogoUrl =', this.secondaryLogoUrl);
+    }
   }
   async logout(): Promise<void> {
     await this.keycloakService.logout(window.location.origin);
