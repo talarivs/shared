@@ -1,9 +1,11 @@
-<div *ngIf="isFourStackedLayout; else defaultToggleLayout" class="toggle-button-group is-four-stacked" style="margin-top: -15px;">
-  <button *ngIf="topOption" class="toggle-btn top-btn" [class.active]="isActive(topOption)" (click)="onToggle(topOption)">
-    {{ topOption.label }}
-  </button>
+<div *ngIf="isSpecialSplitLayout; else defaultToggleLayout" class="toggle-button-group is-special-split" style="margin-top: -15px;">
+  <div class="toggle-top-subgroup" [style.grid-template-columns]="'repeat(' + topOptions.length + ', minmax(0, 1fr))'">
+    <button *ngFor="let option of topOptions" class="toggle-btn" [class.active]="isActive(option)" (click)="onToggle(option)">
+      {{ option.label }}
+    </button>
+  </div>
 
-  <div class="toggle-subgroup">
+  <div class="toggle-subgroup" [style.grid-template-columns]="'repeat(' + bottomOptions.length + ', minmax(0, 1fr))'">
     <button *ngFor="let option of bottomOptions" class="toggle-btn" [class.active]="isActive(option)" (click)="onToggle(option)">
       {{ option.label }}
     </button>
@@ -11,7 +13,7 @@
 </div>
 
 <ng-template #defaultToggleLayout>
-  <div class="toggle-button-group" style="margin-top: -15px;" [class.is-two]="options.length === 2" [class.is-three]="options.length === 3">
+  <div class="toggle-button-group" style="margin-top: -15px;" [style.grid-template-columns]="'repeat(' + displayOptions.length + ', minmax(0, 1fr))'">
     <button *ngFor="let option of displayOptions" class="toggle-btn" [class.active]="isActive(option)" (click)="onToggle(option)">
       {{ option.label }}
     </button>

@@ -417,7 +417,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
         {
           type: 'value',
           name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
-          min: config.rightAxisMin ?? 0,
+          min: config.rightAxisMin ?? 40,
           max: config.rightAxisMax ?? 100,
           axisLabel: { formatter: `{value}${lineSuffix}` },
           splitLine: { show: false },

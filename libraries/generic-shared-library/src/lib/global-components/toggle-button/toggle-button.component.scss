@@ -30,20 +30,13 @@
   margin: 0;
 }
 
-.toggle-button-group.is-three .toggle-btn:first-child {
-  grid-column: 1 / -1;
-  font-weight: 600;
-}
-
-.toggle-button-group.is-four-stacked {
+.toggle-button-group.is-special-split {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.toggle-button-group.is-four-stacked .top-btn {
-  font-weight: 600;
-  border-left: 0;
-  border-right: 0;
-  border-top: 0;
+.toggle-top-subgroup {
+  display: grid;
+  gap: 0;
 }
 
 .toggle-subgroup {
@@ -53,12 +46,12 @@
   background: transparent;
 }
 
-.toggle-button-group:not(.is-four-stacked) .toggle-btn {
+.toggle-button-group .toggle-btn {
   border-top: 0;
   border-left: 0;
 }
 
-.toggle-button-group:not(.is-four-stacked) .toggle-btn:nth-child(2n + 1) {
+.toggle-button-group .toggle-btn:first-child {
   border-left: 1px solid var(--toggle-border);
 }
 
@@ -68,6 +61,15 @@
 }
 
 .toggle-subgroup .toggle-btn:first-child {
+  border-left: 1px solid var(--toggle-border);
+}
+
+.toggle-top-subgroup .toggle-btn {
+  border-top: 0;
+  border-left: 0;
+}
+
+.toggle-top-subgroup .toggle-btn:first-child {
   border-left: 1px solid var(--toggle-border);
 }
 

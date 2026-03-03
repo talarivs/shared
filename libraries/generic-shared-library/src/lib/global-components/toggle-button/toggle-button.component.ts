@@ -17,9 +17,9 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
 
   options: ToggleOption[] = [];
   displayOptions: ToggleOption[] = [];
-  topOption: ToggleOption | null = null;
+  topOptions: ToggleOption[] = [];
   bottomOptions: ToggleOption[] = [];
-  isFourStackedLayout = false;
+  isSpecialSplitLayout = false;
   activeRoute = '';
   private sub = new Subscription();
 
@@ -60,18 +60,63 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
   }
 
   private configureLayout(options: ToggleOption[]): void {
-    if (options.length === 4) {
-      this.isFourStackedLayout = true;
-      this.topOption = options[0] || null;
-      this.bottomOptions = options.slice(1);
+    const indexedOptions = options.map((option, index) => ({ option, index }));
+    const bottomPriorityOptions = indexedOptions
+      .filter((o) => this.isBottomPriorityLabel(o.option?.label))
+      .map((o) => o.option)
+      .sort((a, b) => this.getBottomPriorityOrder(a.label) - this.getBottomPriorityOrder(b.label));
+    const topRowOptions = indexedOptions
+      .filter((o) => !this.isBottomPriorityLabel(o.option?.label))
+      .sort((a, b) => this.compareByFixedPosition(a.option, b.option, a.index, b.index))
+      .map((o) => o.option);
+
+    if (bottomPriorityOptions.length > 0 && topRowOptions.length > 0) {
+      this.isSpecialSplitLayout = true;
+      this.topOptions = topRowOptions;
+      this.bottomOptions = bottomPriorityOptions;
       this.displayOptions = [];
       return;
     }
 
-    this.isFourStackedLayout = false;
-    this.topOption = null;
+    this.isSpecialSplitLayout = false;
+    this.topOptions = topRowOptions;
     this.bottomOptions = [];
-    this.displayOptions = this.getDisplayOptions(options);
+    this.displayOptions = this.getDisplayOptions(topRowOptions);
+  }
+
+  private isBottomPriorityLabel(label: string): boolean {
+    const normalized = String(label || '').trim();
+    return normalized === '$' || normalized === '$+%';
+  }
+
+  private getBottomPriorityOrder(label: string): number {
+    const normalized = String(label || '').trim();
+    if (normalized === '$') return 0;
+    if (normalized === '$+%') return 1;
+    return 99;
+  }
+
+  private compareByFixedPosition(
+    left: ToggleOption,
+    right: ToggleOption,
+    leftIndex: number,
+    rightIndex: number
+  ): number {
+    const leftRank = this.getLeftPriorityRank(left?.label);
+    const rightRank = this.getLeftPriorityRank(right?.label);
+
+    if (leftRank !== rightRank) {
+      return leftRank - rightRank;
+    }
+
+    return leftIndex - rightIndex;
+  }
+
+  private getLeftPriorityRank(label: string): number {
+    const normalized = String(label || '').toLowerCase().trim();
+    if (normalized.includes('overview')) return 0;
+    if (normalized.includes('quarterly')) return 1;
+    return 10;
   }
 
   private getDisplayOptions(options: ToggleOption[]): ToggleOption[] {

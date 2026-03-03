@@ -676,6 +676,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
                 show: true,
                 formatter: '{value}%',
               },
+              min: config.rightAxisMin ?? 40,
               max: 100,
             },
           ]
