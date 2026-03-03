@@ -116,6 +116,9 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
     const normalized = String(label || '').toLowerCase().trim();
     if (normalized.includes('overview')) return 0;
     if (normalized.includes('quarterly')) return 1;
+    if (normalized.includes('by region')) return 2;
+    if (normalized.includes('by segment')) return 3;
+    if (normalized.includes('by engine model')) return 4;
     return 10;
   }
 

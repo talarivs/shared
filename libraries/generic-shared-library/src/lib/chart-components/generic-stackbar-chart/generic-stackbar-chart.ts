@@ -729,6 +729,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         return;
       }
 
+      if (
+        params?.componentType === 'xAxis' &&
+        (this.data?.chartConfig?.syncXaxisLabels ?? true)
+      ) {
+        this.handleXAxisLabelClick(params);
+        return;
+      }
+
       console.log('2334 params 1', params);
       this.updateFilterSelection(params);
     });
@@ -1049,6 +1057,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected updateXAxisFiltersFromSelectedCategories(): void {
     const enableQtr = !!this.data?.chartConfig?.enableQuarterYearAxis;
     const listener = this.data?.filterListener || this.data?.filterListner;
+    const seriesKey = this.data?.seriesKey || 'segment';
+    const legendSeriesValues = this.currentlySelectedIndices
+      .map((i: number) => this.allSeriesNames[i])
+      .filter(Boolean);
 
     if (!this.selectedCategories?.length) {
       const keysToClear = enableQtr ? ['year', 'qtr'] : ['year'];
@@ -1072,10 +1084,15 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     }
 
     if (!enableQtr) {
-      const payload = {
+      const payload: any = {
         year: yearValues.length === 1 ? yearValues[0] : yearValues,
       };
-      const cfg = { ...this.data, filterKey: ['year'] };
+      const cfg: any = { ...this.data, filterKey: ['year'] };
+      if (legendSeriesValues.length > 0) {
+        payload[seriesKey] =
+          legendSeriesValues.length === 1 ? legendSeriesValues[0] : legendSeriesValues;
+        cfg.filterKey = [seriesKey, 'year'];
+      }
       this.chartFilterHandler.updateFilterSelection(cfg, payload);
       return;
     }
@@ -1088,12 +1105,17 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const payload = {
+    const payload: any = {
       year: yearValues.length === 1 ? yearValues[0] : yearValues,
       qtr: qtrValues.length === 1 ? qtrValues[0] : qtrValues,
     };
 
-    const cfg = { ...this.data, filterKey: ['year', 'qtr'] };
+    const cfg: any = { ...this.data, filterKey: ['year', 'qtr'] };
+    if (legendSeriesValues.length > 0) {
+      payload[seriesKey] =
+        legendSeriesValues.length === 1 ? legendSeriesValues[0] : legendSeriesValues;
+      cfg.filterKey = [seriesKey, 'year', 'qtr'];
+    }
     this.chartFilterHandler.updateFilterSelection(cfg, payload);
   }
 
