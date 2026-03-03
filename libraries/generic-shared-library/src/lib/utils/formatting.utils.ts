@@ -105,3 +105,31 @@ export function oneDecimalWithCommas(value: number | string): string {
     maximumFractionDigits: 1,
   });
 }
+
+// ============ WRAPPER UTILITIES ============
+
+export function roundOff(value: any, decimals: number = 0): string {
+  if (value === null || value === undefined || value === '') return '-';
+  const num = Number(value);
+  if (isNaN(num)) return '-';
+  return num.toFixed(decimals);
+}
+
+export function wrapWithPrefixSuffix(
+  formattedValue: string,
+  prefix: string = '',
+  suffix: string = ''
+): string {
+  if (formattedValue === '-' || formattedValue === '') return formattedValue;
+  return `${prefix}${formattedValue}${suffix}`;
+}
+
+export function capitalizeKey(key: string): string {
+  if (!key) return '';
+  let result = key.replace(/([a-z])([A-Z])/g, '$1 $2');
+  result = result.replace(/[_-]/g, ' ');
+  return result
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}

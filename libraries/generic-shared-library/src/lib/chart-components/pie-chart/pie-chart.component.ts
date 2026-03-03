@@ -1,8 +1,12 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { Subject, Subscription, of } from 'rxjs';
+import { takeUntil, switchMap } from 'rxjs/operators';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-pie-chart',
@@ -17,22 +21,52 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected configService = inject(ConfigService);
   protected globalFilterService = inject(GlobalFilterService);
   protected chartFilterHandler = inject(ChartFilterHandlerService);
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
+  protected unSubscribe$: Subject<void> = new Subject();
+  protected filterSub?: Subscription;
 
-  constructor() {
-    this.globalFilterService.filter$.subscribe((filters) => {
-      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
-        if (Object.keys(filters).length !== 0) {
-          this.loadAndRenderChart(filters);
-        }
-      }
+  constructor() {}
+
+  ngAfterViewInit(): void {
+    this.loadAndRenderChart()?.subscribe({
+      next: (res: any) => {
+        if (!res) return;
+        this.renderChart(res?.data);
+        this.addResizeListener();
+      },
+      error: () => {
+        this.myChart.showLoading();
+      },
+    });
+
+    this.filterSub = this.globalFilterService.filter$
+      .pipe(
+        takeUntil(this.unSubscribe$),
+        switchMap((filters) => {
+          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+            return of(null);
+          }
+          return this.loadAndRenderChart(filters) || of(null);
+        }),
+      )
+      .subscribe({
+        next: (res: any) => {
+          if (!res) return;
+          this.renderChart(res?.data);
+          this.addResizeListener();
+        },
+        error: () => {
+          this.myChart.showLoading();
+        },
+      });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
     });
   }
 
-  ngAfterViewInit(): void {
-    this.loadAndRenderChart();
-  }
-
-  protected loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): any {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -42,15 +76,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
-      next: (res) => {
-        this.renderChart(res?.data);
-        this.addResizeListener();
-      },
-      error: () => {
-        this.myChart.showLoading();
-      },
-    });
+    return this.configService.getConfig(this.data.apiUrl, this.data, filters);
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
@@ -60,7 +86,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
-        formatter: '{a} <br/>{b} : {c} ({d}%)',
+        appendToBody: true,
+        formatter: buildConfigurableTooltipFormatter(this.data?.chartConfig?.tooltip) || '{a} <br/>{b} : {c} ({d}%)',
       },
       legend: {
         orient: 'vertical',
@@ -107,6 +134,10 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
+    this.filterSub?.unsubscribe();
+    this.unSubscribe$.next();
+    this.unSubscribe$.complete();
     window.removeEventListener('resize', this.resizeHandler);
     this.myChart?.dispose();
   }

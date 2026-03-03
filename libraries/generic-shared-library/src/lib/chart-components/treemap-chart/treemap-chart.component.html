@@ -38,7 +38,7 @@
 
   <div class="card-body">
     <div [class.hidden]="hasError" >
-  <div [id]="data.widgetId" style="height: 455px;"></div>
+  <div [id]="data.widgetId" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'" style="width: 100%"></div>
 </div>
 
   </div>
