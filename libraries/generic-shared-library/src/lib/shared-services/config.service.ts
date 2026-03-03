@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, shareReplay, finalize } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 
@@ -9,6 +9,8 @@ import { environment } from '../../../../../../../projects/my-app/src/environmen
 })
 export class ConfigService {
   protected router = inject(Router);
+  // simple in-memory map to deduplicate identical concurrent requests
+  protected inProgressRequests: Map<string, Observable<any>> = new Map();
 
   constructor(protected http: HttpClient) {}
 
@@ -251,11 +253,23 @@ export class ConfigService {
     // Determine HTTP Method
     const requestMethod = method || data?.method || 'post';
 
-    return (
+    const dedupKey = `${requestMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
+    if (this.inProgressRequests.has(dedupKey)) {
+      return this.inProgressRequests.get(dedupKey)!;
+    }
+
+    const req$ = (
       requestMethod === 'post'
         ? this.http.post<any>(url, payload, { params: queryParams })
-        : this.http.get(url, { params: queryParams })
-    ).pipe(map((res) => this.unwrapResponse(res)));
+        : this.http.get<any>(url, { params: queryParams })
+    ).pipe(
+      map((res) => this.unwrapResponse(res)),
+      shareReplay({ bufferSize: 1, refCount: true }),
+      finalize(() => this.inProgressRequests.delete(dedupKey)),
+    );
+
+    this.inProgressRequests.set(dedupKey, req$);
+    return req$;
   }
 
   createPayload(
@@ -414,7 +428,19 @@ export class ConfigService {
       const path = url.startsWith('/') ? url : `/${url}`;
       url = `${baseUrl}${path}`;
     }
-    return this.http.post(url, payload).pipe(map((res) => this.unwrapResponse(res)));
+    const dedupKey = `DROPDOWN|${url}|${JSON.stringify(payload)}`;
+    if (this.inProgressRequests.has(dedupKey)) {
+      return this.inProgressRequests.get(dedupKey)!;
+    }
+
+    const req$ = this.http.post<any>(url, payload).pipe(
+      map((res) => this.unwrapResponse(res)),
+      shareReplay({ bufferSize: 1, refCount: true }),
+      finalize(() => this.inProgressRequests.delete(dedupKey)),
+    );
+
+    this.inProgressRequests.set(dedupKey, req$);
+    return req$;
   }
 
   protected unwrapResponse(response: any): any {
