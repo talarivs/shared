@@ -6,11 +6,11 @@
 
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
+  gap: 0;
   border: 1px solid var(--toggle-border);
   border-radius: 6px;
   overflow: hidden;
-  background: var(--toggle-border);
+  background: transparent;
   width: min(100%, 420px);
   margin-bottom: 16px;
 }
@@ -26,11 +26,49 @@
   cursor: pointer;
   text-align: center;
   transition: background-color 0.2s ease, color 0.2s ease;
+  border: 1px solid var(--toggle-border);
+  margin: 0;
 }
 
 .toggle-button-group.is-three .toggle-btn:first-child {
   grid-column: 1 / -1;
   font-weight: 600;
+}
+
+.toggle-button-group.is-four-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.toggle-button-group.is-four-stacked .top-btn {
+  font-weight: 600;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+
+.toggle-subgroup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  background: transparent;
+}
+
+.toggle-button-group:not(.is-four-stacked) .toggle-btn {
+  border-top: 0;
+  border-left: 0;
+}
+
+.toggle-button-group:not(.is-four-stacked) .toggle-btn:nth-child(2n + 1) {
+  border-left: 1px solid var(--toggle-border);
+}
+
+.toggle-subgroup .toggle-btn {
+  border-top: 0;
+  border-left: 0;
+}
+
+.toggle-subgroup .toggle-btn:first-child {
+  border-left: 1px solid var(--toggle-border);
 }
 
 .toggle-btn.active {

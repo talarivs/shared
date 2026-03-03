@@ -4,6 +4,7 @@
   margin: 0 0px 0px 0;
   // min-width: 230px;
 }
+
 .search-wrapper {
   display: flex;
   align-items: center;
@@ -32,6 +33,7 @@
   font-weight: 600;
   margin-bottom: 2px;
   padding-left: 4px;
+  text-align: center;
   padding-bottom: 4px;
 }
 
@@ -39,34 +41,39 @@
   min-width: var(--dropdown-width, 230px) !important;
   width: var(--dropdown-width, 230px) !important;
 }
+
 // ::ng-deep .ng-select .ng-select-container {
-  // width: 180px !important;
-  // max-width: 600px !important;
-  // min-width: 180px !important;
+// width: 180px !important;
+// max-width: 600px !important;
+// min-width: 180px !important;
 // }
 
 ::ng-deep .ng-select.ng-select-multiple .ng-select-container .ng-value-container {
   flex-wrap: nowrap !important;
 }
+
 ::ng-deep .ng-select-container {
- display: flex;
+  display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  width: 180px; 
-  height: 36px; 
+  width: 180px;
+  height: 36px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  padding-right: 40px; 
+  padding-right: 40px;
   box-sizing: border-box;
 }
+
 .searchInput {
   padding: 2px;
   // color: #212529;
 }
+
 .custom-multi-label-wrapper {
   display: flex;
 }
+
 .custom-option {
   padding-top: 10px;
 }

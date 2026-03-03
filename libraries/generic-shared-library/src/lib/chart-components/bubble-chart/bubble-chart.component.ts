@@ -20,6 +20,8 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   ) {
     this.globalFilterService.filter$.subscribe((filters: any) => {
       if (filters && Object.keys(filters).length !== 0) {
+        // Legend sync payloads are not request filters.
+        if (filters?.legendSync) return;
         this.loadAndRenderChart(filters);
       }
     });
@@ -90,8 +92,8 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           return `<b>${params.data[3]}</b><br/>Margin: $${params.data[0].toFixed(2)}M<br/>Sales: $${params.data[2].toFixed(2)}M`;
         }
       },
-      xAxis: { name: 'Margin (M)', scale: true, splitLine: { show: true } },
-      yAxis: { name: 'Margin %', scale: true, splitLine: { show: true } },
+      xAxis: { name: 'Margin (M)', scale: true, splitLine: { show: false } },
+      yAxis: { name: 'Margin %', scale: true, splitLine: { show: false } },
       series: [{
         type: 'scatter',
         data: points,
@@ -107,7 +109,14 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           show: true,
           formatter: (p: any) => p.data[3],
           position: 'right'
-        }
+        },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          label: { show: true, formatter: '65%', color: '#6b7280' },
+          lineStyle: { type: 'dashed', color: '#6b7280', width: 1 },
+          data: [{ yAxis: 65 }],
+        },
       }]
     };
 

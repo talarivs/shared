@@ -412,7 +412,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
           name: config.leftAxisName || `Sales ($${barSuffix})`,
           min: 0,
           axisLabel: { formatter: `{value}${barSuffix}` },
-          splitLine: { lineStyle: { color: '#d1d5db' } },
+          splitLine: { show: false },
         },
         {
           type: 'value',

@@ -89,6 +89,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
     if (!this.data?.apiUrl) {
       this.myChart.hideLoading();
+      this.showNoDataMessage();
       console.warn('No data or apiUrl provided for widget:', this.data?.widgetId);
       return;
     }
@@ -100,7 +101,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
       },
       error: (err) => {
         console.error(`[MbarMline] API error for ${this.data?.widgetId}:`, err);
-        this.myChart.hideLoading();
+        this.showNoDataMessage();
       },
     });
 
@@ -109,13 +110,17 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
   private initChart(chartData: any): void {
     if (!chartData) {
-      this.myChart?.hideLoading();
+      this.showNoDataMessage();
       return;
     }
 
     const config = this.data?.chartConfig || {};
     const normalized = this.normalizeInput(chartData);
     this.metaInfo = normalized.metaInfo;
+    if (!this.hasRenderableData(normalized)) {
+      this.showNoDataMessage();
+      return;
+    }
 
     const barMetric = this.data?.barValueField || config.barValueField || 'gross_value';
     const rawLineMetric = this.data?.lineValueField ?? config.lineValueField ?? 'percentage';
@@ -292,6 +297,10 @@ export class MbarMline implements AfterViewInit, OnDestroy {
         data: dataPoints,
       };
     });
+    if (!series.length) {
+      this.showNoDataMessage();
+      return;
+    }
 
     const option: echarts.EChartsCoreOption = {
       tooltip: {
@@ -370,7 +379,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
           name: config.leftAxisName || `Sales ($${barSuffix})`,
           min: 0,
           axisLabel: { formatter: `{value}${barSuffix}` },
-          splitLine: { lineStyle: { color: '#d1d5db' } },
+          splitLine: { show: false },
         },
         {
           type: 'value',
@@ -388,6 +397,52 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();
     this.setupChartClickEvent();
+  }
+
+  private hasRenderableData(normalized: NormalizedInputResult): boolean {
+    if (!Array.isArray(normalized.categories) || normalized.categories.length === 0) {
+      return false;
+    }
+
+    return Object.values(normalized.recordsByCategory || {}).some(
+      (rows: any[]) => Array.isArray(rows) && rows.length > 0,
+    );
+  }
+
+  private showNoDataMessage(): void {
+    if (!this.myChart) return;
+
+    const config = this.data?.chartConfig || {};
+    const noDataText = String(
+      this.data?.noDataText || config.noDataText || 'No data is available. Please try changing filters.',
+    );
+
+    this.myChart.off('click');
+    this.myChart.clear();
+    this.myChart.setOption(
+      {
+        animation: false,
+        xAxis: { show: false, type: 'category', data: [] },
+        yAxis: { show: false, type: 'value' },
+        series: [],
+        graphic: {
+          type: 'text',
+          left: 'center',
+          top: 'middle',
+          silent: true,
+          style: {
+            text: noDataText,
+            fill: config.noDataTextColor || '#6b7280',
+            fontSize: Number(config.noDataFontSize ?? 14),
+            fontWeight: config.noDataFontWeight || 500,
+            textAlign: 'center',
+            textVerticalAlign: 'middle',
+          },
+        },
+      },
+      true,
+    );
+    this.myChart.hideLoading();
   }
 
   private setupChartClickEvent(): void {

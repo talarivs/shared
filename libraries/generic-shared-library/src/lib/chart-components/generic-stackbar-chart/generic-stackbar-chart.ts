@@ -113,6 +113,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected addKeyboardListeners(): void {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
   }
 
   protected handleKeyDown = (event: KeyboardEvent): void => {
@@ -125,6 +126,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (event.key === 'Control') {
       this.isCtrlPressed = false;
     }
+  };
+
+  protected handleWindowBlur = (): void => {
+    this.isCtrlPressed = false;
   };
 
   protected loadAndRenderChart(filters?: any): void {
@@ -651,6 +656,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
               type: 'value',
               name: 'Sales',
               position: 'left',
+              splitLine: {
+                show: false,
+              },
               axisLabel: {
                 show: showYAxisLabels,
                 formatter: stackType === 'percentage' ? '{value}%' : undefined,
@@ -661,6 +669,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
               type: 'value',
               name: 'Gross Margin %',
               position: 'right',
+              splitLine: {
+                show: false,
+              },
               axisLabel: {
                 show: true,
                 formatter: '{value}%',
@@ -670,6 +681,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           ]
         : {
             type: 'value',
+            splitLine: {
+              show: false,
+            },
             axisLabel: {
               show: showYAxisLabels,
               formatter: stackType === 'percentage' ? '{value}%' : undefined,
@@ -690,6 +704,30 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      // Legend clicks are handled exclusively by `legendselectchanged`.
+      if (params?.componentType === 'legend') {
+        const nativeEvent = params?.event?.event;
+        nativeEvent?.preventDefault?.();
+        nativeEvent?.stopPropagation?.();
+        return;
+      }
+
+      // Ignore non-data clicks to avoid accidental filter payloads.
+      if (
+        params?.componentType !== 'series' &&
+        params?.componentType !== 'xAxis'
+      ) {
+        return;
+      }
+
+      // Ignore non-datapoint series events (legend interaction can surface here).
+      if (
+        params?.componentType === 'series' &&
+        !Number.isInteger(params?.dataIndex)
+      ) {
+        return;
+      }
+
       console.log('2334 params 1', params);
       this.updateFilterSelection(params);
     });
@@ -698,6 +736,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupLegendClickEvent(): void {
     this.myChart.off('legendselectchanged');
     this.myChart.on('legendselectchanged', (params: any) => {
+      const nativeEvent = params?.event?.event;
+      nativeEvent?.preventDefault?.();
+      nativeEvent?.stopPropagation?.();
       console.log('2334 params 2', params);
       this.updateLegendFilterSelection(params);
     });
@@ -1070,6 +1111,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected updateLegendFilterSelection(params: any): void {
     if (this.isInternalLegendChange) return; // Prevent infinite loop
 
+    const nativeEvent = params?.event?.event;
+    nativeEvent?.preventDefault?.();
+    nativeEvent?.stopPropagation?.();
+
     const clickedLegend = params.name;
     if (clickedLegend === 'Total') return;
 
@@ -1078,7 +1123,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (clickedIndex === -1) return;
 
     // Check if Ctrl is pressed (multi-select mode)
-    if (this.isCtrlPressed) {
+    const ctrlPressed = nativeEvent
+      ? !!(nativeEvent.ctrlKey || nativeEvent.metaKey)
+      : this.isCtrlPressed;
+
+    if (ctrlPressed) {
       this.isInternalLegendChange = true;
 
       // Ctrl+Click: Toggle this index in/out of current selection
@@ -1408,6 +1457,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     this.myChart?.dispose();
   }
 }

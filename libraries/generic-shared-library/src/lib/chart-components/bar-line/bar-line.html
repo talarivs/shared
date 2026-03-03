@@ -1,9 +1,5 @@
-<div
-  class="card mb-5"
-  [style.height]="data?.cardHeight"
-  [style.margin-top]="data?.marginTop"
-  [style.margin-bottom]="data?.marginBottom"
->
+<div class="card mb-5" [style.height]="data?.cardHeight" [style.margin-top]="data?.marginTop"
+  [style.margin-bottom]="data?.marginBottom">
   <div class="card-header">
     <div class="card-title d-flex flex-column align-items-center text-center">
       <h4>{{ data?.title }}</h4>
@@ -15,20 +11,14 @@
     </div>
   </div>
 
-  <div
-    class="card-body"
-    [style.height]="
+  <div class="card-body" [style.height]="
       data?.containerHeight ||
       data?.height ||
       data?.chartConfig?.containerHeight ||
       data?.chartConfig?.height ||
       '500px'
-    "
-  >
-    <div
-      [id]="data?.widgetId || ''"
-      [style.height]="data?.chartHeight || data?.chartConfig?.chartHeight || '100%'"
-      style="width: 100%;"
-    ></div>
+    ">
+    <div [id]="data?.widgetId || ''" [style.height]="data?.chartHeight || data?.chartConfig?.chartHeight || '100%'"
+      style="width: 100%;"></div>
   </div>
 </div>

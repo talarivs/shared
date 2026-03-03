@@ -1,7 +1,19 @@
-<div class="toggle-button-group" style="margin-top: -15px;" [class.is-two]="options.length === 2"
-  [class.is-three]="options.length === 3" [class.is-four]="options.length === 4">
-  <button *ngFor="let option of displayOptions" class="toggle-btn" [class.active]="isActive(option)"
-    (click)="onToggle(option)">
-    {{ option.label }}
+<div *ngIf="isFourStackedLayout; else defaultToggleLayout" class="toggle-button-group is-four-stacked" style="margin-top: -15px;">
+  <button *ngIf="topOption" class="toggle-btn top-btn" [class.active]="isActive(topOption)" (click)="onToggle(topOption)">
+    {{ topOption.label }}
   </button>
+
+  <div class="toggle-subgroup">
+    <button *ngFor="let option of bottomOptions" class="toggle-btn" [class.active]="isActive(option)" (click)="onToggle(option)">
+      {{ option.label }}
+    </button>
+  </div>
 </div>
+
+<ng-template #defaultToggleLayout>
+  <div class="toggle-button-group" style="margin-top: -15px;" [class.is-two]="options.length === 2" [class.is-three]="options.length === 3">
+    <button *ngFor="let option of displayOptions" class="toggle-btn" [class.active]="isActive(option)" (click)="onToggle(option)">
+      {{ option.label }}
+    </button>
+  </div>
+</ng-template>

@@ -1,71 +1,3 @@
-// import { Component, Input, OnInit } from '@angular/core';
-// import { CommonModule } from '@angular/common';
-// import { Router } from '@angular/router';
-
-// /**
-//  * Generic Toggle Button Component
-//  *
-//  * Renders a set of toggle buttons from JSON config.
-//  * Clicking a button navigates to the configured route.
-//  *
-//  * Usage in dashboard JSON:
-//  * {
-//  *   "widgetId": "view-toggle",
-//  *   "type": "toggle-button",
-//  *   "title": "",
-//  *   "class": "col-12",
-//  *   "options": [
-//  *     { "label": "Unit View",    "route": "/detailed_view" },
-//  *     { "label": "Dollar View",  "route": "/yearly-detailed-dollar-view" }
-//  *   ]
-//  * }
-//  */
-// @Component({
-//   selector: 'app-toggle-button',
-//   standalone: true,
-//   imports: [CommonModule],
-//   templateUrl: './toggle-button.component.html',
-//   styleUrl: './toggle-button.component.scss',
-// })
-// export class ToggleButtonComponent implements OnInit {
-//   @Input() data!: any;
-
-//   options: { label: string; route: string; Default: boolean }[] = [];
-//   activeRoute = '';
-
-//   constructor(private router: Router) { }
-
-//   ngOnInit(): void {
-//     this.options = this.data?.options || [];
-//     this.activeRoute = this.router.url.split('?')[0];
-
-//     console.log(" ghjk this.options", this.options);
-//     console.log(" ghjk this.activeRoute", this.activeRoute);
-//     const defaultOption = this.options.find(opt => opt.Default);
-//     if (defaultOption && !this.activeRoute) {
-//       console.log("defaultOption", defaultOption)
-//       this.router.navigateByUrl(defaultOption.route);
-//     }
-
-//   }
-
-//   isActive(option: { label: string; route: string }): boolean {
-//     return this.activeRoute === option.route;
-//   }
-
-//   onToggle(option: { label: string; route: string }): void {
-//     const defaultOption = this.options.find(opt => opt.Default);
-//     if (defaultOption && !this.activeRoute) {
-//       console.log("defaultOption", defaultOption)
-//       this.router.navigateByUrl(defaultOption.route);
-//     }
-//     if (this.isActive(option)) return; // already on this view
-//     this.router.navigateByUrl(option.route);
-//   }
-// }
-
-
-
 import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
@@ -85,6 +17,9 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
 
   options: ToggleOption[] = [];
   displayOptions: ToggleOption[] = [];
+  topOption: ToggleOption | null = null;
+  bottomOptions: ToggleOption[] = [];
+  isFourStackedLayout = false;
   activeRoute = '';
   private sub = new Subscription();
 
@@ -92,7 +27,7 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.options = this.data?.options || [];
-    this.displayOptions = this.getDisplayOptions(this.options);
+    this.configureLayout(this.options);
     this.activeRoute = this.router.url.split('?')[0];
 
     // keep activeRoute updated on navigation
@@ -124,21 +59,22 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
     this.router.navigateByUrl(option.route);
   }
 
+  private configureLayout(options: ToggleOption[]): void {
+    if (options.length === 4) {
+      this.isFourStackedLayout = true;
+      this.topOption = options[0] || null;
+      this.bottomOptions = options.slice(1);
+      this.displayOptions = [];
+      return;
+    }
+
+    this.isFourStackedLayout = false;
+    this.topOption = null;
+    this.bottomOptions = [];
+    this.displayOptions = this.getDisplayOptions(options);
+  }
+
   private getDisplayOptions(options: ToggleOption[]): ToggleOption[] {
-    if (options.length !== 4) {
-      return options;
-    }
-
-    // For 4-option layouts, keep "$" style toggles together in row 1
-    // (e.g. "$" + "$+%", or "$" + "$+&"), and the remaining 2 in row 2.
-    const moneyOptions = options.filter(option => option.label?.includes('$'));
-    if (moneyOptions.length !== 2) {
-      return options;
-    }
-
-    const remainingOptions = options.filter(option => !moneyOptions.includes(option));
-
-    return [...moneyOptions, ...remainingOptions];
+    return options;
   }
 }
-
