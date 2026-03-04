@@ -9,7 +9,7 @@
     </div>
    
     <div class="d-flex align-items-center gap-3">
-       <div style="font-weight: 500;">Welcome, {{ username }} </div>
+      <div style="font-weight: 500;">Welcome, {{ username }} </div>
         <div class="vl hidden lg:block mt-2"></div>
       <button mat-icon-button (click)="logout()" title="Logout" class="text-black" style="color: white;">
         <mat-icon>logout</mat-icon>
@@ -23,7 +23,7 @@
   <mat-sidenav-container class="flex-1 h-full">
     <!-- Sidebar -->
     <mat-sidenav #sidenav [mode]="'side'" [opened]="true"
-      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(100vh - 40px); background-color: #000000ec;
+      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(100vh - 40px); background-color: #000000;
          box-shadow: 4px 0 10px rgba(0, 0, 0, 0.2); z-index: 1000;" [style.width.%]="isCollapsed ? 5 : 16">
       <div class="flex items-center justify-between px-3 pt-3">
         <button mat-icon-button (click)="toggleSidebar()" style="color: white;" class="">
@@ -43,6 +43,7 @@
       <div class="sidenav-footer" *ngIf="secondaryLogoUrl">
         <img [src]="secondaryLogoUrl" alt="Secondary Logo" class="secondary-logo" [ngClass]="{'collapsed': isCollapsed}" />
       </div>
+      
     </mat-sidenav>
 
     <!-- Main Content -->
