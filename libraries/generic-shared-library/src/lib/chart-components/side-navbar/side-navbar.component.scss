@@ -5,22 +5,33 @@
 }
 
 .custom-toolbar-shadow {
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); 
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
 }
+
 .sidenav {
   border-radius: 0;
+  overflow: hidden !important;
 }
-::ng-deep  .mdc-list {
-    padding:0 !important;
+
+/* Remove extra trailing scrollbar inside Material sidenav container */
+::ng-deep .sidenav .mat-drawer-inner-container {
+  overflow: hidden !important;
 }
+
+::ng-deep .mdc-list {
+  padding: 0 !important;
+}
+
 .menu-button {
   transition: 300ms ease-in-out;
   transform: rotate(0deg);
 }
+
 .vl {
   border-left: 2px solid white;
   height: 2rem;
 }
+
 .menu-button.rotated {
   transform: rotate(180deg);
 }
@@ -29,8 +40,9 @@ button {
   background: transparent;
   border: none;
 }
-.mdc-list-item:hover::before  {
-  background-color: transparent ;
+
+.mdc-list-item:hover::before {
+  background-color: transparent;
   color: white;
 }
 
@@ -96,7 +108,7 @@ button {
   object-fit: contain;
   margin-right: 0.5rem;
   border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 @media (max-width: 600px) {
@@ -109,8 +121,8 @@ button {
 /* bottom-left secondary logo (sits inside sidenav) */
 .sidenav-footer {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
+  bottom: 30px;
+  left: 7px;
   right: 12px;
   display: flex;
   align-items: center;
@@ -122,7 +134,7 @@ button {
 .secondary-logo {
   /* expanded size (when sidenav is open) */
   width: 220px;
-  max-width: calc(100% );
+  max-width: calc(100%);
   height: auto;
   max-height: 32vh;
   object-fit: contain;
@@ -142,6 +154,7 @@ button {
     width: 180px;
     max-width: calc(100% - 24px);
   }
+
   .secondary-logo.collapsed {
     width: 48px;
     max-width: 48px;
