@@ -526,6 +526,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (this.myChart) {
       this.myChart.setOption(option, true);
       this.myChart.hideLoading();
+      // Re-apply any active visual selection so state survives a data reload
+      if (this.currentlySelectedIndices.length > 0) {
+        this.selectLegendsByIndices(this.currentlySelectedIndices);
+      } else if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      }
       this.setupChartClickEvent();
       this.setupLegendClickEvent();
     }
@@ -535,8 +541,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       console.log('2334 params 1', params);
-      if (params.componentType === 'xAxis' && this.data?.enableLabelClick) {
-        this.chartFilterHandler.handleLabelClick(this.data, params);
+      if (params.componentType === 'xAxis') {
+        if (this.data?.enableLabelClick) {
+          // Use visual category-highlight path (broadcasts isCategoryFilter legendSync)
+          this.handleXAxisLabelClick(params);
+        }
       } else {
         this.updateFilterSelection(params);
       }
@@ -546,11 +555,17 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupLegendClickEvent(): void {
     this.myChart.off('legendselectchanged');
     this.myChart.on('legendselectchanged', (params: any) => {
-      console.log('2334 params 2', params);
+      if (this.isInternalLegendChange) return;
       if (this.data?.enableLegendClick) {
-        this.chartFilterHandler.handleLegendClick(this.data, params);
-      } else {
+        // Cross-chart visual sync: isolate clicked series + broadcast to legendListener.
+        // colorSyncEnabled (chartConfig) controls whether sync uses color or name matching.
         this.updateLegendFilterSelection(params);
+      } else {
+        // enableLegendClick: false → block ECharts default toggle, restore legend state
+        this.isInternalLegendChange = true;
+        const action = params.selected[params.name] ? 'legendUnSelect' : 'legendSelect';
+        this.myChart.dispatchAction({ type: action, name: params.name });
+        this.isInternalLegendChange = false;
       }
     });
   }
@@ -777,7 +792,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
    * Broadcast category filter to other widgets using utility.
    */
   protected broadcastCategoryFilter(categories: string[]): void {
-    const listenerConfig = this.data?.filterListener || this.data?.filterListner;
+    // Prefer labelListener (label-specific) over filterListener (generic fallback)
+    const listenerConfig =
+      this.data?.labelListener ||
+      this.data?.labelListner ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
 
     // Build category filter data using utility
     const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
@@ -819,7 +839,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         // Clear legend-based filters if configured
         try {
           const legendListener = this.data?.legendListener || this.data?.legendListner;
-          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+          const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
           const cloned = legendListener
             ? {
                 ...this.data,
@@ -834,7 +854,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         this.broadcastLegendSync(this.currentlySelectedIndices);
         try {
           const legendListener = this.data?.legendListener || this.data?.legendListner;
-          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+          const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
           const cloned = legendListener
             ? {
                 ...this.data,
@@ -868,7 +888,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.broadcastLegendSync([]);
       try {
         const legendListener = this.data?.legendListener || this.data?.legendListner;
-        const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+        const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
         const cloned = legendListener
           ? {
               ...this.data,
@@ -889,7 +909,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     try {
       const legendListener = this.data?.legendListener || this.data?.legendListner;
-      const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
+      const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
       const cloned = legendListener
         ? {
             ...this.data,

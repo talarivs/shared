@@ -73,6 +73,16 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Cross-filtering properties
   protected legendFilterSub!: Subscription;
+  // Stores the last active legendSync filter so it can be re-applied after a data reload
+  protected activeLegendSyncFilter: {
+    sourceWidgetId: string;
+    selectedLegends: string[];
+    selectedIndices: number[];
+    selectedColors: string[];
+    targetWidgetIds: string[];
+    visitedWidgetIds: string[];
+    isCategoryFilter: boolean;
+  } | null = null;
 
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
@@ -573,6 +583,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Handle reset signal (empty legends = show all)
     if (event.selectedLegends.length === 0 && event.selectedIndices.length === 0) {
+      this.activeLegendSyncFilter = null;
       this.dataSource = [...this.originalDataSource];
       this.selectedGroupHeaders.clear();
       this.selectedColumnHeaders.clear();
@@ -581,6 +592,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
       return;
     }
+
+    // Store the active filter so it can be re-applied after a data reload
+    this.activeLegendSyncFilter = { ...event, isCategoryFilter: event.isCategoryFilter || false };
 
     // Clear any previous header highlights
     this.selectedGroupHeaders.clear();
@@ -774,6 +788,11 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     );
 
     this.initGroupedHeaders();
+
+    // Re-apply active legendSync filter if data was reloaded while a filter was active
+    if (this.activeLegendSyncFilter) {
+      this.handleExternalLegendFilter(this.activeLegendSyncFilter);
+    }
 
     setTimeout(() => {
       this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex);

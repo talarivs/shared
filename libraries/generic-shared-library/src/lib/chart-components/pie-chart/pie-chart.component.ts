@@ -6,7 +6,9 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
-import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
+import { buildConfigurableTooltipFormatter, buildLegendSelectedState } from '../../utils/chart.utils';
+import { buildLegendSyncData, findIndicesByNames, matchValue, MatchMode } from '../../utils/filter.utils';
+import { getColorsForIndices, findIndicesByColors, ColorConfig } from '../../utils/color.utils';
 
 @Component({
   selector: 'app-pie-chart',
@@ -26,6 +28,10 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected unSubscribe$: Subject<void> = new Subject();
   protected filterSub?: Subscription;
 
+  protected allSliceNames: string[] = [];
+  protected currentlySelectedIndices: number[] = [];
+  protected isInternalLegendChange = false;
+
   constructor() {}
 
   ngAfterViewInit(): void {
@@ -43,10 +49,17 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     this.filterSub = this.globalFilterService.filter$
       .pipe(
         takeUntil(this.unSubscribe$),
-        switchMap((filters) => {
+        switchMap((filters: any) => {
           if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
             return of(null);
           }
+
+          // Handle legendSync (visual dimming) without data reload
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
+            return of(null);
+          }
+
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )
@@ -80,6 +93,9 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
+    // Extract slice names for cross-filtering
+    this.allSliceNames = (chartData || []).map((item) => item.name);
+
     const option = {
       title: {
         left: 'center',
@@ -115,7 +131,13 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       this.myChart.hideLoading();
     }, 1000);
 
+    // Re-apply active visual selection after data reload
+    if (this.currentlySelectedIndices.length > 0) {
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+    }
+
     this.setupChartClickEvent();
+    this.setupLegendClickEvent();
   }
 
   protected addResizeListener(): void {
@@ -125,8 +147,181 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      if (this.data?.enableLabelClick || this.data?.enableLegendClick) {
+        this.handleSliceClick(params.name);
+      }
       this.updateFilterSelection(params);
     });
+  }
+
+  protected setupLegendClickEvent(): void {
+    this.myChart.off('legendselectchanged');
+    this.myChart.on('legendselectchanged', (params: any) => {
+      if (this.isInternalLegendChange) return;
+      if (this.data?.enableLegendClick) {
+        this.handleLegendClick(params);
+      } else {
+        // enableLegendClick: false → block ECharts default toggle
+        this.isInternalLegendChange = true;
+        const action = params.selected[params.name] ? 'legendUnSelect' : 'legendSelect';
+        this.myChart.dispatchAction({ type: action, name: params.name });
+        this.isInternalLegendChange = false;
+      }
+    });
+  }
+
+  protected handleSliceClick(clickedName: string): void {
+    if (!clickedName) return;
+
+    const clickedIndex = this.allSliceNames.indexOf(clickedName);
+    if (clickedIndex === -1) return;
+
+    // Toggle: if already selected, deselect
+    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+      this.broadcastLegendSync([]);
+      this.updateFilterWithLegendKey([]);
+    } else {
+      this.currentlySelectedIndices = [clickedIndex];
+      this.selectLegendsByIndices([clickedIndex]);
+      this.broadcastLegendSync([clickedIndex]);
+      this.updateFilterWithLegendKey([this.allSliceNames[clickedIndex]]);
+    }
+  }
+
+  protected handleLegendClick(params: any): void {
+    const clickedName = params.name;
+    const clickedIndex = this.allSliceNames.indexOf(clickedName);
+    if (clickedIndex === -1) return;
+
+    this.isInternalLegendChange = true;
+
+    // Toggle: if already selected, deselect
+    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+      this.broadcastLegendSync([]);
+      this.updateFilterWithLegendKey([]);
+    } else {
+      this.currentlySelectedIndices = [clickedIndex];
+      this.selectLegendsByIndices([clickedIndex]);
+      this.broadcastLegendSync([clickedIndex]);
+      this.updateFilterWithLegendKey([this.allSliceNames[clickedIndex]]);
+    }
+
+    this.isInternalLegendChange = false;
+  }
+
+  protected broadcastLegendSync(selectedIndices: number[]): void {
+    const listenerConfig =
+      this.data?.legendListener ||
+      this.data?.legendListner ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
+    const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+
+    const filterData = buildLegendSyncData(
+      selectedIndices,
+      this.allSliceNames,
+      this.data.widgetId,
+      listenerConfig,
+      { colorSyncEnabled, selectedColors },
+    );
+
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected getColorsForSelectedIndices(indices: number[]): string[] {
+    const config = this.data?.chartConfig || {};
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    return getColorsForIndices(indices, this.allSliceNames, colorConfig);
+  }
+
+  protected updateFilterWithLegendKey(names: string[]): void {
+    try {
+      const legendListener = this.data?.legendListener || this.data?.legendListner;
+      const legendFilterKey = this.data?.legendKey || this.data?.filterKey;
+      const cloned = legendListener
+        ? {
+            ...this.data,
+            filterListener: legendListener,
+            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+          }
+        : this.data;
+      this.chartFilterHandler.updateFilterSelection(
+        cloned,
+        names.length === 0 ? [] : names.length === 1 ? names[0] : names,
+      );
+    } catch (e) {}
+  }
+
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart || !this.allSliceNames.length) return;
+
+    // Reset if empty selection
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+      return;
+    }
+
+    const useColorSync = filters.colorSyncEnabled && filters.selectedColors?.length > 0;
+    const isNameBasedFilter =
+      !filters.isCategoryFilter &&
+      filters.selectedLegends?.length > 0 &&
+      (!filters.selectedIndices || filters.selectedIndices.length === 0);
+
+    if (useColorSync) {
+      this.syncByColor(filters.selectedColors, filters.sourceWidgetId);
+    } else if (isNameBasedFilter) {
+      this.syncByName(filters.selectedLegends, filters.sourceWidgetId);
+    } else if (filters.selectedLegends?.length > 0) {
+      // Category filter or legend name match
+      this.syncByName(filters.selectedLegends, filters.sourceWidgetId);
+    } else {
+      this.syncByIndex(filters.selectedIndices || [], filters.sourceWidgetId);
+    }
+  }
+
+  protected syncByColor(selectedColors: string[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    const config = this.data?.chartConfig || {};
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    const matchingIndices = findIndicesByColors(selectedColors, this.allSliceNames, colorConfig);
+    this.currentlySelectedIndices = matchingIndices;
+    this.selectLegendsByIndices(matchingIndices);
+  }
+
+  protected syncByName(selectedLegends: string[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    const matchingIndices = findIndicesByNames(this.allSliceNames, selectedLegends);
+    this.currentlySelectedIndices = matchingIndices;
+    this.selectLegendsByIndices(matchingIndices);
+  }
+
+  protected syncByIndex(selectedIndices: number[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    this.currentlySelectedIndices = selectedIndices;
+    this.selectLegendsByIndices(selectedIndices);
+  }
+
+  protected selectLegendsByIndices(selectedIndices: number[]): void {
+    if (!this.myChart) return;
+
+    this.isInternalLegendChange = true;
+    const selected = buildLegendSelectedState(this.allSliceNames, selectedIndices);
+    this.myChart.setOption({ legend: { selected } });
+    this.isInternalLegendChange = false;
   }
 
   protected updateFilterSelection(params: any): void {

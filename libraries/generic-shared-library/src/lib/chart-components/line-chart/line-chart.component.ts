@@ -7,6 +7,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+import { buildCategoryFilterData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 @Component({
   selector: 'app-line-chart',
@@ -22,6 +23,8 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
   protected reflowSub?: Subscription;
   protected filterSub?: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
+  protected allCategories: string[] = [];
+  protected selectedCategories: string[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -48,6 +51,13 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
           if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
             return of(null);
           }
+
+          // Handle legendSync (visual dimming) without data reload
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
+            return of(null);
+          }
+
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )
@@ -81,6 +91,8 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
+    this.allCategories = chartData?.category || [];
+
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
 
@@ -93,6 +105,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       xAxis: {
         type: 'category',
         data: chartData?.category || [],
+        triggerEvent: true,
       },
       yAxis: {
         type: 'value',
@@ -114,14 +127,125 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption(option);
     setTimeout(() => this.myChart.hideLoading(), 1000);
 
+    // Re-apply active visual selection after data reload
+    if (this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    }
+
     this.setupChartClickEvent();
   }
 
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+      if (params.componentType === 'xAxis') {
+        if (this.data?.enableLabelClick) {
+          this.handleLabelClick(params.value);
+        }
+      } else {
+        if (this.data?.enableLabelClick) {
+          this.handleLabelClick(params.name);
+        }
+        this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+      }
     });
+  }
+
+  protected handleLabelClick(clickedCategory: string): void {
+    if (!clickedCategory) return;
+
+    const idx = this.selectedCategories.indexOf(clickedCategory);
+    if (idx === -1) {
+      this.selectedCategories = [clickedCategory];
+    } else {
+      this.selectedCategories = [];
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.highlightCategories(this.selectedCategories);
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+  }
+
+  protected broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener ||
+      this.data?.legendListener ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart || !this.allCategories.length) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      this.resetCategoryHighlight();
+      this.selectedCategories = [];
+      return;
+    }
+
+    if (filters.selectedLegends?.length > 0) {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingCategories = this.allCategories.filter((cat: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+      );
+      if (matchingCategories.length > 0) {
+        this.selectedCategories = matchingCategories;
+        this.highlightCategories(matchingCategories);
+      } else {
+        this.resetCategoryHighlight();
+      }
+    }
+  }
+
+  protected highlightCategories(categories: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const categoryIndices = categories
+      .map((cat: string) => this.allCategories.indexOf(cat))
+      .filter((i: number) => i !== -1);
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!s.data) return s;
+      const newData = s.data.map((val: any, idx: number) => {
+        const isMatch = categoryIndices.includes(idx);
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...val.itemStyle, opacity: isMatch ? 1 : 0.2 } };
+        }
+        return { value: val, itemStyle: { opacity: isMatch ? 1 : 0.2 } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  protected resetCategoryHighlight(): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!s.data) return s;
+      const newData = s.data.map((val: any) => {
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...val.itemStyle, opacity: 1 } };
+        }
+        return { value: val, itemStyle: { opacity: 1 } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
   }
 
   protected addResizeListener(): void {

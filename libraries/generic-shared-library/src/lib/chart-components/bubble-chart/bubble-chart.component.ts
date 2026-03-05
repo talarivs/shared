@@ -7,6 +7,8 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+import { buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
+
 @Component({
   selector: 'app-bubble-chart',
   imports: [],
@@ -19,9 +21,9 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   protected myChart!: echarts.ECharts;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
-
   protected unSubscribe$: Subject<void> = new Subject();
   protected filterSub?: Subscription;
+  protected allPointNames: string[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -48,6 +50,13 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
             return of(null);
           }
+
+          // Handle legendSync (visual dimming) without data reload
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
+            return of(null);
+          }
+
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )
@@ -81,6 +90,9 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { points: any[] }): void {
+    // Extract point names (4th element = country/name) for cross-filtering
+    this.allPointNames = (chartData?.points || []).map((p: any) => p[3] || '').filter(Boolean);
+
     const option = {
       tooltip: {
         trigger: 'item',
@@ -153,8 +165,82 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      const pointName = params.data?.[3] || params.name;
+      if (this.data?.enableLabelClick && pointName) {
+        this.broadcastLegendSync(pointName);
+      }
       this.chartFilterHandler.updateFilterSelection(this.data, params.name);
     });
+  }
+
+  protected broadcastLegendSync(pointName: string): void {
+    const listenerConfig =
+      this.data?.legendListener ||
+      this.data?.labelListener ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const filterData = buildLegendSyncData(
+      [],
+      [pointName],
+      this.data.widgetId,
+      listenerConfig,
+    );
+    filterData.selectedLegends = [pointName];
+
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart) return;
+
+    // Reset if empty selection
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      this.resetHighlight();
+      return;
+    }
+
+    if (filters.selectedLegends?.length > 0) {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      this.highlightMatchingPoints(filters.selectedLegends, matchMode);
+    }
+  }
+
+  protected highlightMatchingPoints(legends: string[], matchMode: MatchMode): void {
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!s.data) return s;
+      const newData = s.data.map((point: any) => {
+        const name = point[3] || '';
+        const isMatch = legends.some((legend: string) => matchValue(name, legend, matchMode));
+        return {
+          value: point,
+          itemStyle: { opacity: isMatch ? 1 : 0.2 },
+        };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  protected resetHighlight(): void {
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!s.data) return s;
+      const newData = s.data.map((point: any) => {
+        const raw = point?.value || point;
+        return { value: raw, itemStyle: { opacity: 1 } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
   }
 
   protected addResizeListener(): void {
