@@ -57,7 +57,8 @@
   align-items: center;
   flex-wrap: nowrap;
   width: 180px;
-  height: 36px;
+  height: var(--dropdown-height, 15px);
+  min-height: var(--dropdown-height, 15px);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

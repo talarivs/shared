@@ -28,6 +28,7 @@ import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 import { MbarMline } from '@shared-lib/chart-components/mbar-mline/mbar-mline';
 import { BarLine } from '@shared-lib/chart-components/bar-line/bar-line';
+import { ImageShow } from '@shared-lib/global-components/image-show/image-show';
 
 
 @Injectable({
@@ -122,6 +123,9 @@ export class ChartRendererService {
                 break;
             case 'notes':
                 component = Notes;
+                break;
+            case 'show-image':
+                component = ImageShow;
                 break;
             case 'multiselect-toggle':
                 component = MultiselectToggle;

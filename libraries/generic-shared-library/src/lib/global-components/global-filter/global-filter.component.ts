@@ -64,9 +64,13 @@ export class GlobalFilterComponent {
   ngOnInit(): void {
     const { apiUrl } = this.config;
     this.filters = [...(this.config?.content || [])].map((item: any) => {
-      // Inherit filters-level dropdownWidth into each dropdown item if not already set
-      if (item?.type === 'dropdown' && !item?.dropdownWidth && this.config?.dropdownWidth) {
-        return { ...item, dropdownWidth: this.config.dropdownWidth };
+      // Inherit filters-level dropdown size into each dropdown item if not already set
+      if (item?.type === 'dropdown') {
+        return {
+          ...item,
+          dropdownWidth: item?.dropdownWidth || this.config?.dropdownWidth,
+          dropdownHeight: item?.dropdownHeight || this.config?.dropdownHeight,
+        };
       }
       return item;
     });

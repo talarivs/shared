@@ -1,0 +1,16 @@
+<div class="image-show-wrapper">
+  <div class="image-show-text" *ngIf="titleText || bodyText">
+    <h4 class="image-show-title" *ngIf="titleText">{{ titleText }}</h4>
+    <p class="image-show-body" *ngIf="bodyText">{{ bodyText }}</p>
+  </div>
+
+  <div *ngIf="imagePath; else noImage">
+  <img
+    class="image-show-img"
+    [src]="imagePath"
+    [alt]="altText"
+  />
+  </div>
+</div>
+
+<ng-template #noImage></ng-template>
