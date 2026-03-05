@@ -124,7 +124,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
           ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
           : {}),
       },
-      grid: { left: 60, right: 20, top: 20, bottom: 30 },
+      grid: { left: '2%', right: '4%', top: '10%', bottom: '15%', containLabel: true },
       series: [
         {
           type: 'scatter',

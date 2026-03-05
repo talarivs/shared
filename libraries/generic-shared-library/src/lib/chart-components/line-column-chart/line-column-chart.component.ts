@@ -67,7 +67,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
             this.renderChart(this.chartData);
           }
 
-          this.myChart.hideLoading();
+          requestAnimationFrame(() => {
+            this.myChart?.resize();
+            this.myChart?.hideLoading();
+          });
           window.addEventListener('resize', this.resizeChart);
         },
         error: (err) => {
@@ -89,6 +92,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
+      requestAnimationFrame(() => this.myChart?.resize());
     }
     this.myChart.showLoading();
 
@@ -202,6 +206,13 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const rightAxisMax = maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
 
     const option: echarts.EChartsOption = {
+      grid: {
+        top: '15%',
+        left: '2%',
+        right: '4%',
+        bottom: '20%',
+        containLabel: true,
+      },
       tooltip: {
         trigger: 'axis',
         appendToBody: true,
