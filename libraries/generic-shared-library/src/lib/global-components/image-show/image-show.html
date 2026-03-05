@@ -4,12 +4,8 @@
     <p class="image-show-body" *ngIf="bodyText">{{ bodyText }}</p>
   </div>
 
-  <div *ngIf="imagePath; else noImage">
-  <img
-    class="image-show-img"
-    [src]="imagePath"
-    [alt]="altText"
-  />
+  <div *ngIf="imageSrc; else noImage">
+    <img class="image-show-img" [src]="imageSrc" [alt]="altText" />
   </div>
 </div>
 

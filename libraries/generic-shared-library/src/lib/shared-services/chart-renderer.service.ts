@@ -124,7 +124,7 @@ export class ChartRendererService {
             case 'notes':
                 component = Notes;
                 break;
-            case 'show-image':
+            case 'static-screen':
                 component = ImageShow;
                 break;
             case 'multiselect-toggle':
