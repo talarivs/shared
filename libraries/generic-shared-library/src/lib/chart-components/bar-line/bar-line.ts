@@ -291,7 +291,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
           yAxisIndex: item.yAxisIndex ?? 0,
           xAxisIndex: 0,
           itemStyle: { color: colorPalette[idx % colorPalette.length] },
-          barMaxWidth: config.barMaxWidth || 22,
+          barMaxWidth: config.barMaxWidth || 32,
           label:
             config.showBarLabels === false
               ? { show: false }
