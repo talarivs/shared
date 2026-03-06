@@ -171,52 +171,7 @@
         </ng-container>
       </mat-nav-list>
 
-      <div class="macro-shortcut-container" *ngIf="canShowMacroShortcut()">
-        <button
-          #macroToggleButton
-          type="button"
-          class="macro-icon-button"
-          (click)="toggleMacroPanel($event)"
-          [matTooltip]="isCollapsed ? 'View Macros' : ''"
-          matTooltipPosition="right"
-          aria-label="View Macros"
-        >
-          <mat-icon class="macro-icon-glyph" [style.color]="useAltSidenav ? 'white' : 'inherit'">blur_on</mat-icon>
-        </button>
-      </div>
-
-      <div
-        #macroPanelElement
-        *ngIf="canShowMacroShortcut() && isMacroPanelOpen"
-        class="macro-panel"
-        [ngClass]="{ 'expanded-sidebar': !isCollapsed }"
-      >
-        <div class="macro-panel-header">Available Macros</div>
-
-        <div class="macro-panel-state" *ngIf="isLoadingMacros || isLoadingMacroContent">
-          Loading...
-        </div>
-
-        <div class="macro-panel-state error" *ngIf="macroErrorMessage">
-          {{ macroErrorMessage }}
-        </div>
-
-        <div class="macro-list" *ngIf="!isLoadingMacros && !isLoadingMacroContent && macros.length > 0">
-          <button
-            type="button"
-            class="macro-item"
-            *ngFor="let macro of macros"
-            (click)="selectMacro(macro)"
-            [title]="macro"
-          >
-            {{ macro }}
-          </button>
-        </div>
-
-        <div class="macro-panel-state" *ngIf="!isLoadingMacros && !isLoadingMacroContent && macros.length === 0 && !macroErrorMessage">
-          No macros found.
-        </div>
-      </div>
+      <!-- Macro shortcut and panel removed per request -->
         <!-- Alternate secondary logo pinned to bottom-left when alt sidenav is enabled -->
         <img *ngIf="useAltSidenav"
              [src]="secondaryLogo"
