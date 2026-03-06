@@ -77,8 +77,6 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
-      // Resize after next frame in case flex layout hasn't settled yet
-      requestAnimationFrame(() => this.myChart?.resize());
     }
 
     this.myChart.showLoading();
@@ -97,13 +95,6 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
         trigger: tooltipCfg?.trigger || 'axis',
         appendToBody: true,
         ...(formatter ? { formatter } : {}),
-      },
-      grid: {
-        top: '10%',
-        left: '2%',
-        right: '4%',
-        bottom: '15%',
-        containLabel: true,
       },
       xAxis: {
         type: 'category',
@@ -125,11 +116,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     };
 
     this.myChart.setOption(option);
-    // Defer resize so ECharts picks up the flex-computed container size
-    requestAnimationFrame(() => {
-      this.myChart?.resize();
-      this.myChart?.hideLoading();
-    });
+    this.myChart.hideLoading();
 
     this.setupChartClickEvent();
   }

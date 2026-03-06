@@ -67,10 +67,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
             this.renderChart(this.chartData);
           }
 
-          requestAnimationFrame(() => {
-            this.myChart?.resize();
-            this.myChart?.hideLoading();
-          });
+          this.myChart?.hideLoading();
           window.addEventListener('resize', this.resizeChart);
         },
         error: (err) => {
@@ -92,7 +89,6 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
-      requestAnimationFrame(() => this.myChart?.resize());
     }
     this.myChart.showLoading();
 

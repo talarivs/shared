@@ -176,13 +176,9 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
       grid: {
         left: 40,
-
         right: '40px',
-
         top: 5,
-
         bottom: 10,
-
         containLabel: true,
       },
 

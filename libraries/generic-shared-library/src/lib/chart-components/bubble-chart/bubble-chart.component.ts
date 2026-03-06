@@ -73,7 +73,6 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
-      requestAnimationFrame(() => this.myChart?.resize());
     }
 
     this.myChart.showLoading();
@@ -112,13 +111,6 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           };
         })(),
       },
-      grid: {
-        top: '10%',
-        left: '2%',
-        right: '4%',
-        bottom: '15%',
-        containLabel: true,
-      },
       xAxis: {
         scale: true,
         min: 0,
@@ -151,10 +143,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     };
 
     this.myChart.setOption(option);
-    requestAnimationFrame(() => {
-      this.myChart?.resize();
-      this.myChart?.hideLoading();
-    });
+    this.myChart.hideLoading();
 
     this.setupChartClickEvent();
   }

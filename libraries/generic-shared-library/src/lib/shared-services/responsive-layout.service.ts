@@ -1,6 +1,7 @@
 import { Injectable, NgZone } from '@angular/core';
 import { Subject, Subscription, fromEvent } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
+import * as echarts from 'echarts';
 
 @Injectable({ providedIn: 'root' })
 export class ResponsiveLayoutService {
@@ -10,6 +11,13 @@ export class ResponsiveLayoutService {
   private initialized = false;
   private rowCount = 0;
   private _screenFloating = true;
+
+  // Dashboard-level auto-resize + responsive grid for ECharts instances
+  private chartResizeObserver?: ResizeObserver;
+  private chartMutationObserver?: MutationObserver;
+  private observedElements = new WeakSet<Element>();
+  private gridAppliedElements = new WeakSet<Element>();
+  private gridScanTimer?: ReturnType<typeof setInterval>;
 
   get screenFloating(): boolean {
     return this._screenFloating;
@@ -106,7 +114,111 @@ export class ResponsiveLayoutService {
     }
   }
 
+  /**
+   * Dashboard-level auto-resize AND responsive grid for ALL ECharts instances.
+   *
+   * 1. ResizeObserver: auto-resizes charts when container dimensions change
+   *    (initial flex layout, window resize, sidebar toggle).
+   * 2. Grid scan: periodically detects new ECharts instances and applies
+   *    responsive percentage-based grid config (containLabel: true) to
+   *    cartesian charts. This prevents fixed-pixel grid padding from
+   *    consuming chart area in compact containers.
+   *
+   * No per-component code needed — this handles everything from the dashboard.
+   */
+  startChartAutoResize(containerEl?: HTMLElement): void {
+    const root = containerEl || document.body;
+
+    this.chartResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const chart = echarts.getInstanceByDom(entry.target as HTMLElement);
+        chart?.resize();
+      }
+    });
+
+    // Observe any existing chart containers
+    this.observeChartContainers(root);
+
+    // Watch for dynamically added chart containers (lazy-loaded components)
+    this.chartMutationObserver = new MutationObserver(() => {
+      this.observeChartContainers(root);
+      this.applyResponsiveGridToAll(root);
+    });
+    this.chartMutationObserver.observe(root, { childList: true, subtree: true });
+
+    // Periodically scan for new ECharts instances that need responsive grid.
+    // Components call echarts.init() + setOption() asynchronously (after API calls),
+    // so we poll until all charts are processed, then stop.
+    this.gridScanTimer = setInterval(() => {
+      this.applyResponsiveGridToAll(root);
+    }, 500);
+  }
+
+  private observeChartContainers(root: HTMLElement): void {
+    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
+      if (!this.observedElements.has(el)) {
+        this.observedElements.add(el);
+        this.chartResizeObserver?.observe(el);
+      }
+    });
+  }
+
+  /**
+   * Find all ECharts instances in the dashboard and apply responsive grid
+   * defaults to cartesian charts (those with xAxis/yAxis).
+   * Pie, donut, treemap etc. are skipped (no cartesian grid).
+   */
+  private applyResponsiveGridToAll(root: HTMLElement): void {
+    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
+      if (this.gridAppliedElements.has(el)) return;
+
+      const chart = echarts.getInstanceByDom(el as HTMLElement);
+      if (!chart) return;
+
+      const option = chart.getOption() as any;
+      if (!option) return;
+
+      // Only apply to cartesian charts (have xAxis or yAxis)
+      const hasCartesianAxis = option.xAxis?.length > 0 || option.yAxis?.length > 0;
+      if (!hasCartesianAxis) {
+        this.gridAppliedElements.add(el);
+        return;
+      }
+
+      // Apply responsive percentage-based grid with containLabel.
+      // Respect existing grid values if they are already larger (e.g. legend space).
+      const existingGrid = option.grid?.[0] || {};
+      const parsePct = (v: any, fallback: number) => {
+        if (typeof v === 'string' && v.endsWith('%')) return parseFloat(v) || fallback;
+        return fallback;
+      };
+      chart.setOption({
+        grid: {
+          top: Math.max(parsePct(existingGrid.top, 0), 10) + '%',
+          left: Math.max(parsePct(existingGrid.left, 0), 2) + '%',
+          right: Math.max(parsePct(existingGrid.right, 0), 4) + '%',
+          bottom: Math.max(parsePct(existingGrid.bottom, 0), 5) + '%',
+          containLabel: true,
+        },
+      });
+
+      this.gridAppliedElements.add(el);
+    });
+  }
+
+  stopChartAutoResize(): void {
+    if (this.gridScanTimer) {
+      clearInterval(this.gridScanTimer);
+      this.gridScanTimer = undefined;
+    }
+    this.chartResizeObserver?.disconnect();
+    this.chartMutationObserver?.disconnect();
+    this.chartResizeObserver = undefined;
+    this.chartMutationObserver = undefined;
+  }
+
   destroy(): void {
+    this.stopChartAutoResize();
     this.resizeSub?.unsubscribe();
     document.documentElement.classList.remove('dvm-no-scroll');
     this._screenFloating = true;
