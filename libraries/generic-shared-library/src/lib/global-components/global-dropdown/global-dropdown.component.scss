@@ -78,3 +78,18 @@
 .custom-option {
   padding-top: 10px;
 }
+
+/* Allow long option text to wrap inside the dropdown list */
+::ng-deep .ng-dropdown-panel .ng-option {
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  padding: 6px 10px !important;
+}
+
+/* Allow selected labels (single/multi) to wrap in the value container */
+::ng-deep .ng-select .ng-value-container,
+::ng-deep .ng-select .ng-value-container .ng-value-label {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
