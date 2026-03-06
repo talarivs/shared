@@ -6,10 +6,8 @@ import { MatListModule } from '@angular/material/list';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { NavigationEnd, Router, RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
-import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
-import { filter } from 'rxjs';
 
 @Component({
   selector: 'app-side-navbar',
@@ -33,27 +31,13 @@ export class SideNavbarComponent {
   isCollapsed = true;
   windowWidth = window.innerWidth;
   username!: string;
-  logo = environment.COMPANY_LOGO_SRC;
-  companyText = environment.COMPANY_LOGO_TEXT;
-  secondaryLogo = environment.SECONDARY_LOGO_SRC;
-  secondaryLogoUrl: string | null = null;
 
   menuItems: any[] = [];
-  expandedMenus: Set<string> = new Set();
-  isChatRoute: boolean = false;
 
   constructor(
     private http: HttpClient,
-    private keycloakService: KeycloakService,
-     private router: Router
-  ) {
-    this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe((event: any) => {
-        this.isChatRoute = event.urlAfterRedirects.includes('/chat');
-      });
-  }
-
+    private keycloakService: KeycloakService
+  ) { }
 
   async ngOnInit(): Promise<void> {
     const isLoggedIn = await this.keycloakService.isLoggedIn();
@@ -63,14 +47,6 @@ export class SideNavbarComponent {
         `${userDetails?.firstName} ${userDetails?.lastName}`.trim() || 'user';
     }
     this.loadSidenavConfig();
-    // normalize secondary logo URL so it works with different asset roots
-    if (this.secondaryLogo) {
-      this.secondaryLogoUrl = this.secondaryLogo.startsWith('/')
-        ? this.secondaryLogo
-        : '/' + this.secondaryLogo;
-      // quick debug log to help verify path at runtime
-      console.log('SideNavbar secondaryLogoUrl =', this.secondaryLogoUrl);
-    }
   }
   async logout(): Promise<void> {
     await this.keycloakService.logout(window.location.origin);
@@ -98,38 +74,5 @@ export class SideNavbarComponent {
     if (!this.isExpanded) {
       this.isShowing = false;
     }
-  }
-  goToHelp() {
-    const helpUrl = environment.HELP_URL || 'https://default.help.com';
-    window.open(helpUrl, '_blank');
-  }
-
-  goToFeedback() {
-    const feedbackUrl = environment.FEEDBACK_URL;
-    if (feedbackUrl) window.open(feedbackUrl, '_blank');
-  }
-
-  showNotifications() {
-    alert('Notifications clicked!');
-  }
-
-  toggleSubmenu(menuName: string, event?: Event): void {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    if (this.expandedMenus.has(menuName)) {
-      this.expandedMenus.delete(menuName);
-    } else {
-      this.expandedMenus.add(menuName);
-    }
-  }
-
-  isMenuExpanded(menuName: string): boolean {
-    return this.expandedMenus.has(menuName);
-  }
-
-  hasChildren(item: any): boolean {
-    return item.children && item.children.length > 0;
   }
 }
