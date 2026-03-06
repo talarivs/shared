@@ -1,26 +1,26 @@
 .mat-toolbar-row,
 .mat-toolbar-single-row {
-  height: 40px;
+  height: 60px;
 
 }
 
 .custom-toolbar-shadow {
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); 
 }
-
 .sidenav {
   border-radius: 0;
 }
-
-::ng-deep .mdc-list {
-  padding: 0 !important;
+::ng-deep  .mdc-list {
+    padding:0 !important;
 }
-
 .menu-button {
   transition: 300ms ease-in-out;
   transform: rotate(0deg);
 }
-
+.vl {
+  border-left: 2px solid white;
+  height: 2rem;
+}
 .menu-button.rotated {
   transform: rotate(180deg);
 }
@@ -29,9 +29,8 @@ button {
   background: transparent;
   border: none;
 }
-
-.mdc-list-item:hover::before {
-  background-color: transparent;
+.mdc-list-item:hover::before  {
+  background-color: transparent ;
   color: white;
 }
 
@@ -47,3 +46,43 @@ button {
 //   color: #ffffff;
 //   // font-weight: bold;
 // }
+
+// Nested menu styles
+.parent-menu {
+  cursor: pointer;
+}
+
+.expand-icon {
+  transition: transform 0.2s ease-in-out;
+}
+
+.submenu {
+  background-color: rgba(255, 255, 255, 0.05);
+
+  .child-menu {
+    padding-left: 30px !important;
+    min-height: 40px;
+
+    .child-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+}
+
+.submenu-collapsed {
+  background-color: rgba(255, 255, 255, 0.05);
+
+  .child-menu {
+    min-height: 36px;
+  }
+}
+
+::ng-deep .mat-mdc-list-item.child-menu {
+  height: 40px !important;
+}
+
+.menuItems.child-menu:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
