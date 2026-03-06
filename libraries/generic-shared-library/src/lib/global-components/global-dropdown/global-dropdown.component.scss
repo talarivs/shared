@@ -93,3 +93,12 @@
   white-space: normal !important;
   overflow-wrap: anywhere;
 }
+
+/* Force the ng-select caret to point down when closed and up when open */
+::ng-deep .ng-select .ng-arrow {
+  transform: rotate(180deg) !important;
+}
+
+::ng-deep .ng-select.ng-select-open .ng-arrow {
+  transform: rotate(0deg) !important;
+}
