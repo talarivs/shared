@@ -1,4 +1,4 @@
-<div class="nav-bar" style="height: 100vh; overflow: hidden;">
+<div class="nav-bar" style="height: var(--dvh, 100vh); overflow: hidden;">
   <!-- Make Top Toolbar Fixed -->
   <mat-toolbar class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
 
@@ -42,7 +42,7 @@
   <mat-sidenav-container class="flex-1 h-full">
     <!-- Sidebar -->
     <mat-sidenav #sidenav [mode]="'side'" [opened]="true"
-      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(100vh - 40px); background-color: #000000ec;
+      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(var(--dvh, 100vh) - 40px); background-color: #000000ec;
          box-shadow: 4px 0 10px rgba(0, 0, 0, 0.2); z-index: 1000;" [style.width.%]="isCollapsed ? 5 : 16">
       <div class="flex items-center justify-between px-3 pt-3">
         <button mat-icon-button (click)="toggleSidebar()" style="color: white;" class="">
@@ -109,7 +109,7 @@
     <!-- Main Content -->
     <!-- <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       [style.marginLeft.%]="isCollapsed ? 5 : 16" [style.width.%]="isCollapsed ? 95 : 84"
-      style="margin-top: 40px; height: calc(100vh - 40px); overflow-y: auto;">
+      style="margin-top: 40px; height: calc(var(--dvh, 100vh) - 40px); overflow-y: auto;">
 
       <div style="margin: 1.5rem;">
         <div class="fullpage-scroll">
@@ -120,7 +120,7 @@
 
     <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       [style.marginLeft.%]="isCollapsed ? 5 : 16" [style.width.%]="isCollapsed ? 95 : 84"
-      style="margin-top: 40px; height: calc(100vh - 40px); overflow-y: auto;">
+      style="margin-top: 40px; height: calc(var(--dvh, 100vh) - 40px); overflow-y: auto;">
 
       <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height: 100%;">
         <div class="fullpage-scroll" style="height: 100%;">

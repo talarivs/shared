@@ -20,7 +20,7 @@
 }
 
 .table-container {
-  max-height: calc(100vh - 350px);
+  max-height: calc(var(--dvh, 100vh) - 350px);
   overflow: auto;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);

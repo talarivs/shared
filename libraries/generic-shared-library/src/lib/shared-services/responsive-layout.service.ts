@@ -70,15 +70,16 @@ export class ResponsiveLayoutService {
   }
 
   private updateCSSVariables(): void {
-    const vh = window.innerHeight;
+    // index.html sets body { zoom: 1/dpr; height: dpr*100vh } to bypass OS scaling.
+    // Body coordinate system is dpr*100vh, so multiply innerHeight by dpr to match.
+    const dpr = window.devicePixelRatio || 1;
+    const vh = Math.round(window.innerHeight * dpr);
     const root = document.documentElement;
 
     if (this.rowCount > 0) {
       if (!this._screenFloating) {
         // No-scroll: fit everything in viewport
-        // Available = vh - toolbar(40) - container-margins(48) - dashboard-title(30) - filters(70)
         const fixedOverhead = 190;
-        // Per-row: card-header(28px) + card-body-padding(4px) + card-margin(4px) + row-title(~15px) + gap(2px)
         const rowOverhead = 54;
 
         const available = vh - fixedOverhead - (this.rowCount * rowOverhead);
