@@ -12,7 +12,9 @@
   </div>
   <div class="card-body"
     [style.height]="data?.containerHeight || data?.height || data?.chartConfig?.containerHeight || data?.chartConfig?.height || '500px'">
-    <div [id]="data.widgetId" [style.height]="data?.chartHeight || data?.chartConfig?.chartHeight || '100%'"
+    <div [id]="data.widgetId"
+      [style.--widget-chart-height]="data?.chartHeight || data?.chartConfig?.chartHeight || data?.chartConfig?.chartheight || data?.chartConfig?.height || null"
+      [style.height]="data?.chartHeight || data?.chartConfig?.chartHeight || data?.chartConfig?.chartheight || '100%'"
       style="width: 100%;">
     </div>
   </div>

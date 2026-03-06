@@ -73,8 +73,13 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
 
     const config = this.data?.chartConfig || {};
-    if (config.height) {
-      chartDom.style.height = config.height;
+    const configHeight =
+      this.data?.chartHeight ||
+      config.chartHeight ||
+      config.chartheight ||
+      config.height;
+    if (configHeight) {
+      chartDom.style.height = String(configHeight);
     }
 
     if (!this.myChart) {
