@@ -36,6 +36,10 @@ export class ResponsiveLayoutService {
   constructor(private ngZone: NgZone) {}
 
   init(): void {
+    // Always re-apply DPR zoom — handles HMR / hot-reload where
+    // index.html inline script doesn't re-execute
+    this.ensureDprZoom();
+
     if (this.initialized) return;
     this.initialized = true;
 
@@ -75,6 +79,39 @@ export class ResponsiveLayoutService {
   triggerReflow(): void {
     this.updateCSSVariables();
     this.reflowSubject.next();
+  }
+
+  /**
+   * Re-apply the DPR zoom bypass if it should be active but isn't.
+   * Handles HMR / hot-reload where index.html inline script doesn't re-execute,
+   * so developers don't need to restart ng serve after code changes.
+   */
+  private ensureDprZoom(): void {
+    const dpr = window.devicePixelRatio || 1;
+    const isLargeScreen = window.screen.width >= 1024;
+    const shouldBeActive = dpr !== 1 && isLargeScreen;
+    const currentlyActive = this.isDprZoomActive();
+
+    if (shouldBeActive && !currentlyActive) {
+      const z = 1 / dpr;
+      const s = dpr * 100;
+      // Check if the style tag already exists (avoid duplicates)
+      let tag = document.getElementById('dvm-dpr-zoom') as HTMLStyleElement;
+      if (!tag) {
+        tag = document.createElement('style');
+        tag.id = 'dvm-dpr-zoom';
+        document.head.appendChild(tag);
+      }
+      tag.textContent =
+        'html{height:100%;overflow:hidden}' +
+        'body{zoom:' + z + ';width:' + s + 'vw;height:' + s + 'vh;overflow:hidden}' +
+        ':root{--dvh:' + s + 'vh;--dvm-dpr-active:1}';
+    } else if (!shouldBeActive && currentlyActive) {
+      // Remove zoom if it shouldn't be active (e.g., screen changed)
+      const tag = document.getElementById('dvm-dpr-zoom');
+      if (tag) tag.remove();
+      document.documentElement.style.setProperty('--dvm-dpr-active', '0');
+    }
   }
 
   /**
@@ -131,34 +168,23 @@ export class ResponsiveLayoutService {
       root.classList.remove('dvm-no-scroll');
     }
 
-    if (this.rowCount > 0) {
-      if (effectiveNoScroll) {
-        // No-scroll: fit everything in viewport
-        const noScrollOverheads = {
-          small:  { fixed: 120, row: 30 },
-          medium: { fixed: 140, row: 40 },
-          large:  { fixed: 190, row: 54 },
-        }[screen];
+    if (effectiveNoScroll && this.rowCount > 0) {
+      // No-scroll: fit everything in viewport — divide by rowCount
+      const noScrollOverheads = {
+        small:  { fixed: 120, row: 30 },
+        medium: { fixed: 140, row: 40 },
+        large:  { fixed: 190, row: 54 },
+      }[screen];
 
-        const available = vh - noScrollOverheads.fixed - (this.rowCount * noScrollOverheads.row);
-        const chartHeight = Math.max(overheads.minChartNoScroll, Math.round(available / this.rowCount));
-        root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
-        root.style.setProperty('--dvm-chart-height-md', `${Math.round(chartHeight * 1.1)}px`);
-        root.style.setProperty('--dvm-chart-height-lg', `${Math.round(chartHeight * 1.25)}px`);
-      } else {
-        // Scroll mode
-        const available = vh - overheads.fixed - (this.rowCount * overheads.row);
-        const chartHeight = Math.max(overheads.minChart, Math.round(available / this.rowCount));
-        root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
-
-        const chartHeightMd = Math.max(overheads.minChart + 50, Math.round(chartHeight * 1.2));
-        root.style.setProperty('--dvm-chart-height-md', `${chartHeightMd}px`);
-
-        const chartHeightLg = Math.max(overheads.minChart + 100, Math.round(chartHeight * 1.43));
-        root.style.setProperty('--dvm-chart-height-lg', `${chartHeightLg}px`);
-      }
+      const available = vh - noScrollOverheads.fixed - (this.rowCount * noScrollOverheads.row);
+      const chartHeight = Math.max(overheads.minChartNoScroll, Math.round(available / this.rowCount));
+      root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
+      root.style.setProperty('--dvm-chart-height-md', `${Math.round(chartHeight * 1.1)}px`);
+      root.style.setProperty('--dvm-chart-height-lg', `${Math.round(chartHeight * 1.25)}px`);
     } else {
-      // Fallback when row count is unknown
+      // Scroll mode: each chart gets a comfortable % of viewport height.
+      // NOT divided by rowCount — users can scroll, so charts don't need to
+      // squeeze into one screen.
       const factor = screen === 'small' ? 0.45 : screen === 'medium' ? 0.40 : 0.35;
       const chartHeight = Math.max(overheads.minChart, Math.round((vh - overheads.fixed) * factor));
       root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
