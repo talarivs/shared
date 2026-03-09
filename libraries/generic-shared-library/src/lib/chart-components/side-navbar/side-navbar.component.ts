@@ -32,7 +32,6 @@ export class SideNavbarComponent {
   isShowing = false;
   showSubSubMenu: boolean = false;
   isCollapsed = true;
-  windowWidth = window.innerWidth;
   username!: string;
   logo = environment.COMPANY_LOGO_SRC;
   companyText = environment.COMPANY_LOGO_TEXT;
