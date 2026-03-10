@@ -101,8 +101,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         if (filters?.legendSync) {
           this.handleLegendSync(filters);
         } else {
-
-          console.log("filters 22", filters);
+          
+          // Clear cross-filter state on reset/reload
+          this.activeLegendSyncFilter = null;
           this.loadAndRenderChart(filters);
         }
       }

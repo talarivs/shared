@@ -67,6 +67,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
         // ADD THIS BLOCK HERE (VERY IMPORTANT)
         if (!filters?.legendSync) {
+          // Clear local selection state so highlights don't persist after reset
+          this.selectedCategories = [];
+          this.currentlySelectedIndices = [];
           this.loadAndRenderChart(filters);
           return; // stop further legend logic
         }

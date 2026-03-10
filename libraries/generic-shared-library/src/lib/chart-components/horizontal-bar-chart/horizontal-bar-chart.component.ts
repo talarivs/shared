@@ -78,6 +78,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
           const selected = filters?.requestParams?.[filterKey]?.[0] || null;
 
+          // Clear selection state on reset (empty requestParams means reset)
           this.selectedCategory = selected;
 
           return this.loadAndRenderChart(filters) || of(null);

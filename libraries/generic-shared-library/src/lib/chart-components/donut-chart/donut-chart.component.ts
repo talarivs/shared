@@ -81,6 +81,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         }
 
         this.selectedSegment = null;
+        this.currentlySelectedIndices = [];
         this.loadAndRenderChart(filters);
       });
   }

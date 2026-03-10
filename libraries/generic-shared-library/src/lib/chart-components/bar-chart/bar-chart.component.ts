@@ -61,6 +61,9 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
             return of(null);
           }
 
+           // Clear local selection state so highlights don't persist after reset
+          this.selectedCategories = [];
+
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )

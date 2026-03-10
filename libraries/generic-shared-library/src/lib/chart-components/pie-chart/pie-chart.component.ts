@@ -60,6 +60,11 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
             return of(null);
           }
 
+           // Clear local selection state so highlights don't persist after reset
+          this.currentlySelectedIndices = [];
+          if (this.myChart) {
+              this.selectLegendsByIndices([]); // reset legend visual state
+           }
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )
