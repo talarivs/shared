@@ -12,7 +12,13 @@ export class ConfigService {
   // simple in-memory map to deduplicate identical concurrent requests
   protected inProgressRequests: Map<string, Observable<any>> = new Map();
 
-  constructor(protected http: HttpClient) {}
+  /**
+   * In-flight request cache.
+   * Key = method + URL + payload string + query params.
+   */
+  private inFlightRequests = new Map<string, Observable<any>>();
+
+  constructor(protected http: HttpClient) { }
 
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
@@ -159,7 +165,7 @@ export class ConfigService {
     isTable = false,
   ): Observable<any> {
     console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
-    
+
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
 
@@ -189,7 +195,7 @@ export class ConfigService {
     if (data?.skipDefaultPayload) {
       // When skipDefaultPayload is true, still merge filters into customPayload
       payload = JSON.parse(JSON.stringify(data?.customPayload || {}));
-      
+
       // Merge request params into the payload's requestData
       if (hasRequestParams && payload.requestData) {
         payload.requestData = {
@@ -412,11 +418,24 @@ export class ConfigService {
     }
 
     // API Call
-    return (
+    const cacheKey = `${method}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
+
+    if (this.inFlightRequests.has(cacheKey)) {
+      return this.inFlightRequests.get(cacheKey)!;
+    }
+
+    const request$ = (
       method === 'post'
         ? this.http.post<any>(url, payload, { params: queryParams })
         : this.http.get<any>(url, { params: queryParams })
-    ).pipe(map((res) => this.unwrapResponse(res)));
+    ).pipe(
+      map((res) => this.unwrapResponse(res)),
+      shareReplay(1),
+      finalize(() => this.inFlightRequests.delete(cacheKey))
+    );
+
+    this.inFlightRequests.set(cacheKey, request$);
+    return request$;
   }
 
   getDropdownOptions(url: string, payload: any): Observable<any> {

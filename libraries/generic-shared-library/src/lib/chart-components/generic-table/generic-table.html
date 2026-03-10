@@ -10,7 +10,7 @@
     <span>Non Impact drivers</span>
   </div>
 </div>
-<div class="card table-wrapper" [style.height]="tableHeight">
+<div class="card table-wrapper" [style.height]="data?.height || 'var(--dvm-chart-height-md, 58vh)'">
   <div class="table-spinner-overlay" *ngIf="isLoading">
     <mat-spinner diameter="40"></mat-spinner>
   </div>

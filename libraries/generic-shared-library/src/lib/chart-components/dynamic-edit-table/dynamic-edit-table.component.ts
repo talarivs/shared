@@ -15,7 +15,7 @@ import { SearchContainerComponent } from '../../global-components/search-contain
 @Component({
   selector: 'app-dynamic-edit-table',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatIconModule, MatTooltipModule, SearchContainerComponent],
+  imports: [CommonModule, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './dynamic-edit-table.component.html',
   styleUrl: './dynamic-edit-table.component.scss'
 })

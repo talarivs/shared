@@ -1,9 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-stack-bar-chart',
@@ -14,6 +17,8 @@ import { ChartFilterHandlerService } from '../../shared-services/chart-filter-ha
 export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
   protected myChart!: echarts.ECharts;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
 
   constructor(
     protected configService: ConfigService,
@@ -33,6 +38,9 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     // Wait for the div to render
     setTimeout(() => this.loadAndRenderChart(), 0);
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -147,21 +155,35 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
       }));
     }
 
+    const tooltipCfg = this.data?.chartConfig?.tooltip;
+    const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+
     const option = {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: {
+        trigger: tooltipCfg?.trigger || 'axis',
+        appendToBody: true,
+        axisPointer: { type: 'shadow' },
+        ...(formatter ? { formatter } : {}),
+      },
       legend: {
         data: seriesData.map((s) => s.name),
         bottom: 0,
         type: 'scroll', // In case of many engine models
       },
       grid: {
-        left: '3%',
+        top: '15%',
+        left: '2%',
         right: '4%',
-        bottom: '10%',
+        bottom: '20%',
         containLabel: true,
       },
       xAxis: { type: 'category', data: categories },
-      yAxis: { type: 'value' },
+      yAxis: {
+        type: 'value',
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
+      },
       series: seriesData,
     };
 
@@ -194,6 +216,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

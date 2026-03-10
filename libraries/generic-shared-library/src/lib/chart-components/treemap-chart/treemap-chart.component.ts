@@ -4,15 +4,19 @@ import {
   Component,
   ElementRef,
   HostListener,
+  inject,
   Input,
   OnDestroy,
   ViewChild,
 } from '@angular/core';
 import * as echarts from 'echarts';
-import { debounceTime, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, Subject, Subscription, switchMap, takeUntil, of } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { commaSeparatedValue, formatDecimalWithCommas } from '../../utils/format.utils';
+import { buildTreemapTooltipFormatter } from '../../utils/chart.utils';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 
 @Component({
@@ -23,6 +27,8 @@ import { DataErrorComponent } from '../../global-components/data-error/data-erro
   styleUrl: './treemap-chart.component.scss',
 })
 export class TreemapChartComponent implements AfterViewInit, OnDestroy {
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   @Input() data!: any;
   @Input() set widgetId(val: string) {
     this._widgetId = val;
@@ -51,6 +57,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService,
   ) {}
 
   ngAfterViewChecked(): void {
@@ -58,10 +65,23 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
+    // Initial load
+    this.loadAndRenderChart()
+      ?.pipe(takeUntil(this.unSubscribe$))
+      .subscribe({
+        next: (res: any) => this.handleResponse(res),
+        error: () => this.handleError(),
+      });
+
+    // Reload when filterListener targets this widget
     this.filterSub = this.globalFilterService.filter$
       .pipe(
         takeUntil(this.unSubscribe$),
         switchMap((filters) => {
+          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+            return of(null);
+          }
+
           const customer = filters?.requestParams?.['customer_name']?.[0];
 
           // sync local state with filter
@@ -73,39 +93,48 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
             this.resetHighlight();
           }
 
-          return this.loadAndRenderChart(filters);
+          return this.loadAndRenderChart(filters) || of(null);
         }),
       )
-
       .subscribe({
         next: (res) => {
-          const treeData = this.resolvePath(res, this.data.series);
-          this.originalTreemapData = JSON.parse(JSON.stringify(treeData));
-
-          const isEmpty = !treeData || (Array.isArray(treeData) && treeData.length === 0);
-
-          if (isEmpty) {
-            this.hasError = true;
-            this.errorMessage = 'No data found for the selected filters.';
-            this.myChart.clear();
-          } else if (this.hasOnlyNonPositiveValues(treeData)) {
-            this.hasError = true;
-            this.errorMessage = 'Data (-ve or zero) is not appropriate for chart.';
-            // this.myChart.clear();
-          } else {
-            this.hasError = false;
-            this.renderChart(treeData);
-          }
-
-          this.myChart.hideLoading();
+          if (!res) return;
+          this.handleResponse(res);
         },
-        error: () => {
-          this.hasError = true;
-          this.errorMessage = 'No Data available for the chart.';
-          this.myChart?.clear();
-          this.myChart.hideLoading();
-        },
+        error: () => this.handleError(),
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
+  }
+
+  private handleResponse(res: any): void {
+    const treeData = this.resolvePath(res, this.data.series);
+    this.originalTreemapData = JSON.parse(JSON.stringify(treeData));
+
+    const isEmpty = !treeData || (Array.isArray(treeData) && treeData.length === 0);
+
+    if (isEmpty) {
+      this.hasError = true;
+      this.errorMessage = 'No data found for the selected filters.';
+      this.myChart.clear();
+    } else if (this.hasOnlyNonPositiveValues(treeData)) {
+      this.hasError = true;
+      this.errorMessage = 'Data (-ve or zero) is not appropriate for chart.';
+    } else {
+      this.hasError = false;
+      this.renderChart(treeData);
+    }
+
+    this.myChart.hideLoading();
+  }
+
+  private handleError(): void {
+    this.hasError = true;
+    this.errorMessage = 'No Data available for the chart.';
+    this.myChart?.clear();
+    this.myChart.hideLoading();
   }
 
   @HostListener('window:resize')
@@ -210,32 +239,38 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
-        formatter: (params: any) => {
-          const path = params.treePathInfo;
-          const parentName = path?.[1]?.name || '';
-          const childName = params.name || '';
-          const value = params.value ?? '';
-          const currentSales = params.data?.CurrentSales ?? null;
+        appendToBody: true,
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const treemapFormatter = buildTreemapTooltipFormatter(tooltipCfg);
+          if (treemapFormatter) return treemapFormatter;
 
-          const formattedValue = this.data.useCommaStat ? formatDecimalWithCommas(value) : value;
+          return (params: any) => {
+            const path = params.treePathInfo;
+            const parentName = path?.[1]?.name || '';
+            const childName = params.name || '';
+            const value = params.value ?? '';
+            const currentSales = params.data?.CurrentSales ?? null;
 
-          const formattedSales = this.data.useCommaStat
-            ? formatDecimalWithCommas(currentSales)
-            : currentSales;
+            const formattedValue = this.data.useCommaStat ? formatDecimalWithCommas(value) : value;
+            const formattedSales = this.data.useCommaStat
+              ? formatDecimalWithCommas(currentSales)
+              : currentSales;
 
-          const tooltipLabels = this.data.tooltipLabels || {};
-          const parentLabel = tooltipLabels.parent || 'Parent';
-          const childLabel = tooltipLabels.child || 'Child';
-          const valueLabel = tooltipLabels.value || 'Value';
-          const salesLabel = tooltipLabels.sales || 'Current Sales';
+            const tooltipLabels = this.data.tooltipLabels || {};
+            const parentLabel = tooltipLabels.parent || 'Parent';
+            const childLabel = tooltipLabels.child || 'Child';
+            const valueLabel = tooltipLabels.value || 'Value';
+            const salesLabel = tooltipLabels.sales || 'Current Sales';
 
-          return `
-          ${parentLabel}: ${parentName}<br/>
-          ${childLabel}: ${childName}<br/>
-          ${valueLabel}: ${formattedValue}<br/>
-          ${salesLabel}: ${formattedSales}
-        `;
-        },
+            return `
+            ${parentLabel}: ${parentName}<br/>
+            ${childLabel}: ${childName}<br/>
+            ${valueLabel}: ${formattedValue}<br/>
+            ${salesLabel}: ${formattedSales}
+          `;
+          };
+        })(),
       },
       series: [
         {
@@ -274,7 +309,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption(option);
     setTimeout(() => this.myChart.hideLoading(), 800);
 
-    if (this.data?.triggerFilterEvent) {
+    if (this.data?.filterKey) {
       this.setupChartClickEvent();
     }
   }
@@ -308,28 +343,23 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
       // toggle logic if clicked again on same, reset
       if (this.selectedCustomer === customer) {
-        this.selectedCustomer = null; // clear state first
+        this.selectedCustomer = null;
         this.resetHighlight();
-        this.globalFilterService.resetFilterSelection('application_id');
-        this.globalFilterService.resetFilterSelection('customer_name');
+
+        const payload = { application_id: segment, customer_name: customer };
+
+        // Use generic handler to clear by passing the same payload
+        // The service will detect `isSelected` is true and toggle it off
+        this.chartFilterHandler.updateFilterSelection(this.data, payload);
         return;
       }
 
       this.selectedCustomer = customer;
       this.highlightNode(customer);
 
-      this.globalFilterService.updateFilterSelection(
-        'application_id',
-        [segment],
-        false,
-        this.widgetId,
-      );
-      this.globalFilterService.updateFilterSelection(
-        'customer_name',
-        [customer],
-        false,
-        this.widgetId,
-      );
+      const payload = { application_id: segment, customer_name: customer };
+
+      this.chartFilterHandler.updateFilterSelection(this.data, payload);
     });
   }
 
@@ -371,6 +401,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();

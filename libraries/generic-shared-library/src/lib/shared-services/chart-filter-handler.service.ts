@@ -10,18 +10,34 @@ export class ChartFilterHandlerService {
   /**
    * Checks if the chart should reload based on the filter event.
    * Logic:
-   * 1. If filterListener is NOT present in the event, return true (default behavior: all widgets update).
-   * 2. If filterListener IS present, return true only if this widgetId is in the list.
+   * 1. skipReload flag → never reload (initial trigger).
+   * 2. filterListener present → reload only if this widgetId is in the list.
+   * 3. No filterListener AND a widgetId is present → this is a chart-click with no targets, skip.
+   * 4. No filterListener AND no widgetId → global dropdown change, reload all.
    */
   shouldReload(filters: any, widgetId: string): boolean {
+    // Initial trigger — charts already loaded via ngAfterViewInit.
+    if (filters?.skipReload) return false;
+
     if (filters?.filterListener) {
+      // A targeted event: only reload if this widgetId is explicitly listed.
       const listenerData = filters.filterListener;
       const listeners = Array.isArray(listenerData)
         ? listenerData
         : listenerData.split(',').map((s: string) => s.trim());
 
-      return listeners.includes(widgetId);
+      const willReload = listeners.includes(widgetId);
+
+      return willReload;
     }
+
+    // A chart click with no filterListener set means it has no targeted listeners.
+    // Do NOT reload any chart — the emitting chart forgot to configure targets.
+    // Only reload all when it's a global dropdown change (no widgetId).
+    if (filters?.widgetId) {
+      return false;
+    }
+
     return true;
   }
 
@@ -33,6 +49,7 @@ export class ChartFilterHandlerService {
    * 3. Calls GlobalFilterService to update filter state.
    */
   updateFilterSelection(data: any, name: string | any | any[]): void {
+    console.log('inside updateFilterSelection chart-filter-handler', data, name);
     if (!data?.filterKey) return;
 
     // Support both spellings: filterListener and filterListner
@@ -66,7 +83,8 @@ export class ChartFilterHandlerService {
       keyValues[key] = value;
 
       // Check if currently selected
-      if (!this.globalFilterService.isSelected(key, value)) {
+      // isSelected expects a string; compare against the string form of value
+      if (!this.globalFilterService.isSelected(key, String(value))) {
         allSelected = false;
       }
     }
@@ -76,7 +94,8 @@ export class ChartFilterHandlerService {
       filterKeys.forEach((key, index) => {
         const isLast = index === filterKeys.length - 1;
         if (isLast) {
-          this.globalFilterService.resetFilterSelection(key, false);
+          // Pass listener so only targeted charts reload, not ALL charts
+          this.globalFilterService.resetFilterSelection(key, false, listener);
         } else {
           this.globalFilterService.deleteKey(key, false);
         }
@@ -85,13 +104,15 @@ export class ChartFilterHandlerService {
       // Toggle ON: Update all filters
       filterKeys.forEach((key, index) => {
         const val = keyValues[key];
+        // GlobalFilterService.updateFilterSelection expects an array of values
+        const valArray = Array.isArray(val) ? val : [val];
         const isLast = index === filterKeys.length - 1;
         // We call updateFilterSelection for each key individually.
         // emit only on last.
         // Pass 'listener' to respect dashboard config (targeted updates).
         this.globalFilterService.updateFilterSelection(
           key,
-          val,
+          valArray,
           false,
           data.widgetId,
           isLast,
