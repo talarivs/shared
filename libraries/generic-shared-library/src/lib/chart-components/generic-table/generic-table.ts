@@ -494,25 +494,30 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   // Emit filter based on selected headers
+  // Sends normalized column names (e.g. "Q1 2025") so charts and tables match consistently
   protected emitHeaderFilter(): void {
     const filterValues: string[] = [];
 
-    // Add group header labels (e.g., "2023", "2024")
+    // For group headers, expand to all normalized column names under the group
+    // e.g. clicking "2025" → sends ["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025"]
     this.selectedGroupHeaders.forEach((label) => {
-      if (label && !filterValues.includes(label)) {
-        filterValues.push(label);
+      const group = this.headerGroups.find((g) => g.label === label);
+      if (group?.columns) {
+        group.columns.forEach((col) => {
+          const normalizedCol = col.replace(/_/g, ' ');
+          if (!filterValues.includes(normalizedCol)) {
+            filterValues.push(normalizedCol);
+          }
+        });
       }
     });
 
-    // Add column header labels (e.g., "Q1", "Q2")
+    // For column headers, send normalized column key
+    // e.g. clicking "Q1_2025" header → sends ["Q1 2025"]
     this.selectedColumnHeaders.forEach((column) => {
-      const label = this.columnLabels[column] || column;
-      if (label && !filterValues.includes(label)) {
-        filterValues.push(label);
-      }
-      // Also add the column key itself for matching
-      if (column && !filterValues.includes(column)) {
-        filterValues.push(column);
+      const normalizedCol = column.replace(/_/g, ' ');
+      if (!filterValues.includes(normalizedCol)) {
+        filterValues.push(normalizedCol);
       }
     });
 
@@ -604,36 +609,29 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Check if this is a category-based filter (from table header clicks like "2023", "Q4")
     if (event.isCategoryFilter) {
-      // Check if any legends match group headers using utility
-      const groupLabels = this.headerGroups.map((g) => g.label).filter(Boolean);
-      const matchingGroupLabels = findMatchingCategories(
-        groupLabels,
-        event.selectedLegends,
-        matchMode,
-      );
-
-      // Check if any legends match column headers/keys using utility
-      const allColumnValues: string[] = [];
-      this.displayedColumns.forEach((col) => {
-        allColumnValues.push(col);
-        allColumnValues.push(this.columnLabels[col] || col);
-        allColumnValues.push(col.replace(/_/g, ' ')); // "Q4_2024" -> "Q4 2024"
-      });
-
+      // Match columns using normalized key (e.g. "Q1_2025" → "Q1 2025") with exact mode
+      // to avoid false positives where short labels like "Q1" match "Q1 2025" via contains
       const matchingColumns = this.displayedColumns.filter((col) => {
-        const label = this.columnLabels[col] || col;
         const normalizedCol = col.replace(/_/g, ' ');
         return event.selectedLegends.some(
           (legend) =>
-            matchValue(col, legend, matchMode) ||
-            matchValue(label, legend, matchMode) ||
-            matchValue(normalizedCol, legend, matchMode),
+            matchValue(col, legend, 'exact') ||
+            matchValue(normalizedCol, legend, 'exact'),
         );
       });
 
-      // If we have matching headers, highlight them
-      if (matchingGroupLabels.length > 0 || matchingColumns.length > 0) {
-        matchingGroupLabels.forEach((label) => this.selectedGroupHeaders.add(label));
+      // Auto-select group header only when ALL its columns are matched
+      // e.g. clicking year "2025" sends Q1-Q4 2025 → all 4 columns match → highlight "2025" group
+      // but clicking "Q1 2025" sends only 1 → not all columns → don't highlight "2025" group
+      for (const group of this.headerGroups) {
+        if (!group.label || !group.columns?.length) continue;
+        const allColumnsMatched = group.columns.every((col) => matchingColumns.includes(col));
+        if (allColumnsMatched) {
+          this.selectedGroupHeaders.add(group.label);
+        }
+      }
+
+      if (matchingColumns.length > 0) {
         matchingColumns.forEach((col) => this.selectedColumnHeaders.add(col));
         // Don't filter rows for category-based selection, just highlight headers
         return;

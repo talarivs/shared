@@ -52,9 +52,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected isInternalLegendChange = false; // Flag to prevent infinite loop
   protected isCtrlPressed = false; // Track Ctrl key for multi-select
   protected selectedCategories: string[] = []; // Track selected categories (x-axis labels)
-  protected enableQuarterYearAxis = false;
-  protected xAxisQuarters: string[] = [];
-  protected xAxisYears: string[] = [];
+  protected xAxisPrimaryLabels: string[] = [];
+  protected xAxisSecondaryLabels: string[] = [];
   private filterSubscription!: Subscription; // track subscription to unsubscribe on destroy
 
   constructor(
@@ -490,25 +489,66 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         })(),
       },
       legend: legendConfig,
-      grid: {
-        left: '3%',
-        right: '4%',
-        top: legendPosition === 'top' && showLegend ? '20%' : '5%',
-        bottom: legendPosition === 'bottom' && showLegend ? '15%' : '3%',
-        containLabel: true,
-      },
-      xAxis: {
-        type: 'category',
-        data: categories,
-        triggerEvent: true, // Enable click events on x-axis labels
-        axisLabel: {
-          clickable: true,
-        },
-      },
+      grid: (() => {
+        const enableDoubleXAxis = this.data?.enableDoubleXAxis === true;
+        const enableDoubleYAxis = this.data?.enableDoubleYAxis === true;
+        return {
+          left: '3%',
+          right: enableDoubleYAxis ? '8%' : '4%',
+          top: legendPosition === 'top' && showLegend ? '20%' : '5%',
+          bottom: enableDoubleXAxis
+            ? (legendPosition === 'bottom' && showLegend ? '20%' : '12%')
+            : (legendPosition === 'bottom' && showLegend ? '15%' : '3%'),
+          containLabel: true,
+        };
+      })(),
+      xAxis: (() => {
+        const enableDoubleXAxis = this.data?.enableDoubleXAxis === true;
+        const primaryAxis: any = {
+          type: 'category',
+          data: categories,
+          triggerEvent: true,
+          axisLabel: { clickable: true },
+        };
+
+        if (!enableDoubleXAxis) return primaryAxis;
+
+        // Build secondary axis groups from categories using configurable regex
+        const axisGroups = this.buildSecondaryAxisGroups(categories);
+        this.xAxisPrimaryLabels = categories;
+        this.xAxisSecondaryLabels = axisGroups.labels;
+
+        const secondAxis: any = {
+          type: 'category',
+          data: axisGroups.labels,
+          triggerEvent: true,
+          position: 'bottom',
+          offset: 25,
+          axisLine: { show: false },
+          axisTick: {
+            show: true,
+            length: axisGroups.tickPositions.length > 0 ? 15 : 0,
+            lineStyle: { color: '#ccc' },
+            alignWithLabel: false,
+            interval: (index: number) => axisGroups.tickPositions.includes(index),
+          },
+          axisLabel: {
+            clickable: true,
+            fontWeight: 'bold',
+            fontSize: 12,
+            interval: 0,
+          },
+        };
+
+        return [primaryAxis, secondAxis];
+      })(),
       yAxis: (() => {
         const yAxisCfg = this.data?.chartConfig?.yAxis;
         const configurableLabel = buildConfigurableAxisLabel(yAxisCfg);
-        return {
+        const enableDoubleYAxis = this.data?.enableDoubleYAxis === true;
+        const yAxis2Cfg = this.data?.chartConfig?.yAxis2 || {};
+
+        const primaryAxis: any = {
           type: 'value',
           axisLabel: {
             show: showYAxisLabels,
@@ -519,6 +559,24 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           ...(stackType === 'percentage' ? { max: 100 } : {}),
           ...(yAxisCfg?.name ? { name: yAxisCfg.name, nameLocation: yAxisCfg.nameLocation || 'center', nameGap: yAxisCfg.nameGap || 40 } : {}),
         };
+
+        if (!enableDoubleYAxis) return primaryAxis;
+
+        const yAxis2Label = buildConfigurableAxisLabel(yAxis2Cfg);
+        const secondAxis: any = {
+          type: 'value',
+          position: 'right',
+          triggerEvent: true,
+          axisLabel: {
+            show: true,
+            formatter: yAxis2Label?.formatter || configurableLabel?.formatter || undefined,
+          },
+          axisLine: { show: true, lineStyle: { color: '#999' } },
+          splitLine: { show: false },
+          ...(yAxis2Cfg?.name ? { name: yAxis2Cfg.name, nameLocation: yAxis2Cfg.nameLocation || 'center', nameGap: yAxis2Cfg.nameGap || 40 } : {}),
+        };
+
+        return [primaryAxis, secondAxis];
       })(),
       series: allSeries,
     };
@@ -540,11 +598,20 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
-      console.log('2334 params 1', params);
       if (params.componentType === 'xAxis') {
-        if (this.data?.enableLabelClick) {
-          // Use visual category-highlight path (broadcasts isCategoryFilter legendSync)
+        const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleXAxis) {
+          // Second x-axis click (group row) — uses enableXAxis2Click config
+          if (this.data?.enableXAxis2Click !== false) {
+            this.handleXAxisLabelClick(params);
+          }
+        } else if (this.data?.enableLabelClick) {
           this.handleXAxisLabelClick(params);
+        }
+      } else if (params.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.handleYAxis2Click(params);
         }
       } else {
         this.updateFilterSelection(params);
@@ -682,70 +749,70 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   // }
 
   protected handleXAxisLabelClick(params: any): void {
-    // If dual axis is OFF → behave exactly like current (single axis)
-    if (!this.data?.chartConfig?.enableQuarterYearAxis) {
+    // If double x-axis is OFF → single axis behavior
+    if (!this.data?.enableDoubleXAxis) {
       const clickedCategory = params.value;
       this.applyCategorySelection(clickedCategory, params);
       return;
     }
 
-    const axisIndex = params?.axisIndex ?? 0;
+    const axisIndex = params?.xAxisIndex ?? params?.axisIndex ?? 0;
     const idx = params?.valueIndex ?? params?.dataIndex;
     if (idx == null || idx < 0) return;
 
-    // axis 0 = quarter row → map index to full category like "Q1 2024"
+    // axis 0 = primary row (detail labels) → select single category
     if (axisIndex === 0) {
       const fullCategory = this.allCategories[idx];
       this.applyCategorySelection(fullCategory, params);
       return;
     }
 
-    // axis 1 = year row → select all quarters of that year
+    // axis 1 = secondary row (group labels) → select all categories in that group
     if (axisIndex === 1) {
-      const clickedYear = this.xAxisYears[idx]; // e.g. "2024"
-      if (!clickedYear) return;
+      const clickedGroup = this.xAxisSecondaryLabels[idx];
+      if (!clickedGroup) return;
 
       const nativeEvent = params.event?.event || params.event;
       const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
 
-      // currently selected years (derived from selectedCategories)
-      const selectedYears = Array.from(
+      // Currently selected groups (derived from selectedCategories via configurable regex)
+      const selectedGroups = Array.from(
         new Set(
           (this.selectedCategories || [])
-            .map((c: string) => this.extractYearFromCategory(c))
+            .map((c: string) => this.extractGroupFromCategory(c))
             .filter(Boolean),
         ),
       );
 
-      let nextYears: string[];
+      let nextGroups: string[];
       if (ctrlPressed) {
-        nextYears = selectedYears.includes(clickedYear)
-          ? selectedYears.filter((y) => y !== clickedYear)
-          : [...selectedYears, clickedYear];
+        nextGroups = selectedGroups.includes(clickedGroup)
+          ? selectedGroups.filter((g) => g !== clickedGroup)
+          : [...selectedGroups, clickedGroup];
       } else {
-        nextYears =
-          selectedYears.length === 1 && selectedYears[0] === clickedYear ? [] : [clickedYear];
+        nextGroups =
+          selectedGroups.length === 1 && selectedGroups[0] === clickedGroup ? [] : [clickedGroup];
       }
 
       const nextCategories =
-        nextYears.length === 0
+        nextGroups.length === 0
           ? []
           : this.allCategories.filter((c: string) =>
-              nextYears.includes(this.extractYearFromCategory(c)),
+              nextGroups.includes(this.extractGroupFromCategory(c)),
             );
 
-      // clear legend selection when selecting categories (same as parent behavior)
+      // Clear legend selection when selecting categories
       this.currentlySelectedIndices = [];
       this.selectLegendsByIndices([]);
 
       if (nextCategories.length === 0) {
         this.selectedCategories = [];
         this.resetCategoryHighlight();
-        this.broadcastCategoryFilter([]);
+        this.broadcastCategoryFilter([], true);
       } else {
         this.selectedCategories = nextCategories;
         this.highlightCategories(nextCategories);
-        this.broadcastCategoryFilter(nextCategories);
+        this.broadcastCategoryFilter(nextCategories, true);
       }
       return;
     }
@@ -783,25 +850,120 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     }
   }
 
-  private extractYearFromCategory(cat: string): string {
-    const m = String(cat).match(/(19|20)\d{2}/);
+  /**
+   * Extract the secondary axis group value from a category string.
+   * Uses configurable regex from chartConfig.xAxis2GroupRegex.
+   * Falls back to year regex (19|20)\d{2} for backward compatibility.
+   *
+   * Examples with different xAxis2GroupRegex:
+   *   "(19|20)\\d{2}"     → "Q1 2025" → "2025"  (year - default)
+   *   "^[A-Za-z]+"        → "Jan North" → "Jan"  (first word)
+   *   "\\S+$"             → "Week1 RegionA" → "RegionA" (last word)
+   */
+  private extractGroupFromCategory(cat: string): string {
+    const regexStr = this.data?.chartConfig?.xAxis2GroupRegex || '(19|20)\\d{2}';
+    const m = String(cat).match(new RegExp(regexStr));
     return m ? m[0] : '';
   }
 
   /**
-   * Broadcast category filter to other widgets using utility.
+   * Build secondary axis group labels and tick positions from category strings.
+   * Uses extractGroupFromCategory (configurable via chartConfig.xAxis2GroupRegex).
+   *
+   * E.g., ["Q4 2023","Q1 2024","Q2 2024","Q3 2024","Q4 2024","Q1 2025"]
+   * → labels: ["2023","2024","","","","2025"], tickPositions: [0,1,5]
+   * The label is placed at the center of each group's span; ticks mark boundaries.
    */
-  protected broadcastCategoryFilter(categories: string[]): void {
-    // Prefer labelListener (label-specific) over filterListener (generic fallback)
-    const listenerConfig =
-      this.data?.labelListener ||
-      this.data?.labelListner ||
-      this.data?.filterListener ||
-      this.data?.filterListner;
+  private buildSecondaryAxisGroups(categories: string[]): {
+    labels: string[];
+    tickPositions: number[];
+  } {
+    const groupValues = categories.map((cat) => this.extractGroupFromCategory(cat));
 
-    // Build category filter data using utility
+    // Build groups: { value, startIdx, endIdx }
+    const groups: { value: string; start: number; end: number }[] = [];
+    let currentGroup = '';
+    for (let i = 0; i < groupValues.length; i++) {
+      if (groupValues[i] !== currentGroup) {
+        if (groups.length > 0) {
+          groups[groups.length - 1].end = i - 1;
+        }
+        currentGroup = groupValues[i];
+        groups.push({ value: currentGroup, start: i, end: i });
+      } else {
+        groups[groups.length - 1].end = i;
+      }
+    }
+
+    // Build labels array: empty for all positions, label at center of each group
+    const labels: string[] = new Array(categories.length).fill('');
+    const tickPositions: number[] = [];
+
+    groups.forEach((group, idx) => {
+      const centerIdx = Math.floor((group.start + group.end) / 2);
+      labels[centerIdx] = group.value;
+
+      // Tick at the start of each group (boundary line)
+      if (idx > 0) {
+        tickPositions.push(group.start);
+      }
+    });
+
+    return { labels, tickPositions };
+  }
+
+  /**
+   * Resolve listener config: returns the first non-empty value.
+   * Handles empty arrays properly ([] is truthy but should fallback).
+   */
+  private resolveListenerConfig(...candidates: any[]): any {
+    for (const c of candidates) {
+      if (c && (!Array.isArray(c) || c.length > 0)) return c;
+    }
+    return [];
+  }
+
+  /**
+   * Handle click on the second y-axis (right side).
+   * Broadcasts the clicked y-axis label value to yAxis2ClickListener targets.
+   */
+  protected handleYAxis2Click(params: any): void {
+    const clickedValue = params.value;
+    if (!clickedValue) return;
+
+    const listenerConfig = this.resolveListenerConfig(
+      this.data?.yAxis2ClickListener,
+      this.data?.labelListener,
+      this.data?.labelListner,
+      this.data?.filterListener,
+      this.data?.filterListner,
+    );
+
+    const filterData = buildCategoryFilterData([String(clickedValue)], this.data.widgetId, listenerConfig);
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  /**
+   * Broadcast category filter to other widgets using utility.
+   * @param isSecondaryAxisClick - if true, prefers xAxis2ClickListener over labelListener
+   */
+  protected broadcastCategoryFilter(categories: string[], isSecondaryAxisClick = false): void {
+    const listenerConfig = isSecondaryAxisClick
+      ? this.resolveListenerConfig(
+          this.data?.xAxis2ClickListener,
+          this.data?.labelListener,
+          this.data?.labelListner,
+          this.data?.filterListener,
+          this.data?.filterListner,
+        )
+      : this.resolveListenerConfig(
+          this.data?.labelListener,
+          this.data?.labelListner,
+          this.data?.filterListener,
+          this.data?.filterListner,
+        );
+
     const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
-
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
 
