@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, shareReplay, finalize } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 
@@ -10,7 +10,13 @@ import { environment } from '../../../../../../../projects/my-app/src/environmen
 export class ConfigService {
   protected router = inject(Router);
 
-  constructor(protected http: HttpClient) {}
+  /**
+   * In-flight request cache.
+   * Key = method + URL + payload string + query params.
+   */
+  private inFlightRequests = new Map<string, Observable<any>>();
+
+  constructor(protected http: HttpClient) { }
 
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
@@ -157,7 +163,7 @@ export class ConfigService {
     isTable = false,
   ): Observable<any> {
     console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
-    
+
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
 
@@ -187,7 +193,7 @@ export class ConfigService {
     if (data?.skipDefaultPayload) {
       // When skipDefaultPayload is true, still merge filters into customPayload
       payload = JSON.parse(JSON.stringify(data?.customPayload || {}));
-      
+
       // Merge request params into the payload's requestData
       if (hasRequestParams && payload.requestData) {
         payload.requestData = {
@@ -251,11 +257,25 @@ export class ConfigService {
     // Determine HTTP Method
     const requestMethod = method || data?.method || 'post';
 
-    return (
+    // Deduplicate in-flight requests
+    const cacheKey = `${requestMethod}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
+
+    if (this.inFlightRequests.has(cacheKey)) {
+      return this.inFlightRequests.get(cacheKey)!;
+    }
+
+    const request$ = (
       requestMethod === 'post'
         ? this.http.post<any>(url, payload, { params: queryParams })
-        : this.http.get(url, { params: queryParams })
-    ).pipe(map((res) => this.unwrapResponse(res)));
+        : this.http.get<any>(url, { params: queryParams })
+    ).pipe(
+      map((res) => this.unwrapResponse(res)),
+      shareReplay(1),
+      finalize(() => this.inFlightRequests.delete(cacheKey))
+    );
+
+    this.inFlightRequests.set(cacheKey, request$);
+    return request$;
   }
 
   createPayload(
@@ -398,11 +418,24 @@ export class ConfigService {
     }
 
     // API Call
-    return (
+    const cacheKey = `${method}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
+
+    if (this.inFlightRequests.has(cacheKey)) {
+      return this.inFlightRequests.get(cacheKey)!;
+    }
+
+    const request$ = (
       method === 'post'
         ? this.http.post<any>(url, payload, { params: queryParams })
         : this.http.get<any>(url, { params: queryParams })
-    ).pipe(map((res) => this.unwrapResponse(res)));
+    ).pipe(
+      map((res) => this.unwrapResponse(res)),
+      shareReplay(1),
+      finalize(() => this.inFlightRequests.delete(cacheKey))
+    );
+
+    this.inFlightRequests.set(cacheKey, request$);
+    return request$;
   }
 
   getDropdownOptions(url: string, payload: any): Observable<any> {
