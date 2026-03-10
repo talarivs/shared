@@ -27,6 +27,7 @@ import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
 import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
+import { ComparisonBarChartComponent } from '../chart-components/comparison-bar-chart/comparison-bar-chart.component';
 
 @Injectable({
     providedIn: 'root'
@@ -52,6 +53,9 @@ export class ChartRendererService {
                 break;
             case 'line-chart':
                 component = LineChartComponent;
+                break;
+            case 'comparison-bar-chart':
+                component = ComparisonBarChartComponent;
                 break;
             case 'bar-chart':
                 component = BarChartComponent;
