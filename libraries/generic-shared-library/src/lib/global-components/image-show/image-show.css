@@ -1,6 +1,8 @@
 .image-show-wrapper {
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .image-show-text {
@@ -24,4 +26,165 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* ─── Assumption & Approach Layout ─────────────────────────────────────────── */
+.aa-view-container {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 12px;
+  color: #000;
+  line-height: 1.45;
+  /* Equal left & right screen padding */
+  padding: 8px 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Left column: text — 45% */
+.aa-view-left {
+  flex: 0 0 45%;
+  width: 45%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 16px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Right column: tables — 55%, pushed right */
+.aa-view-right {
+  flex: 0 0 55%;
+  width: 55%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 16px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Section heading — bold black */
+.aa-view-heading {
+  font-size: 12px;
+  font-weight: 700;
+  color: #000;
+  margin-bottom: 3px;
+}
+
+/* Bullet list */
+.aa-view-list {
+  margin: 0 0 3px 0;
+  padding-left: 14px;
+  list-style-type: disc;
+}
+
+.aa-view-list-item {
+  font-size: 11.5px;
+  color: #000;
+  margin-bottom: 2px;
+  line-height: 1.4;
+}
+
+.aa-view-p {
+  margin: 0 0 3px 0;
+  font-size: 11.5px;
+  color: #000;
+}
+
+/* ─── Tables ─────────────────────────────────────────────────────────────── */
+.aa-view-table {
+  /* Stretch to fill the right panel width */
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11px;
+}
+
+.aa-view-table.bottom-table {
+  margin-top: 6px;
+}
+
+/* Header row */
+.aa-view-table-header-row {
+  background-color: #E8976A;
+}
+
+/* Numeric/short header cells */
+.aa-view-table-th {
+  background-color: #E8976A;
+  color: #8B0000;
+  font-weight: 700;
+  font-size: 11px;
+  text-align: center;
+  padding: 8px 7px;
+  border: 1px solid #c0c0c0;
+  white-space: nowrap;
+}
+
+/* First header cell — company/region label */
+/* First header cell — CENTER aligned to match request */
+.aa-view-table-th-left {
+  background-color: #E8976A;
+  color: #8B0000;
+  font-weight: 700;
+  font-size: 11px;
+  text-align: center;
+  padding: 8px 8px;
+  border: 1px solid #c0c0c0;
+  white-space: nowrap;
+  width: 99%;
+}
+
+/* Numeric data cell — centered */
+.aa-view-table-td {
+  font-size: 11px;
+  text-align: center;
+  padding: 4px 7px;
+  border: 1px solid #d0d0d0;
+  color: #000;
+  white-space: nowrap;
+}
+
+/* First data column — CENTER aligned */
+.aa-view-table-td-left {
+  font-size: 11px;
+  text-align: center;
+  padding: 4px 8px;
+  border: 1px solid #d0d0d0;
+  color: #000;
+  white-space: nowrap;
+  width: 99%;
+}
+
+/* Bold company names */
+.top-distributor {
+  font-weight: 700;
+}
+
+/* Bold region names */
+.bottom-distributor {
+  font-weight: 700;
+}
+
+/* Alternating row colors */
+.aa-view-table tbody tr:nth-child(odd) {
+  background-color: #ffffff;
+}
+
+.aa-view-table tbody tr:nth-child(even) {
+  background-color: #f5f5f5;
+}
+
+/* Red text helper */
+.text-red {
+  color: #8B0000 !important;
 }

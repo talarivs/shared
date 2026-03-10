@@ -695,6 +695,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     };
 
     if (this.myChart) {
+      this.currentlySelectedIndices = [];
       this.myChart.setOption(option, true);
       this.myChart.hideLoading();
       this.setupChartClickEvent();
