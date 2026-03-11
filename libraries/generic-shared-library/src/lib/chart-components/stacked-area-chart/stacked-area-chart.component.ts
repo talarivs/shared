@@ -1,3 +1,4 @@
+import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
 import { Subject, Subscription, of } from 'rxjs';
@@ -6,22 +7,45 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
-import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+import {
+  buildConfigurableTooltipFormatter,
+  buildConfigurableAxisLabel,
+  buildLegendSelectedState,
+  applyOpacityToSeries,
+  resetSeriesOpacity,
+} from '../../utils/chart.utils';
+import {
+  getSeriesColor,
+  getColorsForIndices,
+  findIndicesByColors,
+  ColorConfig,
+} from '../../utils/color.utils';
+import {
+  buildLegendSyncData,
+  buildCategoryFilterData,
+  matchValue,
+  findIndicesByNames,
+  MatchMode,
+} from '../../utils/filter.utils';
 
 @Component({
   selector: 'app-stacked-area-chart',
-  imports: [],
+  imports: [CommonModule],
   templateUrl: './stacked-area-chart.component.html',
   styleUrl: './stacked-area-chart.component.scss',
 })
 export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
-  protected resizeHandler = () => this.myChart?.resize();
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
   protected filterSub?: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
+  protected allSeriesNames: string[] = [];
+  protected allCategories: string[] = [];
+  protected isInternalLegendChange = false;
+  protected selectedCategories: string[] = [];
+  protected currentlySelectedIndices: number[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -46,6 +70,10 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
         takeUntil(this.unSubscribe$),
         switchMap((filters: any) => {
           if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+            return of(null);
+          }
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
             return of(null);
           }
           return this.loadAndRenderChart(filters) || of(null);
@@ -81,7 +109,10 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
-    const series = chartData?.series.map((s: any) => ({
+    if (!chartData) return;
+
+    const config = this.data?.chartConfig || {};
+    const series = chartData.series.map((s: any) => ({
       name: s.name,
       type: s.type || 'line',
       stack: s.stack || 'Total',
@@ -89,6 +120,28 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       emphasis: { focus: 'series' },
       data: s.value,
     }));
+
+    // Store for cross-filtering
+    this.allSeriesNames = series.map((s) => s.name);
+    this.allCategories = chartData.category || [];
+
+    // Color consistency
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    const coloredSeries = series.map((s, index) => {
+      let seriesColor = getSeriesColor(index, s.name, colorConfig);
+      if (this.data?.enableColorConsistency) {
+        const globalColor = this.chartFilterHandler.getItemColor(s.name);
+        if (globalColor) {
+          seriesColor = globalColor;
+        } else if (seriesColor) {
+          this.chartFilterHandler.registerItemColor(s.name, seriesColor);
+        }
+      }
+      return { ...s, ...(seriesColor ? { itemStyle: { color: seriesColor }, lineStyle: { color: seriesColor }, areaStyle: { ...s.areaStyle, color: seriesColor } } : {}) };
+    });
 
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
@@ -100,40 +153,246 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
         ...(formatter ? { formatter } : {}),
       },
       legend: {
-        data: series?.map((s) => s.name),
+        data: series.map((s) => s.name),
+        bottom: 0,
+        type: 'scroll',
       },
       grid: {
         left: '3%',
         right: '4%',
-        bottom: '3%',
+        bottom: '20%',
         containLabel: true,
       },
       xAxis: {
         type: 'category',
         boundaryGap: false,
+        triggerEvent: true,
       },
       yAxis: {
         type: 'value',
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
           ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
           : {}),
       },
-      series,
+      series: coloredSeries,
     };
 
-    this.myChart.setOption(option);
-    setTimeout(() => {
-      this.myChart.hideLoading();
-    }, 1000);
+    this.myChart.setOption(option, true);
+    this.myChart.hideLoading();
+
+    // Re-apply selections after data reload
+    if (this.currentlySelectedIndices.length > 0) {
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+    } else if (this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    }
 
     this.setupChartClickEvent();
+    this.setupLegendClickEvent();
   }
 
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+      if (params.componentType === 'xAxis') {
+        if (this.data?.enableLabelClick) {
+          this.handleXAxisLabelClick(params);
+        }
+      } else {
+        this.updateFilterSelection(params);
+      }
     });
+  }
+
+  protected setupLegendClickEvent(): void {
+    this.myChart.off('legendselectchanged');
+    this.myChart.on('legendselectchanged', (params: any) => {
+      if (this.isInternalLegendChange) return;
+      if (this.data?.enableLegendClick) {
+        this.updateLegendFilterSelection(params);
+      } else {
+        this.isInternalLegendChange = true;
+        const action = params.selected[params.name] ? 'legendUnSelect' : 'legendSelect';
+        this.myChart.dispatchAction({ type: action, name: params.name });
+        this.isInternalLegendChange = false;
+      }
+    });
+  }
+
+  protected handleXAxisLabelClick(params: any): void {
+    const clickedCategory = params.value;
+    if (!clickedCategory) return;
+
+    if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+      this.selectedCategories = [];
+    } else {
+      this.selectedCategories = [clickedCategory];
+    }
+
+    this.currentlySelectedIndices = [];
+    this.selectLegendsByIndices([]);
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.highlightCategories(this.selectedCategories);
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+  }
+
+  protected broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener || this.data?.legendListener ||
+      this.data?.filterListener || this.data?.filterListner;
+    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected updateFilterSelection(params: any): void {
+    const dataToPass = params.data && typeof params.data === 'object' ? params.data : params.name;
+    this.chartFilterHandler.updateFilterSelection(this.data, dataToPass);
+  }
+
+  protected updateLegendFilterSelection(params: any): void {
+    if (this.isInternalLegendChange) return;
+    const clickedLegend = params.name;
+    const clickedIndex = this.allSeriesNames.indexOf(clickedLegend);
+    if (clickedIndex === -1) return;
+
+    this.isInternalLegendChange = true;
+
+    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+      // Deselect
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+      this.broadcastLegendSync([]);
+      try {
+        const legendListener = this.data?.legendListener || this.data?.legendListner;
+        const legendFilterKey = this.data?.legendKey;
+        const cloned = legendListener
+          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+          : this.data;
+        this.chartFilterHandler.updateFilterSelection(cloned, []);
+      } catch (e) {}
+    } else {
+      // Select
+      this.currentlySelectedIndices = [clickedIndex];
+      this.selectLegendsByIndices([clickedIndex]);
+      this.broadcastLegendSync([clickedIndex]);
+      try {
+        const legendListener = this.data?.legendListener || this.data?.legendListner;
+        const legendFilterKey = this.data?.legendKey;
+        const cloned = legendListener
+          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+          : this.data;
+        this.chartFilterHandler.updateFilterSelection(cloned, this.allSeriesNames[clickedIndex]);
+      } catch (e) {}
+    }
+
+    this.isInternalLegendChange = false;
+  }
+
+  protected broadcastLegendSync(selectedIndices: number[]): void {
+    const listenerConfig =
+      this.data?.legendListener || this.data?.legendListner ||
+      this.data?.filterListener || this.data?.filterListner;
+    const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
+    const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+    const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+    const filterData = buildLegendSyncData(
+      selectedIndices, this.allSeriesNames, this.data.widgetId, listenerConfig,
+      { colorSyncEnabled, selectedColors, legendKey },
+    );
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected getColorsForSelectedIndices(indices: number[]): string[] {
+    const config = this.data?.chartConfig || {};
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    return getColorsForIndices(indices, this.allSeriesNames, colorConfig);
+  }
+
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      this.resetCategoryHighlight();
+      this.currentlySelectedIndices = [];
+      this.selectLegendsByIndices([]);
+      return;
+    }
+
+    if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
+      this.handleCategoryFilter(filters.selectedLegends, filters.sourceWidgetId);
+    } else if (this.allSeriesNames.length > 0) {
+      this.resetCategoryHighlight();
+
+      const useColorSync = filters.colorSyncEnabled && filters.selectedColors?.length > 0;
+      const isNameBased = !filters.isCategoryFilter && filters.selectedLegends?.length > 0 &&
+        (!filters.selectedIndices || filters.selectedIndices.length === 0);
+
+      if (useColorSync) {
+        const config = this.data?.chartConfig || {};
+        const colorConfig: ColorConfig = { colorMap: config.colorMap || {}, topNColorsByStackPosition: config.topNColorsByStackPosition || [] };
+        const matchingIndices = findIndicesByColors(filters.selectedColors, this.allSeriesNames, colorConfig);
+        this.currentlySelectedIndices = matchingIndices;
+        this.selectLegendsByIndices(matchingIndices);
+      } else if (isNameBased) {
+        const matchingIndices = findIndicesByNames(this.allSeriesNames, filters.selectedLegends);
+        this.currentlySelectedIndices = matchingIndices;
+        this.selectLegendsByIndices(matchingIndices);
+      } else {
+        this.currentlySelectedIndices = filters.selectedIndices || [];
+        this.selectLegendsByIndices(filters.selectedIndices || []);
+      }
+    }
+  }
+
+  protected handleCategoryFilter(selectedLegends: string[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart || !this.allCategories.length) return;
+    if (selectedLegends.length === 0) { this.resetCategoryHighlight(); return; }
+    const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+    const matchingCategories = this.allCategories.filter((cat: string) =>
+      selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode)),
+    );
+    if (matchingCategories.length > 0) {
+      this.selectedCategories = matchingCategories;
+      this.highlightCategories(matchingCategories);
+    } else {
+      this.resetCategoryHighlight();
+    }
+  }
+
+  protected selectLegendsByIndices(selectedIndices: number[]): void {
+    if (!this.myChart) return;
+    this.isInternalLegendChange = true;
+    const selected = buildLegendSelectedState(this.allSeriesNames, selectedIndices);
+    this.myChart.setOption({ legend: { selected } });
+    this.isInternalLegendChange = false;
+  }
+
+  protected highlightCategories(categories: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+    const categoryIndices = categories.map((cat: string) => this.allCategories.indexOf(cat)).filter((i: number) => i !== -1);
+    const updatedSeries = applyOpacityToSeries(option.series, categoryIndices, 1, 0);
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  protected resetCategoryHighlight(): void {
+    this.selectedCategories = [];
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+    const updatedSeries = resetSeriesOpacity(option.series);
+    this.myChart.setOption({ series: updatedSeries });
   }
 
   protected addResizeListener(): void {

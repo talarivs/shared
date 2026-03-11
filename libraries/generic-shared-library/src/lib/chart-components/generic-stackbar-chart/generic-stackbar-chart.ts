@@ -65,16 +65,20 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       if (!this.data?.widgetId) return;
 
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
-        // ADD THIS BLOCK HERE (VERY IMPORTANT)
         if (!filters?.legendSync) {
-          // Clear local selection state so highlights don't persist after reset
+          // Clear local selection state so highlights don't persist after reset.
+          // Only clear legend selection for global filter changes (dropdowns, reset)
+          // where widgetId is null. Chart-originated filter events (with widgetId)
+          // may follow a legendSync that already set the correct selection state.
           this.selectedCategories = [];
-          this.currentlySelectedIndices = [];
+          if (!filters?.widgetId) {
+            this.currentlySelectedIndices = [];
+          }
           this.loadAndRenderChart(filters);
-          return; // stop further legend logic
+          return;
         }
 
-        // Your existing legend sync logic stays below
+        // Legend sync logic
         if (filters?.legendSync && this.myChart) {
           if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
             this.handleCategoryFilter(filters.selectedLegends, filters.sourceWidgetId);
@@ -1103,14 +1107,22 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // Check if color sync is enabled
     const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
 
+    // Include legendKey so receiving charts can skip color sync for different dimensions
+    const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+
     // Build filter data using utility
     const filterData = buildLegendSyncData(
       selectedIndices,
       this.allSeriesNames,
       this.data.widgetId,
       listenerConfig,
-      { colorSyncEnabled, selectedColors },
+      { colorSyncEnabled, selectedColors, legendKey },
     );
+
+    console.log('[DEBUG broadcastLegendSync]', this.data.widgetId, {
+      selectedIndices, selectedColors, colorSyncEnabled, listenerConfig,
+      allSeriesNames: this.allSeriesNames, filterData,
+    });
 
     (this.globalFilterService as any).filterSubject.next(filterData);
   }

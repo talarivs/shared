@@ -315,13 +315,14 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
     const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
     const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+    const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
 
     const filterData = buildLegendSyncData(
       selectedIndices,
       this.allSliceNames,
       this.data.widgetId,
       listenerConfig,
-      { colorSyncEnabled, selectedColors },
+      { colorSyncEnabled, selectedColors, legendKey },
     );
 
     (this.globalFilterService as any).filterSubject.next(filterData);

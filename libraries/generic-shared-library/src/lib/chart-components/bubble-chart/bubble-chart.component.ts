@@ -180,11 +180,14 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       this.data?.filterListener ||
       this.data?.filterListner;
 
+    const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+
     const filterData = buildLegendSyncData(
       [],
       [pointName],
       this.data.widgetId,
       listenerConfig,
+      { legendKey },
     );
     filterData.selectedLegends = [pointName];
 

@@ -9,6 +9,11 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { CommonModule } from '@angular/common';
+import {
+  buildCategoryFilterData,
+  matchValue,
+  MatchMode,
+} from '../../utils/filter.utils';
 
 @Component({
   selector: 'app-waterfall-chart',
@@ -19,13 +24,15 @@ import { CommonModule } from '@angular/common';
 export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
-  protected resizeHandler = () => this.myChart?.resize();
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
   protected filterSub?: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
   public hasError = false;
   public errorMessage = '';
+  protected allCategories: string[] = [];
+  protected selectedCategory: string | null = null;
+  protected originalSeriesData: any[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -69,6 +76,13 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
           if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
             return of(null);
           }
+
+          // Handle legend sync (receiving cross-filter from other charts)
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
+            return of(null);
+          }
+
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )
@@ -118,6 +132,9 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
+    // Store categories for cross-filtering
+    this.allCategories = chartData?.category || [];
+
     const option = {
       title: {},
       tooltip: {
@@ -151,20 +168,26 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
       xAxis: {
         type: 'category',
+        triggerEvent: true,
       },
       yAxis: {
         type: 'value',
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
           ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
           : {}),
       },
       series: chartData?.series,
     };
 
-    this.myChart.setOption(option);
+    this.myChart.setOption(option, true);
     setTimeout(() => {
       this.myChart.hideLoading();
     }, 1000);
+
+    // Re-apply selection after data reload
+    if (this.selectedCategory) {
+      this.applyCategoryHighlight();
+    }
 
     this.setupChartClickEvent();
   }
@@ -172,8 +195,123 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+      if (params.componentType === 'xAxis') {
+        if (this.data?.enableLabelClick) {
+          this.handleLabelClick(params);
+        }
+      } else {
+        if (this.data?.enableLabelClick) {
+          this.handleLabelClick({ value: params.name });
+        } else {
+          this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+        }
+      }
     });
+  }
+
+  protected handleLabelClick(params: any): void {
+    const clickedCategory = params.value || params.name;
+    if (!clickedCategory) return;
+
+    if (this.selectedCategory === clickedCategory) {
+      this.selectedCategory = null;
+    } else {
+      this.selectedCategory = clickedCategory;
+    }
+
+    if (this.selectedCategory === null) {
+      this.resetCategoryHighlight();
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.applyCategoryHighlight();
+      this.broadcastCategoryFilter([this.selectedCategory]);
+    }
+  }
+
+  protected broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener || this.data?.legendListener ||
+      this.data?.filterListener || this.data?.filterListner;
+    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      this.selectedCategory = null;
+      this.resetCategoryHighlight();
+      return;
+    }
+
+    if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
+      this.handleCategoryFilter(filters.selectedLegends, filters.sourceWidgetId);
+    }
+  }
+
+  protected handleCategoryFilter(selectedLegends: string[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart || !this.allCategories.length) return;
+    if (selectedLegends.length === 0) { this.resetCategoryHighlight(); return; }
+    const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+    const matchingCategories = this.allCategories.filter((cat: string) =>
+      selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode)),
+    );
+    if (matchingCategories.length > 0) {
+      this.selectedCategory = matchingCategories[0];
+      this.applyCategoryHighlight();
+    } else {
+      this.selectedCategory = null;
+      this.resetCategoryHighlight();
+    }
+  }
+
+  protected applyCategoryHighlight(): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const categoryIndex = this.allCategories.indexOf(this.selectedCategory || '');
+    if (categoryIndex === -1) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) return s;
+      return {
+        ...s,
+        data: s.data.map((item: any, idx: number) => {
+          if (typeof item === 'object' && item !== null) {
+            return { ...item, itemStyle: { ...(item.itemStyle || {}), opacity: idx === categoryIndex ? 1 : 0.3 } };
+          }
+          return { value: item, itemStyle: { opacity: idx === categoryIndex ? 1 : 0.3 } };
+        }),
+      };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  protected resetCategoryHighlight(): void {
+    this.selectedCategory = null;
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) return s;
+      return {
+        ...s,
+        data: s.data.map((item: any) => {
+          if (typeof item === 'object' && item !== null) {
+            return { ...item, itemStyle: { ...(item.itemStyle || {}), opacity: 1 } };
+          }
+          return { value: item, itemStyle: { opacity: 1 } };
+        }),
+      };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
   }
 
   protected addResizeListener(): void {

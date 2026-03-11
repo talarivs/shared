@@ -41,6 +41,7 @@ export interface LegendSyncData {
   filterListener: string;
   colorSyncEnabled?: boolean;
   isCategoryFilter?: boolean;
+  legendKey?: string;
 }
 
 // ============ CATEGORY MATCHING UTILITIES ============
@@ -262,6 +263,7 @@ export function buildLegendSyncData(
     colorSyncEnabled?: boolean;
     selectedColors?: string[];
     isCategoryFilter?: boolean;
+    legendKey?: string;
   } = {}
 ): LegendSyncData {
   const listener = Array.isArray(filterListener) ? filterListener.join(',') : filterListener;
@@ -277,6 +279,7 @@ export function buildLegendSyncData(
     filterListener: listener,
     colorSyncEnabled: options.colorSyncEnabled,
     isCategoryFilter: options.isCategoryFilter,
+    legendKey: options.legendKey,
   };
 }
 
