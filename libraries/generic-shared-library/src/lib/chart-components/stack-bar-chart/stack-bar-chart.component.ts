@@ -80,15 +80,20 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
 
             if (filters?.legendSync) {
               this.handleExternalLegendSync(filters);
+              if (filters.isCategoryFilter) {
+                this.loadAndRenderChart(filters);
+              }
               return of(null);
             }
 
-            // Clear local selections before reload
-            this.currentlySelectedIndices = [];
-            this.selectedCategories = [];
-
-            this.selectLegendsByIndices([]);
-            this.resetCategoryHighlight();
+            // Only clear selection on global dropdown change (no widgetId).
+            // Preserve selection when another chart triggers a filter update.
+            if (!filters?.widgetId) {
+              this.currentlySelectedIndices = [];
+              this.selectedCategories = [];
+              this.selectLegendsByIndices([]);
+              this.resetCategoryHighlight();
+            }
 
             this.loadAndRenderChart(filters);
 
@@ -294,7 +299,24 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     const listenerConfig =
       this.data?.labelListener || this.data?.legendListener ||
       this.data?.filterListener || this.data?.filterListner;
-    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+
+    // Silently update filter state so the API call carries the labelKey param
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.deleteKey(labelKey, false);
+      }
+    }
+
+    // Single emission: legendSync enriched with current filter state
+    const filterData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+    };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
 
@@ -388,12 +410,18 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
         const config = this.data?.chartConfig || {};
         const colorConfig: ColorConfig = { colorMap: config.colorMap || {}, topNColorsByStackPosition: config.topNColorsByStackPosition || [] };
         const matchingIndices = findIndicesByColors(filters.selectedColors, this.allSeriesNames, colorConfig);
-        this.currentlySelectedIndices = matchingIndices;
-        this.selectLegendsByIndices(matchingIndices);
+        // No match means different data domains — preserve current selection
+        if (matchingIndices.length > 0) {
+          this.currentlySelectedIndices = matchingIndices;
+          this.selectLegendsByIndices(matchingIndices);
+        }
       } else if (isNameBased) {
         const matchingIndices = findIndicesByNames(this.allSeriesNames, filters.selectedLegends);
-        this.currentlySelectedIndices = matchingIndices;
-        this.selectLegendsByIndices(matchingIndices);
+        // No match means different data domains — preserve current selection
+        if (matchingIndices.length > 0) {
+          this.currentlySelectedIndices = matchingIndices;
+          this.selectLegendsByIndices(matchingIndices);
+        }
       } else {
         this.currentlySelectedIndices = filters.selectedIndices || [];
         this.selectLegendsByIndices(filters.selectedIndices || []);
@@ -412,9 +440,8 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     if (matchingCategories.length > 0) {
       this.selectedCategories = matchingCategories;
       this.highlightCategories(matchingCategories);
-    } else {
-      this.resetCategoryHighlight();
     }
+    // No match means different data domains — preserve current selection
   }
 
   protected selectLegendsByIndices(selectedIndices: number[]): void {

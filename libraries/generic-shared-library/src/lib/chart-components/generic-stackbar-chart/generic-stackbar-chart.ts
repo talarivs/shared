@@ -107,6 +107,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             this.currentlySelectedIndices = [];
             this.selectLegendsByIndices([]);
           }
+
+          // For category filters (label clicks), also trigger API reload
+          if (filters.isCategoryFilter) {
+            this.loadAndRenderChart(filters);
+          }
         }
       }
     });
@@ -970,7 +975,23 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           this.data?.filterListner,
         );
 
-    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+    // Silently update filter state so the API call carries the labelKey param
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.deleteKey(labelKey, false);
+      }
+    }
+
+    // Single emission: legendSync enriched with current filter state
+    const filterData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+    };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
 
@@ -1161,6 +1182,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     // Find indices of series that match the selected colors
     const matchingIndices = this.findSeriesIndicesByColors(selectedColors);
 
+    // No match means different data domains — preserve current selection
+    if (matchingIndices.length === 0) return;
+
     // Update tracking and sync legends
     this.currentlySelectedIndices = matchingIndices;
     this.selectLegendsByIndices(matchingIndices);
@@ -1189,6 +1213,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     // Find indices of series that match the selected legend names (case-insensitive)
     const matchingIndices = this.findSeriesIndicesByNames(selectedLegends);
+
+    // No match means different data domains — preserve current selection
+    if (matchingIndices.length === 0) return;
 
     // Update tracking and sync legends
     this.currentlySelectedIndices = matchingIndices;
@@ -1244,10 +1271,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (matchingCategories.length > 0) {
       this.selectedCategories = matchingCategories;
       this.highlightCategories(matchingCategories);
-    } else {
-      // No category matches - try legend/series matching instead
-      this.resetCategoryHighlight();
     }
+    // No match means different data domains — preserve current selection
   }
 
   /**

@@ -52,14 +52,21 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
             return of(null);
           }
 
-          // Handle legendSync (visual dimming) without data reload
+          // Handle legendSync (visual dimming)
           if (filters?.legendSync) {
             this.handleExternalLegendSync(filters);
+            // For category filters (label clicks), also trigger API reload
+            if (filters.isCategoryFilter) {
+              return this.loadAndRenderChart(filters) || of(null);
+            }
             return of(null);
           }
 
-           // Clear local selection state so highlights don't persist after reset
-          this.selectedCategories = [];
+          // Only clear selection on global dropdown change (no widgetId).
+          // Preserve selection when another chart triggers a filter update.
+          if (!filters?.widgetId) {
+            this.selectedCategories = [];
+          }
 
           return this.loadAndRenderChart(filters) || of(null);
         }),
@@ -148,8 +155,9 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       } else {
         if (this.data?.enableLabelClick) {
           this.handleLabelClick(params.name);
+        } else {
+          this.chartFilterHandler.updateFilterSelection(this.data, params.name);
         }
-        this.chartFilterHandler.updateFilterSelection(this.data, params.name);
       }
     });
   }
@@ -180,7 +188,23 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       this.data?.filterListener ||
       this.data?.filterListner;
 
-    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+    // Silently update filter state so the API call carries the labelKey param
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.deleteKey(labelKey, false);
+      }
+    }
+
+    // Single emission: legendSync enriched with current filter state
+    const filterData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+    };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
 
@@ -202,9 +226,8 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       if (matchingCategories.length > 0) {
         this.selectedCategories = matchingCategories;
         this.highlightCategories(matchingCategories);
-      } else {
-        this.resetCategoryHighlight();
       }
+      // No match means different data domains — preserve current selection
     }
   }
 

@@ -74,14 +74,21 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
           return;
         }
 
-        // Handle legendSync (visual dimming) without data reload
+        // Handle legendSync (visual dimming)
         if (filters?.legendSync) {
           this.handleExternalLegendSync(filters);
+          if (filters.isCategoryFilter) {
+            this.loadAndRenderChart(filters);
+          }
           return;
         }
 
         this.selectedSegment = null;
-        this.currentlySelectedIndices = [];
+        // Only clear selection on global dropdown change (no widgetId).
+        // Preserve selection when another chart triggers a filter update.
+        if (!filters?.widgetId) {
+          this.currentlySelectedIndices = [];
+        }
         this.loadAndRenderChart(filters);
       });
   }
@@ -275,10 +282,11 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       if (!clickedName) return;
 
       if (this.data?.enableLegendClick || this.data?.enableLabelClick) {
+        // handleSliceClick already broadcasts legendSync + updates filter via updateFilterWithLegendKey
         this.handleSliceClick(clickedName);
+      } else {
+        this.chartFilterHandler.updateFilterSelection(this.data, clickedName);
       }
-
-      this.chartFilterHandler.updateFilterSelection(this.data, clickedName);
     });
   }
 
@@ -379,10 +387,14 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         topNColorsByStackPosition: config.topNColorsByStackPosition || [],
       };
       const matchingIndices = findIndicesByColors(filters.selectedColors, this.allSliceNames, colorConfig);
+      // No match means different data domains — preserve current selection
+      if (matchingIndices.length === 0) return;
       this.currentlySelectedIndices = matchingIndices;
       this.dimNonSelectedSlices(matchingIndices);
     } else if (isNameBasedFilter || filters.selectedLegends?.length > 0) {
       const matchingIndices = findIndicesByNames(this.allSliceNames, filters.selectedLegends);
+      // No match means different data domains — preserve current selection
+      if (matchingIndices.length === 0) return;
       this.currentlySelectedIndices = matchingIndices;
       this.dimNonSelectedSlices(matchingIndices);
     } else if (filters.selectedIndices?.length > 0) {

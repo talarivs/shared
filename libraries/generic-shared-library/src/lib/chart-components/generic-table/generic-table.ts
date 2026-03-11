@@ -100,6 +100,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
         if (filters?.legendSync) {
           this.handleLegendSync(filters);
+          // For category filters (label clicks), also trigger API reload
+          if (filters.isCategoryFilter) {
+            this.loadAndRenderChart(filters);
+          }
         } else {
           // Only clear cross-filter state on global filter changes (dropdowns, reset)
           // where widgetId is null. Chart-originated filter events (with widgetId)

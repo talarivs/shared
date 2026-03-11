@@ -54,17 +54,23 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
             return of(null);
           }
 
-          // Handle legendSync (visual dimming) without data reload
+          // Handle legendSync (visual dimming)
           if (filters?.legendSync) {
             this.handleExternalLegendSync(filters);
+            if (filters.isCategoryFilter) {
+              return this.loadAndRenderChart(filters) || of(null);
+            }
             return of(null);
           }
 
-           // Clear local selection state so highlights don't persist after reset
-          this.currentlySelectedIndices = [];
-          if (this.myChart) {
+          // Only clear selection on global dropdown change (no widgetId).
+          // Preserve selection when another chart triggers a filter update.
+          if (!filters?.widgetId) {
+            this.currentlySelectedIndices = [];
+            if (this.myChart) {
               this.selectLegendsByIndices([]); // reset legend visual state
-           }
+            }
+          }
           return this.loadAndRenderChart(filters) || of(null);
         }),
       )
@@ -153,9 +159,11 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (this.data?.enableLabelClick || this.data?.enableLegendClick) {
+        // handleSliceClick already broadcasts legendSync + updates filter via updateFilterWithLegendKey
         this.handleSliceClick(params.name);
+      } else {
+        this.updateFilterSelection(params);
       }
-      this.updateFilterSelection(params);
     });
   }
 
@@ -304,6 +312,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       topNColorsByStackPosition: config.topNColorsByStackPosition || [],
     };
     const matchingIndices = findIndicesByColors(selectedColors, this.allSliceNames, colorConfig);
+    // No match means different data domains — preserve current selection
+    if (matchingIndices.length === 0) return;
     this.currentlySelectedIndices = matchingIndices;
     this.selectLegendsByIndices(matchingIndices);
   }
@@ -311,6 +321,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected syncByName(selectedLegends: string[], sourceWidgetId: string): void {
     if (sourceWidgetId === this.data?.widgetId) return;
     const matchingIndices = findIndicesByNames(this.allSliceNames, selectedLegends);
+    // No match means different data domains — preserve current selection
+    if (matchingIndices.length === 0) return;
     this.currentlySelectedIndices = matchingIndices;
     this.selectLegendsByIndices(matchingIndices);
   }

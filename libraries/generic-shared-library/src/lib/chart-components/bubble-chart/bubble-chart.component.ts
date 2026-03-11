@@ -51,9 +51,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
             return of(null);
           }
 
-          // Handle legendSync (visual dimming) without data reload
+          // Handle legendSync (visual dimming)
           if (filters?.legendSync) {
             this.handleExternalLegendSync(filters);
+            if (filters.isCategoryFilter) {
+              return this.loadAndRenderChart(filters) || of(null);
+            }
             return of(null);
           }
 
@@ -213,6 +216,15 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   protected highlightMatchingPoints(legends: string[], matchMode: MatchMode): void {
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
+
+    // Check if any points match before applying — preserve current state if no match
+    const hasAnyMatch = option.series.some((s: any) =>
+      s.data?.some((point: any) => {
+        const name = (point?.value || point)?.[3] || point?.[3] || '';
+        return legends.some((legend: string) => matchValue(name, legend, matchMode));
+      })
+    );
+    if (!hasAnyMatch) return;
 
     const updatedSeries = option.series.map((s: any) => {
       if (!s.data) return s;

@@ -96,6 +96,9 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
           // Handle legend sync (receiving cross-filter from other charts)
           if (filters?.legendSync) {
             this.handleExternalLegendSync(filters);
+            if (filters.isCategoryFilter) {
+              return this.loadAndRenderChart(filters) || of(null);
+            }
             return of(null);
           }
 
@@ -411,7 +414,24 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     const listenerConfig =
       this.data?.labelListener || this.data?.legendListener ||
       this.data?.filterListener || this.data?.filterListner;
-    const filterData = buildCategoryFilterData(categories, this.data.widgetId, listenerConfig);
+
+    // Silently update filter state so the API call carries the labelKey param
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.deleteKey(labelKey, false);
+      }
+    }
+
+    // Single emission: legendSync enriched with current filter state
+    const filterData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+    };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
 
@@ -486,9 +506,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       );
       if (matchingParent) {
         this.highlightParent(matchingParent);
-      } else {
-        this.resetHighlight();
       }
+      // No match means different data domains — preserve current selection
     }
   }
 
@@ -522,9 +541,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       }
       if (matchedChild) {
         this.highlightNode(matchedChild);
-      } else {
-        this.resetHighlight();
       }
+      // No match means different data domains — preserve current selection
     }
   }
 
