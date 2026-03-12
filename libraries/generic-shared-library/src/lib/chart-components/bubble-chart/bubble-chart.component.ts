@@ -24,6 +24,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   protected unSubscribe$: Subject<void> = new Subject();
   protected filterSub?: Subscription;
   protected allPointNames: string[] = [];
+  protected selectedPointNames: string[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -170,13 +171,44 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.on('click', (params: any) => {
       const pointName = params.data?.[3] || params.name;
       if (this.data?.enableLabelClick && pointName) {
-        this.broadcastLegendSync(pointName);
+        this.handlePointClick(pointName);
+      } else {
+        this.chartFilterHandler.updateFilterSelection(this.data, params.name);
       }
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
     });
   }
 
-  protected broadcastLegendSync(pointName: string): void {
+  protected handlePointClick(pointName: string): void {
+    if (!pointName) return;
+
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle point in/out of selection
+      const pos = this.selectedPointNames.indexOf(pointName);
+      if (pos === -1) {
+        this.selectedPointNames = [...this.selectedPointNames, pointName];
+      } else {
+        this.selectedPointNames = this.selectedPointNames.filter(n => n !== pointName);
+      }
+    } else {
+      // Single-select: toggle same point off, or replace selection
+      if (this.selectedPointNames.length === 1 && this.selectedPointNames[0] === pointName) {
+        this.selectedPointNames = [];
+      } else {
+        this.selectedPointNames = [pointName];
+      }
+    }
+
+    if (this.selectedPointNames.length === 0) {
+      this.resetHighlight();
+      this.broadcastLegendSync([]);
+    } else {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      this.highlightMatchingPoints(this.selectedPointNames, matchMode);
+      this.broadcastLegendSync(this.selectedPointNames);
+    }
+  }
+
+  protected broadcastLegendSync(pointNames: string[]): void {
     const listenerConfig =
       this.data?.legendListener ||
       this.data?.labelListener ||
@@ -187,12 +219,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
     const filterData = buildLegendSyncData(
       [],
-      [pointName],
+      pointNames,
       this.data.widgetId,
       listenerConfig,
       { legendKey },
     );
-    filterData.selectedLegends = [pointName];
+    filterData.selectedLegends = pointNames;
 
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -201,9 +233,13 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
-    // Reset if empty selection
+    // Reset if empty selection — but only if source shares the same legendKey.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.resetHighlight();
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.resetHighlight();
+      }
       return;
     }
 

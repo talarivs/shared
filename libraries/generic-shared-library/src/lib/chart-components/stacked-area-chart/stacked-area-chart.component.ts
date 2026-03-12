@@ -226,10 +226,21 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     const clickedCategory = params.value;
     if (!clickedCategory) return;
 
-    if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
-      this.selectedCategories = [];
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle category in/out of selection
+      const pos = this.selectedCategories.indexOf(clickedCategory);
+      if (pos === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedCategory];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => c !== clickedCategory);
+      }
     } else {
-      this.selectedCategories = [clickedCategory];
+      // Single-select: toggle same category off, or replace selection
+      if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedCategory];
+      }
     }
 
     this.currentlySelectedIndices = [];
@@ -264,7 +275,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     // Single emission: legendSync enriched with current filter state
     const filterData = {
       ...this.globalFilterService.getCurrentFilters(),
-      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey),
     };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -282,31 +293,39 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
 
     this.isInternalLegendChange = true;
 
-    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
-      // Deselect
-      this.currentlySelectedIndices = [];
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle index in/out of selection
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      // Single-select: toggle same legend off, or replace selection
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    const legendListener = this.data?.legendListener || this.data?.legendListner;
+    const legendFilterKey = this.data?.legendKey;
+    const cloned = legendListener
+      ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+      : this.data;
+
+    if (this.currentlySelectedIndices.length === 0) {
       this.selectLegendsByIndices([]);
       this.broadcastLegendSync([]);
-      try {
-        const legendListener = this.data?.legendListener || this.data?.legendListner;
-        const legendFilterKey = this.data?.legendKey;
-        const cloned = legendListener
-          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
-          : this.data;
-        this.chartFilterHandler.updateFilterSelection(cloned, []);
-      } catch (e) {}
+      try { this.chartFilterHandler.updateFilterSelection(cloned, []); } catch (e) {}
     } else {
-      // Select
-      this.currentlySelectedIndices = [clickedIndex];
-      this.selectLegendsByIndices([clickedIndex]);
-      this.broadcastLegendSync([clickedIndex]);
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+      this.broadcastLegendSync(this.currentlySelectedIndices);
       try {
-        const legendListener = this.data?.legendListener || this.data?.legendListner;
-        const legendFilterKey = this.data?.legendKey;
-        const cloned = legendListener
-          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
-          : this.data;
-        this.chartFilterHandler.updateFilterSelection(cloned, this.allSeriesNames[clickedIndex]);
+        const names = this.currentlySelectedIndices.map(i => this.allSeriesNames[i]);
+        this.chartFilterHandler.updateFilterSelection(cloned, names.length === 1 ? names[0] : names);
       } catch (e) {}
     }
 
@@ -340,10 +359,15 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
+    // Reset if empty selection — but only if source shares the same legendKey.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.resetCategoryHighlight();
-      this.currentlySelectedIndices = [];
-      this.selectLegendsByIndices([]);
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.resetCategoryHighlight();
+        this.currentlySelectedIndices = [];
+        this.selectLegendsByIndices([]);
+      }
       return;
     }
 

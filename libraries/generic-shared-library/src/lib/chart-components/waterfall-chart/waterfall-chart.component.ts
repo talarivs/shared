@@ -32,6 +32,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   public errorMessage = '';
   protected allCategories: string[] = [];
   protected selectedCategory: string | null = null;
+  protected selectedCategories: string[] = [];
   protected originalSeriesData: any[] = [];
 
   constructor(
@@ -216,18 +217,32 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     const clickedCategory = params.value || params.name;
     if (!clickedCategory) return;
 
-    if (this.selectedCategory === clickedCategory) {
-      this.selectedCategory = null;
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle category in/out of selection
+      const pos = this.selectedCategories.indexOf(clickedCategory);
+      if (pos === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedCategory];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => c !== clickedCategory);
+      }
     } else {
-      this.selectedCategory = clickedCategory;
+      // Single-select: toggle same category off, or replace selection
+      if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedCategory];
+      }
     }
 
-    if (this.selectedCategory === null) {
+    // Keep legacy selectedCategory in sync
+    this.selectedCategory = this.selectedCategories.length > 0 ? this.selectedCategories[this.selectedCategories.length - 1] : null;
+
+    if (this.selectedCategories.length === 0) {
       this.resetCategoryHighlight();
       this.broadcastCategoryFilter([]);
     } else {
       this.applyCategoryHighlight();
-      this.broadcastCategoryFilter([this.selectedCategory]);
+      this.broadcastCategoryFilter(this.selectedCategories);
     }
   }
 
@@ -251,7 +266,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     // Single emission: legendSync enriched with current filter state
     const filterData = {
       ...this.globalFilterService.getCurrentFilters(),
-      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey),
     };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -260,9 +275,15 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
+    // Reset if empty selection — but only if source shares the same legendKey.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.selectedCategory = null;
-      this.resetCategoryHighlight();
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.selectedCategory = null;
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+      }
       return;
     }
 
@@ -280,6 +301,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode)),
     );
     if (matchingCategories.length > 0) {
+      this.selectedCategories = matchingCategories;
       this.selectedCategory = matchingCategories[0];
       this.applyCategoryHighlight();
     }
@@ -291,18 +313,21 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
 
-    const categoryIndex = this.allCategories.indexOf(this.selectedCategory || '');
-    if (categoryIndex === -1) return;
+    const categoryIndices = this.selectedCategories
+      .map(cat => this.allCategories.indexOf(cat))
+      .filter(i => i !== -1);
+    if (categoryIndices.length === 0) return;
 
     const updatedSeries = option.series.map((s: any) => {
       if (!Array.isArray(s.data)) return s;
       return {
         ...s,
         data: s.data.map((item: any, idx: number) => {
+          const isMatch = categoryIndices.includes(idx);
           if (typeof item === 'object' && item !== null) {
-            return { ...item, itemStyle: { ...(item.itemStyle || {}), opacity: idx === categoryIndex ? 1 : 0.3 } };
+            return { ...item, itemStyle: { ...(item.itemStyle || {}), opacity: isMatch ? 1 : 0.3 } };
           }
-          return { value: item, itemStyle: { opacity: idx === categoryIndex ? 1 : 0.3 } };
+          return { value: item, itemStyle: { opacity: isMatch ? 1 : 0.3 } };
         }),
       };
     });
@@ -312,6 +337,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
 
   protected resetCategoryHighlight(): void {
     this.selectedCategory = null;
+    this.selectedCategories = [];
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;

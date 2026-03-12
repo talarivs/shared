@@ -59,11 +59,13 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   protected filterSub!: Subscription;
   protected originalTreemapData: any;
   protected selectedCustomer: string | null = null;
+  protected selectedCustomers: string[] = [];
   protected allParentNames: string[] = [];
   public hasError = false;
   public errorMessage = '';
   public legendItems: { name: string; color: string }[] = [];
   public activeLegend: string | null = null;
+  public activeLegends: string[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -380,32 +382,43 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
       if (!segment || !customer) return;
 
-      // toggle logic if clicked again on same, reset
-      if (this.selectedCustomer === customer) {
-        this.selectedCustomer = null;
+      if (this.data?.isMultiSelect) {
+        // Multiselect: toggle customer in/out of selection
+        const pos = this.selectedCustomers.indexOf(customer);
+        if (pos === -1) {
+          this.selectedCustomers = [...this.selectedCustomers, customer];
+        } else {
+          this.selectedCustomers = this.selectedCustomers.filter(c => c !== customer);
+        }
+      } else {
+        // Single-select: toggle same customer off, or replace selection
+        if (this.selectedCustomers.length === 1 && this.selectedCustomers[0] === customer) {
+          this.selectedCustomers = [];
+        } else {
+          this.selectedCustomers = [customer];
+        }
+      }
+
+      this.selectedCustomer = this.selectedCustomers.length > 0 ? this.selectedCustomers[this.selectedCustomers.length - 1] : null;
+
+      if (this.selectedCustomers.length === 0) {
         this.resetHighlight();
 
         const payload = { application_id: segment, customer_name: customer };
-
         this.chartFilterHandler.updateFilterSelection(this.data, payload);
 
-        // Also broadcast label filter for cross-filtering
         if (this.data?.enableLabelClick) {
           this.broadcastCategoryFilter([]);
         }
-        return;
-      }
+      } else {
+        this.highlightNodes(this.selectedCustomers);
 
-      this.selectedCustomer = customer;
-      this.highlightNode(customer);
+        const payload = { application_id: segment, customer_name: customer };
+        this.chartFilterHandler.updateFilterSelection(this.data, payload);
 
-      const payload = { application_id: segment, customer_name: customer };
-
-      this.chartFilterHandler.updateFilterSelection(this.data, payload);
-
-      // Also broadcast label filter for cross-filtering
-      if (this.data?.enableLabelClick) {
-        this.broadcastCategoryFilter([customer]);
+        if (this.data?.enableLabelClick) {
+          this.broadcastCategoryFilter(this.selectedCustomers);
+        }
       }
     });
   }
@@ -430,7 +443,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     // Single emission: legendSync enriched with current filter state
     const filterData = {
       ...this.globalFilterService.getCurrentFilters(),
-      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey),
     };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -438,35 +451,41 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   public toggleLegend(legendName: string): void {
     if (!this.data?.enableLegendClick) return;
 
-    if (this.activeLegend === legendName) {
-      // Deselect
-      this.activeLegend = null;
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle legend in/out of selection
+      const pos = this.activeLegends.indexOf(legendName);
+      if (pos === -1) {
+        this.activeLegends = [...this.activeLegends, legendName];
+      } else {
+        this.activeLegends = this.activeLegends.filter(l => l !== legendName);
+      }
+    } else {
+      // Single-select: toggle same legend off, or replace selection
+      if (this.activeLegends.length === 1 && this.activeLegends[0] === legendName) {
+        this.activeLegends = [];
+      } else {
+        this.activeLegends = [legendName];
+      }
+    }
+
+    // Keep legacy activeLegend in sync
+    this.activeLegend = this.activeLegends.length > 0 ? this.activeLegends[this.activeLegends.length - 1] : null;
+
+    const legendListener = this.data?.legendListener || this.data?.legendListner;
+    const legendFilterKey = this.data?.legendKey;
+    const cloned = legendListener
+      ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
+      : this.data;
+
+    if (this.activeLegends.length === 0) {
       this.resetHighlight();
       this.broadcastLegendSync(null);
-
-      // Clear filter
-      try {
-        const legendListener = this.data?.legendListener || this.data?.legendListner;
-        const legendFilterKey = this.data?.legendKey;
-        const cloned = legendListener
-          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
-          : this.data;
-        this.chartFilterHandler.updateFilterSelection(cloned, []);
-      } catch (e) {}
+      try { this.chartFilterHandler.updateFilterSelection(cloned, []); } catch (e) {}
     } else {
-      // Select
-      this.activeLegend = legendName;
-      this.highlightParent(legendName);
-      this.broadcastLegendSync(legendName);
-
-      // Send filter
+      this.highlightParents(this.activeLegends);
+      this.broadcastLegendSync(this.activeLegends.length === 1 ? this.activeLegends[0] : this.activeLegends[this.activeLegends.length - 1]);
       try {
-        const legendListener = this.data?.legendListener || this.data?.legendListner;
-        const legendFilterKey = this.data?.legendKey;
-        const cloned = legendListener
-          ? { ...this.data, filterListener: legendListener, ...(legendFilterKey ? { filterKey: legendFilterKey } : {}) }
-          : this.data;
-        this.chartFilterHandler.updateFilterSelection(cloned, legendName);
+        this.chartFilterHandler.updateFilterSelection(cloned, this.activeLegends.length === 1 ? this.activeLegends[0] : this.activeLegends);
       } catch (e) {}
     }
   }
@@ -491,8 +510,13 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
+    // Reset if empty selection — but only if source shares the same legendKey.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.resetHighlight();
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.resetHighlight();
+      }
       return;
     }
 
@@ -563,12 +587,41 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: [{ type: 'treemap', data: updated }] });
   }
 
+  protected highlightParents(parentNames: string[]): void {
+    if (!this.originalTreemapData) return;
+    const updated = JSON.parse(JSON.stringify(this.originalTreemapData));
+
+    updated.forEach((parent: any) => {
+      const isMatch = parentNames.includes(parent.name);
+      if (parent.children) {
+        parent.children.forEach((child: any) => {
+          child.itemStyle = { opacity: isMatch ? 1 : 0.3 };
+        });
+      }
+      parent.itemStyle = { ...(parent.itemStyle || {}), opacity: isMatch ? 1 : 0.3 };
+    });
+
+    this.myChart.setOption({ series: [{ type: 'treemap', data: updated }] });
+  }
+
   protected highlightNode(name: string): void {
     const updated = JSON.parse(JSON.stringify(this.originalTreemapData));
 
     updated.forEach((parent: any) => {
       parent.children?.forEach((child: any) => {
         child.itemStyle = { opacity: child.name === name ? 1 : 0.3 };
+      });
+    });
+
+    this.myChart.setOption({ series: [{ type: 'treemap', data: updated }] });
+  }
+
+  protected highlightNodes(names: string[]): void {
+    const updated = JSON.parse(JSON.stringify(this.originalTreemapData));
+
+    updated.forEach((parent: any) => {
+      parent.children?.forEach((child: any) => {
+        child.itemStyle = { opacity: names.includes(child.name) ? 1 : 0.3 };
       });
     });
 

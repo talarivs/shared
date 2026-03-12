@@ -289,7 +289,8 @@ export function buildLegendSyncData(
 export function buildCategoryFilterData(
   selectedCategories: string[],
   sourceWidgetId: string,
-  filterListener: string | string[]
+  filterListener: string | string[],
+  legendKey?: string,
 ): LegendSyncData {
   const listener = Array.isArray(filterListener) ? filterListener.join(',') : filterListener;
 
@@ -302,6 +303,7 @@ export function buildCategoryFilterData(
     sourceWidgetId,
     filterListener: listener,
     isCategoryFilter: true,
+    legendKey,
   };
 }
 

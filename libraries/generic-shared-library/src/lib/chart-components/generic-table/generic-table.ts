@@ -550,7 +550,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Use utility for category-based filter
     if (isCategoryFilter) {
-      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners);
+      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey);
       (this.globalFilterService as any).filterSubject.next(filterData);
     } else {
       // Regular cell-based filter

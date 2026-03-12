@@ -189,17 +189,31 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     const clickedIndex = this.allSliceNames.indexOf(clickedName);
     if (clickedIndex === -1) return;
 
-    // Toggle: if already selected, deselect
-    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
-      this.currentlySelectedIndices = [];
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle index in/out of selection
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      // Single-select: toggle same slice off, or replace selection
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    if (this.currentlySelectedIndices.length === 0) {
       this.selectLegendsByIndices([]);
       this.broadcastLegendSync([]);
       this.updateFilterWithLegendKey([]);
     } else {
-      this.currentlySelectedIndices = [clickedIndex];
-      this.selectLegendsByIndices([clickedIndex]);
-      this.broadcastLegendSync([clickedIndex]);
-      this.updateFilterWithLegendKey([this.allSliceNames[clickedIndex]]);
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+      this.broadcastLegendSync(this.currentlySelectedIndices);
+      this.updateFilterWithLegendKey(this.currentlySelectedIndices.map(i => this.allSliceNames[i]));
     }
   }
 
@@ -210,17 +224,31 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
     this.isInternalLegendChange = true;
 
-    // Toggle: if already selected, deselect
-    if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
-      this.currentlySelectedIndices = [];
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle index in/out of selection
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      // Single-select: toggle same legend off, or replace selection
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    if (this.currentlySelectedIndices.length === 0) {
       this.selectLegendsByIndices([]);
       this.broadcastLegendSync([]);
       this.updateFilterWithLegendKey([]);
     } else {
-      this.currentlySelectedIndices = [clickedIndex];
-      this.selectLegendsByIndices([clickedIndex]);
-      this.broadcastLegendSync([clickedIndex]);
-      this.updateFilterWithLegendKey([this.allSliceNames[clickedIndex]]);
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+      this.broadcastLegendSync(this.currentlySelectedIndices);
+      this.updateFilterWithLegendKey(this.currentlySelectedIndices.map(i => this.allSliceNames[i]));
     }
 
     this.isInternalLegendChange = false;
@@ -279,10 +307,15 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart || !this.allSliceNames.length) return;
 
-    // Reset if empty selection
+    // Reset if empty selection — but only if source shares the same legendKey.
+    // Different legendKey = different filter dimension; preserve our own selection.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.currentlySelectedIndices = [];
-      this.selectLegendsByIndices([]);
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.currentlySelectedIndices = [];
+        this.selectLegendsByIndices([]);
+      }
       return;
     }
 

@@ -151,6 +151,19 @@ export class ChartFilterHandlerService {
           .map((k: string) => k.trim())
           .filter((k: string) => k);
 
+    // Empty array means explicit deselection — always toggle OFF (remove filters)
+    if (Array.isArray(name) && name.length === 0) {
+      filterKeys.forEach((key, index) => {
+        const isLast = index === filterKeys.length - 1;
+        if (isLast) {
+          this.globalFilterService.resetFilterSelection(key, false, listener);
+        } else {
+          this.globalFilterService.deleteKey(key, false);
+        }
+      });
+      return;
+    }
+
     // Determine if we should toggle OFF (remove) or ON (update)
     // Rule: If ALL keys are currently selected with the same value, then we remove them.
     // Otherwise, we update/set them.

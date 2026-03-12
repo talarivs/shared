@@ -30,6 +30,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   protected myChart!: echarts.ECharts;
   protected currentFilters: any = {};
   protected selectedCategory: string | null = null;
+  protected selectedCategories: string[] = [];
   protected allCategories: string[] = [];
   public hasError = false;
   public errorMessage = '';
@@ -257,18 +258,32 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     const clickedCategory = params.value || params.name;
     if (!clickedCategory) return;
 
-    if (this.selectedCategory === clickedCategory) {
-      this.selectedCategory = null;
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle category in/out of selection
+      const pos = this.selectedCategories.indexOf(clickedCategory);
+      if (pos === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedCategory];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => c !== clickedCategory);
+      }
     } else {
-      this.selectedCategory = clickedCategory;
+      // Single-select: toggle same category off, or replace selection
+      if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedCategory];
+      }
     }
 
-    if (this.selectedCategory === null) {
+    // Keep legacy selectedCategory in sync for rendering compatibility
+    this.selectedCategory = this.selectedCategories.length > 0 ? this.selectedCategories[this.selectedCategories.length - 1] : null;
+
+    if (this.selectedCategories.length === 0) {
       this.resetCategoryHighlight();
       this.broadcastCategoryFilter([]);
     } else {
       this.applyCategoryHighlight();
-      this.broadcastCategoryFilter([this.selectedCategory]);
+      this.broadcastCategoryFilter(this.selectedCategories);
     }
   }
 
@@ -292,7 +307,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     // Single emission: legendSync enriched with current filter state
     const filterData = {
       ...this.globalFilterService.getCurrentFilters(),
-      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey),
     };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -301,9 +316,15 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
+    // Reset if empty selection — but only if source shares the same legendKey.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.selectedCategory = null;
-      this.resetCategoryHighlight();
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.selectedCategory = null;
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+      }
       return;
     }
 
@@ -321,6 +342,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode)),
     );
     if (matchingCategories.length > 0) {
+      this.selectedCategories = matchingCategories;
       this.selectedCategory = matchingCategories[0];
       this.applyCategoryHighlight();
     }
@@ -334,7 +356,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
     const updatedData = this.allCategories.map((cat, index) => {
       const original = option.series[0].data[index];
-      const isSelected = this.selectedCategory === null || this.selectedCategory === cat;
+      const isSelected = this.selectedCategories.length === 0 || this.selectedCategories.includes(cat);
       return {
         ...original,
         itemStyle: {
@@ -349,6 +371,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
   protected resetCategoryHighlight(): void {
     this.selectedCategory = null;
+    this.selectedCategories = [];
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series?.[0]?.data) return;

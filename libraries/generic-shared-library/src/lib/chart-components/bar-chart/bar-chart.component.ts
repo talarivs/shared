@@ -170,11 +170,21 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   protected handleLabelClick(clickedCategory: string): void {
     if (!clickedCategory) return;
 
-    const idx = this.selectedCategories.indexOf(clickedCategory);
-    if (idx === -1) {
-      this.selectedCategories = [clickedCategory];
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle category in/out of selection
+      const idx = this.selectedCategories.indexOf(clickedCategory);
+      if (idx === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedCategory];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => c !== clickedCategory);
+      }
     } else {
-      this.selectedCategories = [];
+      // Single-select: toggle same category off, or replace selection
+      if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedCategory];
+      }
     }
 
     if (this.selectedCategories.length === 0) {
@@ -208,7 +218,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     // Single emission: legendSync enriched with current filter state
     const filterData = {
       ...this.globalFilterService.getCurrentFilters(),
-      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey),
     };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -217,10 +227,14 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart || !this.allCategories.length) return;
 
-    // Reset if empty selection
+    // Reset if empty selection — but only if source shares the same legendKey.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      this.resetCategoryHighlight();
-      this.selectedCategories = [];
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.resetCategoryHighlight();
+        this.selectedCategories = [];
+      }
       return;
     }
 
