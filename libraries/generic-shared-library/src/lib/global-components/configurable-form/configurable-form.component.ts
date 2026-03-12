@@ -28,6 +28,7 @@ interface ConfigurableFormConfig {
   description?: string;
   headerColor?: string;
   height?: string;
+  alignment?: 'left' | 'center' | 'right';
   steps?: FormStepConfig[];
   fields?: FormFieldConfig[];
   submitLabel?: string;
@@ -56,6 +57,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
   description = '';
   headerColor = '';
   height = '';
+  alignment: 'left' | 'center' | 'right' = 'left';
   submitLabel = 'Submit';
   isLoading = false;
 
@@ -147,6 +149,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
     this.description = config.description || '';
     this.headerColor = config.headerColor || '';
     this.height = config.height || '';
+    this.alignment = config.alignment || 'left';
     this.fields = config.fields || [];
     this.steps = config.steps || [];
     this.submitLabel = config.submitLabel || 'Submit';

@@ -1,5 +1,7 @@
 <div
   class="configurable-form"
+  [class.align-center]="alignment === 'center'"
+  [class.align-right]="alignment === 'right'"
   [class.has-fixed-height]="!!height"
   [style.height]="height || null"
 >
