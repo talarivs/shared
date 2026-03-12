@@ -169,11 +169,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
-      const pointName = params.data?.[3] || params.name;
+      const raw = params.data?.value || params.data;
+      const pointName = raw?.[3] || params.name;
       if (this.data?.enableLabelClick && pointName) {
         this.handlePointClick(pointName);
       } else {
-        this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+        this.chartFilterHandler.updateFilterSelection(this.data, pointName);
       }
     });
   }
@@ -222,9 +223,16 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       pointNames,
       this.data.widgetId,
       listenerConfig,
-      { legendKey },
+      { legendKey, isCategoryFilter: true },
     );
     filterData.selectedLegends = pointNames;
+
+    // Include requestParams so listening charts send selected points in their API payload
+    const requestParams: Record<string, any> = {};
+    if (legendKey && pointNames.length > 0) {
+      requestParams[legendKey] = pointNames;
+    }
+    (filterData as any).requestParams = requestParams;
 
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -265,10 +273,11 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     const updatedSeries = option.series.map((s: any) => {
       if (!s.data) return s;
       const newData = s.data.map((point: any) => {
-        const name = point[3] || '';
+        const raw = point?.value || point;
+        const name = raw?.[3] || '';
         const isMatch = legends.some((legend: string) => matchValue(name, legend, matchMode));
         return {
-          value: point,
+          value: raw,
           itemStyle: { opacity: isMatch ? 1 : 0.2 },
         };
       });
