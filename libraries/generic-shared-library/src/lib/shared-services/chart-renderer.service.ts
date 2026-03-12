@@ -16,6 +16,7 @@ import { MatSliderComponent } from '../global-components/mat-slider/mat-slider.c
 import { WaterfallStackChartComponent } from '../chart-components/waterfall-stack-chart/waterfall-stack-chart.component';
 import { InputBoxComponent } from '../global-components/input-box/input-box.component';
 import { TableComponent } from '../global-components/table/table.component';
+import { ConfigurableFormComponent } from '../global-components/configurable-form/configurable-form.component';
 import { EditableTableComponent } from '../chart-components/editable-table/editable-table.component';
 import { StackBarChartComponent } from '../chart-components/stack-bar-chart/stack-bar-chart.component';
 import { DynamicEditTableComponent } from '../chart-components/dynamic-edit-table/dynamic-edit-table.component';
@@ -94,6 +95,9 @@ export class ChartRendererService {
             case 'input-box':
                 component = InputBoxComponent;
                 break;  
+            case 'configurable-form':
+                component = ConfigurableFormComponent;
+                break;
             case 'editable-table':
                 component = EditableTableComponent;
                 break;
