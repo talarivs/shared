@@ -1,0 +1,89 @@
+.legend-wrapper {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+}
+
+.custom-legend-container {
+  flex-grow: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  margin: 0 8px;
+  scrollbar-width: none;
+}
+
+.custom-legend-container.center-legends {
+  justify-content: center;
+}
+
+.custom-legend-container::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-arrow {
+  flex-shrink: 0;
+  border: 1px solid #d1d1d1;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 2px 8px;
+  color: #333;
+  transition: background-color 0.2s;
+}
+
+.scroll-arrow:hover {
+  background-color: #e0e0e0;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 16px;
+}
+
+.legend-color-box {
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.legend-label {
+  font-size: 11px;
+  color: #333;
+  white-space: nowrap;
+}
+
+.chart-container-wrapper {
+  position: relative;
+}
+.chart-container {
+  width: 100%;
+  height: 100%;
+  padding-bottom: 18px; /* reserve space so overlay scrollbar doesn't hide chart content */
+  box-sizing: border-box;
+}
+.scrollbar-track.horizontal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: transparent;
+  pointer-events: none; /* allow thumb to handle events only */
+}
+.scrollbar-thumb.horizontal {
+  pointer-events: auto;
+}
+.scrollbar-thumb.horizontal {
+  position: absolute;
+  height: 8px;
+  top: 2px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 4px;
+  cursor: pointer;
+}

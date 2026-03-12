@@ -28,6 +28,7 @@ import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
 import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
+import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
 
 @Injectable({
     providedIn: 'root'
@@ -133,7 +134,10 @@ export class ChartRendererService {
                 break; 
              case 'donut-chart':
                 component = DonutChartComponent;
-                break;              
+                break;  
+            case 'mixed-stackbar-chart':
+                component = MixedStackbarChartComponent;
+                break;                
             default:
                 console.error(`Unknown chart type: ${type}`);
                 return;
