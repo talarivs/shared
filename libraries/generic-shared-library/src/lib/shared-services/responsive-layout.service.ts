@@ -146,10 +146,30 @@ export class ResponsiveLayoutService {
     return 'large';                         // Laptop / Monitor
   }
 
+  /**
+   * Compute a font scale factor for large/TV screens.
+   * On screens wider than 1920 CSS-px the factor grows linearly so
+   * text stays readable at 4K / TV resolutions.
+   * Returns 1 for normal screens (≤ 1920px).
+   */
+  getFontScale(): number {
+    // Use the larger of screen.width and innerWidth.
+    // screen.width = physical monitor resolution (works on real TVs).
+    // innerWidth = CSS viewport (works in DevTools responsive mode & real fullscreen).
+    const w = Math.max(window.screen.width || 0, window.innerWidth || 0);
+    if (w <= 1920) return 1;
+    // Linear scale: 1 at 1920, 2 at 3840, capped at 3
+    return Math.min(3, w / 1920);
+  }
+
   private updateCSSVariables(): void {
     const vh = this.getEffectiveVh();
     const root = document.documentElement;
     const screen = this.getScreenCategory();
+
+    // Font scale for large / TV screens
+    const fontScale = this.getFontScale();
+    root.style.setProperty('--dvm-font-scale', fontScale.toString());
 
     // Screen-size-aware overheads (smaller screens have less chrome)
     const overheads = {
@@ -249,11 +269,12 @@ export class ResponsiveLayoutService {
   /**
    * Find all ECharts instances in the dashboard and apply:
    * 1. Responsive grid defaults for cartesian charts
-   * 2. DPR font scaling (only when desktop DPR zoom is active)
+   * 2. Font scaling — DPR compensation or large/TV screen scaling
    */
   private applyResponsiveGridToAll(root: HTMLElement): void {
     const dprZoomActive = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
+    const fontScale = this.getFontScale();
 
     root.querySelectorAll('.card-body > div[id]').forEach((el) => {
       if (this.gridAppliedElements.has(el)) return;
@@ -264,9 +285,14 @@ export class ResponsiveLayoutService {
       const option = chart.getOption() as any;
       if (!option) return;
 
-      // Scale font sizes only when DPR zoom is active (desktop with OS scaling)
-      if (dprZoomActive && dpr !== 1) {
-        this.scaleFontSizes(chart, option, dpr);
+      // Scale font sizes by the largest applicable factor:
+      // - DPR: compensates for body zoom: 1/dpr on scaled desktops
+      // - fontScale: scales up for TV / large screens (> 1920px)
+      // Use Math.max so a TV with DPR scaling gets BOTH compensations.
+      const dprFactor = (dprZoomActive && dpr !== 1) ? dpr : 1;
+      const effectiveScale = Math.max(dprFactor, fontScale);
+      if (effectiveScale > 1) {
+        this.scaleFontSizes(chart, option, effectiveScale);
       }
 
       // Only apply grid to cartesian charts (have xAxis or yAxis)
