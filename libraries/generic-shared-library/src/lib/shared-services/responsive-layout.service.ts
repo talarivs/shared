@@ -19,6 +19,10 @@ export class ResponsiveLayoutService {
   private gridAppliedElements = new WeakSet<Element>();
   private gridScanTimer?: ReturnType<typeof setInterval>;
 
+  // Track font scale applied to each chart element to avoid compounding
+  private fontScaleMap = new Map<Element, number>();
+  private lastEffectiveScale = 1;
+
   get screenFloating(): boolean {
     return this._screenFloating;
   }
@@ -167,9 +171,19 @@ export class ResponsiveLayoutService {
     const root = document.documentElement;
     const screen = this.getScreenCategory();
 
-    // Font scale for large / TV screens
-    const fontScale = this.getFontScale();
+    // Font scale for large / TV screens.
+    // When DPR zoom is active, body has zoom:1/dpr which shrinks everything,
+    // so multiply fontScale by DPR to compensate for that shrinkage.
+    const rawFontScale = this.getFontScale();
+    const dprZoom = this.isDprZoomActive();
+    const dpr = window.devicePixelRatio || 1;
+    const fontScale = (dprZoom && dpr !== 1 && rawFontScale > 1)
+      ? rawFontScale * dpr
+      : (dprZoom && dpr !== 1) ? dpr : rawFontScale;
     root.style.setProperty('--dvm-font-scale', fontScale.toString());
+
+    // Re-scale ECharts fonts if scale changed (e.g., window moved between monitors)
+    this.rescaleAllChartFonts();
 
     // Screen-size-aware overheads (smaller screens have less chrome)
     const overheads = {
@@ -274,7 +288,6 @@ export class ResponsiveLayoutService {
   private applyResponsiveGridToAll(root: HTMLElement): void {
     const dprZoomActive = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
-    const fontScale = this.getFontScale();
 
     root.querySelectorAll('.card-body > div[id]').forEach((el) => {
       if (this.gridAppliedElements.has(el)) return;
@@ -285,15 +298,21 @@ export class ResponsiveLayoutService {
       const option = chart.getOption() as any;
       if (!option) return;
 
-      // Scale font sizes by the largest applicable factor:
-      // - DPR: compensates for body zoom: 1/dpr on scaled desktops
-      // - fontScale: scales up for TV / large screens (> 1920px)
-      // Use Math.max so a TV with DPR scaling gets BOTH compensations.
+      // Scale font sizes:
+      // - DPR zoom active + large screen: multiply DPR * fontScale
+      //   (DPR compensates body zoom, fontScale compensates large screen)
+      // - DPR zoom active only: scale by DPR
+      // - Large screen only (no DPR zoom): scale by fontScale
+      const rawFS = this.getFontScale();
       const dprFactor = (dprZoomActive && dpr !== 1) ? dpr : 1;
-      const effectiveScale = Math.max(dprFactor, fontScale);
+      const effectiveScale = (dprFactor > 1 && rawFS > 1)
+        ? dprFactor * rawFS    // both: multiply to compensate body zoom + large screen
+        : Math.max(dprFactor, rawFS); // one or neither
       if (effectiveScale > 1) {
         this.scaleFontSizes(chart, option, effectiveScale);
+        this.fontScaleMap.set(el, effectiveScale);
       }
+      this.lastEffectiveScale = effectiveScale;
 
       // Only apply grid to cartesian charts (have xAxis or yAxis)
       const hasCartesianAxis = option.xAxis?.length > 0 || option.yAxis?.length > 0;
@@ -323,8 +342,54 @@ export class ResponsiveLayoutService {
   }
 
   /**
-   * Scale all ECharts text font sizes by DPR to compensate for
-   * the CSS body zoom (1/dpr) applied in index.html on desktops.
+   * Re-scale ECharts fonts on all already-processed charts when
+   * the effective font scale changes (e.g., window dragged between monitors).
+   * Uses a correction factor (newScale / oldScale) to avoid compounding.
+   */
+  private rescaleAllChartFonts(): void {
+    const dprZoomActive = this.isDprZoomActive();
+    const dpr = window.devicePixelRatio || 1;
+    const rawFS = this.getFontScale();
+    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr : 1;
+    const newScale = (dprFactor > 1 && rawFS > 1)
+      ? dprFactor * rawFS
+      : Math.max(dprFactor, rawFS);
+
+    if (Math.abs(newScale - this.lastEffectiveScale) < 0.01) return;
+
+    this.fontScaleMap.forEach((oldScale, el) => {
+      const chart = echarts.getInstanceByDom(el as HTMLElement);
+      if (!chart) {
+        this.fontScaleMap.delete(el);
+        return;
+      }
+      const option = chart.getOption() as any;
+      if (!option) return;
+
+      // Correction factor: undo old scale, apply new scale
+      const correction = newScale / oldScale;
+      this.scaleFontSizes(chart, option, correction);
+      this.fontScaleMap.set(el, newScale);
+    });
+
+    // Charts that were never scaled (oldScale=1) also need scaling if newScale > 1
+    if (newScale > 1 && this.lastEffectiveScale <= 1) {
+      document.querySelectorAll('.card-body > div[id]').forEach((el) => {
+        if (this.fontScaleMap.has(el)) return; // already handled above
+        const chart = echarts.getInstanceByDom(el as HTMLElement);
+        if (!chart) return;
+        const option = chart.getOption() as any;
+        if (!option) return;
+        this.scaleFontSizes(chart, option, newScale);
+        this.fontScaleMap.set(el, newScale);
+      });
+    }
+
+    this.lastEffectiveScale = newScale;
+  }
+
+  /**
+   * Scale all ECharts text font sizes by the given factor.
    */
   private scaleFontSizes(chart: echarts.ECharts, option: any, dpr: number): void {
     const ECHARTS_DEFAULT_FONT = 10;
@@ -388,7 +453,17 @@ export class ResponsiveLayoutService {
     if (option.series?.length) {
       patch.series = option.series.map((s: any) => {
         const seriesPatch: any = {};
-        if (s.label?.fontSize != null) seriesPatch.label = scaleTextStyle(s.label);
+
+        // Always scale series label (pie/donut/bar/line all have labels)
+        // ECharts default label fontSize is 12
+        seriesPatch.label = scaleTextStyle(s.label, 12);
+
+        // Emphasis label (shown on hover — important for pie/donut)
+        if (s.emphasis?.label) {
+          seriesPatch.emphasis = { label: scaleTextStyle(s.emphasis.label, 12) };
+        }
+
+        // Treemap-specific
         if (s.upperLabel?.fontSize != null) seriesPatch.upperLabel = scaleTextStyle(s.upperLabel);
         if (s.levels?.length) {
           seriesPatch.levels = s.levels.map((level: any) => {
@@ -419,6 +494,8 @@ export class ResponsiveLayoutService {
   destroy(): void {
     this.stopChartAutoResize();
     this.resizeSub?.unsubscribe();
+    this.fontScaleMap.clear();
+    this.lastEffectiveScale = 1;
     document.documentElement.classList.remove('dvm-no-scroll');
     this._screenFloating = true;
     this.initialized = false;

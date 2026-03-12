@@ -23,7 +23,7 @@
   border: 1px solid #d1d1d1;
   background: #fff;
   cursor: pointer;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: bold;
   padding: 2px 8px;
   color: #333;
@@ -42,14 +42,14 @@
 }
 
 .legend-color-box {
-  width: 12px;
-  height: 12px;
+  width: calc(12px * var(--dvm-font-scale, 1));
+  height: calc(12px * var(--dvm-font-scale, 1));
   margin-right: 6px;
   border-radius: 2px;
 }
 
 .legend-label {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   color: #333;
   white-space: nowrap;
 }
