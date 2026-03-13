@@ -90,6 +90,18 @@ export class ResponsiveLayoutService {
    * Handles HMR / hot-reload where index.html inline script doesn't re-execute,
    * so developers don't need to restart ng serve after code changes.
    */
+  /**
+   * Target DPR for the zoom bypass.
+   * Ultra-high-res screens (physical ≥ 3000px, DPR ≥ 2) bypass to 150%.
+   * Normal screens bypass to 100%.
+   */
+  private getTargetDpr(): number {
+    const dpr = window.devicePixelRatio || 1;
+    const physicalWidth = Math.round((window.screen.width || 0) * dpr);
+    if (physicalWidth >= 3000 && dpr >= 2) return 1.5;
+    return 1;
+  }
+
   private ensureDprZoom(): void {
     const dpr = window.devicePixelRatio || 1;
     const isLargeScreen = window.screen.width >= 1024;
@@ -97,9 +109,9 @@ export class ResponsiveLayoutService {
     const currentlyActive = this.isDprZoomActive();
 
     if (shouldBeActive && !currentlyActive) {
-      const z = 1 / dpr;
-      const s = dpr * 100;
-      // Check if the style tag already exists (avoid duplicates)
+      const targetDpr = this.getTargetDpr();
+      const z = targetDpr / dpr;
+      const s = (dpr / targetDpr) * 100;
       let tag = document.getElementById('dvm-dpr-zoom') as HTMLStyleElement;
       if (!tag) {
         tag = document.createElement('style');
@@ -109,9 +121,8 @@ export class ResponsiveLayoutService {
       tag.textContent =
         'html{height:100%;overflow:hidden}' +
         'body{zoom:' + z + ';width:' + s + 'vw;height:' + s + 'vh;overflow:hidden}' +
-        ':root{--dvh:' + s + 'vh;--dvm-dpr-active:1}';
+        ':root{--dvh:' + s + 'vh;--dvm-dpr-active:1;--dvm-target-dpr:' + targetDpr + '}';
     } else if (!shouldBeActive && currentlyActive) {
-      // Remove zoom if it shouldn't be active (e.g., screen changed)
       const tag = document.getElementById('dvm-dpr-zoom');
       if (tag) tag.remove();
       document.documentElement.style.setProperty('--dvm-dpr-active', '0');
@@ -135,7 +146,9 @@ export class ResponsiveLayoutService {
   private getEffectiveVh(): number {
     if (this.isDprZoomActive()) {
       const dpr = window.devicePixelRatio || 1;
-      return Math.round(window.innerHeight * dpr);
+      const targetDpr = this.getTargetDpr();
+      // body zoom = targetDpr/dpr, so effective height = innerHeight * dpr/targetDpr
+      return Math.round(window.innerHeight * dpr / targetDpr);
     }
     return window.innerHeight;
   }
@@ -157,10 +170,16 @@ export class ResponsiveLayoutService {
    * Returns 1 for normal screens (≤ 1920px).
    */
   getFontScale(): number {
-    // Use the larger of screen.width and innerWidth.
-    // screen.width = physical monitor resolution (works on real TVs).
-    // innerWidth = CSS viewport (works in DevTools responsive mode & real fullscreen).
-    const w = Math.max(window.screen.width || 0, window.innerWidth || 0);
+    // Determine the effective viewport width:
+    // - DPR zoom active: body zoom = targetDpr/dpr, effective width = innerWidth * dpr/targetDpr
+    //   (e.g., 3840x2400 at 250%: targetDpr=1.5, innerWidth=1536, effective=1536*2.5/1.5=2560)
+    // - No DPR zoom: use the larger of screen.width and innerWidth
+    //   (screen.width works on real TVs, innerWidth works in DevTools)
+    const dpr = window.devicePixelRatio || 1;
+    const targetDpr = this.getTargetDpr();
+    const w = this.isDprZoomActive()
+      ? Math.round((window.innerWidth || 0) * dpr / targetDpr)
+      : Math.max(window.screen.width || 0, window.innerWidth || 0);
     if (w <= 1920) return 1;
     // Linear scale: 1 at 1920, 2 at 3840, capped at 3
     return Math.min(3, w / 1920);
@@ -172,14 +191,16 @@ export class ResponsiveLayoutService {
     const screen = this.getScreenCategory();
 
     // Font scale for large / TV screens.
-    // When DPR zoom is active, body has zoom:1/dpr which shrinks everything,
-    // so multiply fontScale by DPR to compensate for that shrinkage.
+    // When DPR zoom is active, body has zoom:targetDpr/dpr which shrinks everything,
+    // so multiply fontScale by dpr/targetDpr to compensate for that shrinkage.
     const rawFontScale = this.getFontScale();
     const dprZoom = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
-    const fontScale = (dprZoom && dpr !== 1 && rawFontScale > 1)
-      ? rawFontScale * dpr
-      : (dprZoom && dpr !== 1) ? dpr : rawFontScale;
+    const targetDpr = this.getTargetDpr();
+    const dprCompensation = dpr / targetDpr; // e.g., 2.5/1.5=1.67 for ultra-high-res
+    const fontScale = (dprZoom && dprCompensation !== 1 && rawFontScale > 1)
+      ? rawFontScale * dprCompensation
+      : (dprZoom && dprCompensation !== 1) ? dprCompensation : rawFontScale;
     root.style.setProperty('--dvm-font-scale', fontScale.toString());
 
     // Re-scale ECharts fonts if scale changed (e.g., window moved between monitors)
@@ -288,6 +309,7 @@ export class ResponsiveLayoutService {
   private applyResponsiveGridToAll(root: HTMLElement): void {
     const dprZoomActive = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
+    const targetDpr = this.getTargetDpr();
 
     root.querySelectorAll('.card-body > div[id]').forEach((el) => {
       if (this.gridAppliedElements.has(el)) return;
@@ -299,12 +321,12 @@ export class ResponsiveLayoutService {
       if (!option) return;
 
       // Scale font sizes:
-      // - DPR zoom active + large screen: multiply DPR * fontScale
-      //   (DPR compensates body zoom, fontScale compensates large screen)
-      // - DPR zoom active only: scale by DPR
+      // - DPR zoom active + large screen: multiply dpr/targetDpr * fontScale
+      //   (dpr/targetDpr compensates body zoom, fontScale compensates large screen)
+      // - DPR zoom active only: scale by dpr/targetDpr
       // - Large screen only (no DPR zoom): scale by fontScale
       const rawFS = this.getFontScale();
-      const dprFactor = (dprZoomActive && dpr !== 1) ? dpr : 1;
+      const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
       const effectiveScale = (dprFactor > 1 && rawFS > 1)
         ? dprFactor * rawFS    // both: multiply to compensate body zoom + large screen
         : Math.max(dprFactor, rawFS); // one or neither
@@ -349,8 +371,9 @@ export class ResponsiveLayoutService {
   private rescaleAllChartFonts(): void {
     const dprZoomActive = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
+    const targetDpr = this.getTargetDpr();
     const rawFS = this.getFontScale();
-    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr : 1;
+    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
     const newScale = (dprFactor > 1 && rawFS > 1)
       ? dprFactor * rawFS
       : Math.max(dprFactor, rawFS);
