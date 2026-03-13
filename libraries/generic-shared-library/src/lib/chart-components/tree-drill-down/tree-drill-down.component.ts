@@ -87,6 +87,10 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
     if (!this.data?.apiUrl) return;
     this.loading = true;
     this.hasError = false;
+    // Debug: log API URL and activeFilters to help trace requests in browser console
+    // (temporary; remove after debugging)
+    // eslint-disable-next-line no-console
+    console.log('[TreeDrillDown] loading from', this.data?.apiUrl, 'filters:', activeFilters);
 
     this.service
       .getConfig(this.data.apiUrl, this.data, activeFilters)

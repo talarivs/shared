@@ -6,10 +6,11 @@ import { CommonModule } from '@angular/common';
 
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
-import { takeUntil } from 'rxjs/internal/operators/takeUntil';
-import { debounceTime, Subject, Subscription, switchMap, tap } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, switchMap, tap, takeUntil } from 'rxjs/operators';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PageEvent } from '@angular/material/paginator';
+// use shared ConfigService from library
 import { HttpClient } from '@angular/common/http';
 import { PaginatorComponent } from '../../global-components/paginator/paginator.component';
 
@@ -77,10 +78,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
   constructor(
-    protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService,
-    protected chartFilterHandler: ChartFilterHandlerService,
-    protected http: HttpClient,
+    private configService: ConfigService,
+    private globalFilterService: GlobalFilterService,
+    private chartFilterHandler: ChartFilterHandlerService,
+    private http: HttpClient
   ) {
     this.legendFilterSub = this.globalFilterService.filter$.subscribe((filters: any) => {
       // Skip if data not yet available

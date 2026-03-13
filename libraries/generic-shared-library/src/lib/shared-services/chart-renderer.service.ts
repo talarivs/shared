@@ -30,6 +30,7 @@ import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree
 import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
 import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
 import { StackedHorizontalBarChartComponent } from '@shared-lib/chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
+import { ComparisonBarChartComponent } from '../chart-components/comparison-bar-chart/comparison-bar-chart.component';
 
 @Injectable({
     providedIn: 'root'
@@ -44,6 +45,10 @@ export class ChartRendererService {
     ): void {
         viewContainerRef.clear();
 
+        // Debug: log render attempts
+        // eslint-disable-next-line no-console
+        console.log('[ChartRendererService] renderChart', type, chartData?.widgetId || chartData?.title || chartData);
+
         let component: any;
         switch (type) {
             case 'count':
@@ -51,6 +56,9 @@ export class ChartRendererService {
                 break;
             case 'line-chart':
                 component = LineChartComponent;
+                break;
+            case 'comparison-bar-chart':
+                component = ComparisonBarChartComponent;
                 break;
             case 'bar-chart':
                 component = BarChartComponent;
