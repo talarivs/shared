@@ -14,7 +14,7 @@
 }
 
 .search-icon {
-  font-size: 20px;
+  font-size: calc(20px * var(--dvm-font-scale, 1));
   color: #888;
   // margin-right: 4px;
   padding-top: 1px;
@@ -24,11 +24,11 @@
   border: none;
   outline: none;
   flex: 1;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
 }
 
 .filter-label {
-  font-size: 16px;
+  font-size: calc(16px * var(--dvm-font-scale, 1));
   font-weight: 600;
   margin-bottom: 2px;
   padding-left: 4px;
