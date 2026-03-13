@@ -119,7 +119,7 @@
 .loading-text {
   text-align: center;
   color: #6b7280;
-  font-size: 15px;
+  font-size: calc(15px * var(--dvm-font-scale, 1));
   padding: 20px;
 }
 

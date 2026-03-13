@@ -73,7 +73,7 @@
         (click)="toggleExpand(row); $event.stopPropagation()"
         *ngIf="row.children?.length"
         style="
-          font-size: 18px;
+          font-size: calc(18px * var(--dvm-font-scale, 1));
           line-height: 1;
           display: flex;
           align-items: center;

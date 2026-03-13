@@ -11,8 +11,8 @@
 
 .toggle-btn {
   /* Use a fixed height and flex centering for perfectly still symbols */
-  height: 38px;
-  font-size: 13px;
+  height: calc(38px * var(--dvm-font-scale, 1));
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   font-weight: 500;
   border: none;
   background: #ffffff;

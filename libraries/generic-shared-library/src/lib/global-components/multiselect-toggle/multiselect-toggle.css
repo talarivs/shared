@@ -19,7 +19,7 @@
 
 .group-title {
 	color: #fff;
-	font-size: 16px;
+	font-size: calc(14px * var(--dvm-font-scale, 1));
 	font-weight: 600;
 	line-height: 1;
 	margin: 0 0 4px 2px;
@@ -36,7 +36,7 @@
 	border: 1px solid #b5b5b5;
 	background: #fff;
 	color: #000;
-	font-size: 10px;
+	font-size: calc(10px * var(--dvm-font-scale, 1));
 	font-weight: 600;
 	line-height: 1;
 	padding: 8px 7px;

@@ -86,8 +86,8 @@
                    [routerLink]="'/' + child.path"
                    [matTooltip]="child.name"
                    [matTooltipPosition]="'right'">
-                  <mat-icon style="color: white; font-size: 18px;" class="pt-2 child-icon">{{ child.icon }}</mat-icon>
-                  <span style="padding-left: 10px; font-weight: 400; color: white; font-size: 14px;">{{ child.name }}</span>
+                  <mat-icon style="color: white; font-size: calc(18px * var(--dvm-font-scale, 1));" class="pt-2 child-icon">{{ child.icon }}</mat-icon>
+                  <span style="padding-left: 10px; font-weight: 400; color: white; font-size: calc(14px * var(--dvm-font-scale, 1));">{{ child.name }}</span>
                 </a>
               </div>
 
@@ -98,7 +98,7 @@
                    [routerLink]="'/' + child.path"
                    [matTooltip]="child.name"
                    [matTooltipPosition]="'right'">
-                  <mat-icon style="color: white; font-size: 16px;">{{ child.icon }}</mat-icon>
+                  <mat-icon style="color: white; font-size: calc(16px * var(--dvm-font-scale, 1));">{{ child.icon }}</mat-icon>
                 </a>
               </div>
             </ng-container>

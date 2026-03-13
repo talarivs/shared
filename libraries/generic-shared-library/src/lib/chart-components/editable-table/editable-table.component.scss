@@ -134,7 +134,7 @@
   padding: 10px 32px 10px 16px;
   border-radius: 4px;
   font-weight: 500;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   max-width: 400px;
 }
 
@@ -154,7 +154,7 @@
   right: 8px;
   background: transparent;
   border: none;
-  font-size: 20px;
+  font-size: calc(20px * var(--dvm-font-scale, 1));
   cursor: pointer;
   color: inherit;
 }
