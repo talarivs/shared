@@ -69,4 +69,17 @@
 }
 .custom-option {
   padding-top: 10px;
+
+  input[type="checkbox"] {
+    width: calc(14px * var(--dvm-font-scale, 1));
+    height: calc(14px * var(--dvm-font-scale, 1));
+    cursor: pointer;
+  }
+}
+
+// Scale option checkboxes in dropdown panel
+::ng-deep .ng-option input[type="checkbox"] {
+  width: calc(14px * var(--dvm-font-scale, 1));
+  height: calc(14px * var(--dvm-font-scale, 1));
+  cursor: pointer;
 }
