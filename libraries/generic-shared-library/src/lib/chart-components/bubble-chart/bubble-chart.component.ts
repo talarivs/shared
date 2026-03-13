@@ -97,6 +97,21 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     // Extract point names (4th element = country/name) for cross-filtering
     this.allPointNames = (chartData?.points || []).map((p: any) => p[3] || '').filter(Boolean);
 
+    // Bubble chart uses numeric (value) axes — secondary category axes don't apply.
+    // Double-axis click handling is still supported via setupChartClickEvent.
+    const xAxisOption: any = {
+      scale: true,
+      min: 0,
+    };
+
+    const yAxisOption: any = {
+      scale: true,
+      min: 60,
+      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+        : {}),
+    };
+
     const option = {
       tooltip: {
         trigger: 'item',
@@ -127,17 +142,14 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           };
         })(),
       },
-      xAxis: {
-        scale: true,
-        min: 0,
+      grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '3%',
+        containLabel: true,
       },
-      yAxis: {
-        scale: true,
-        min: 60,
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
-      },
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
       series: [
         {
           type: 'scatter',
@@ -158,7 +170,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       ],
     };
 
-    this.myChart.setOption(option);
+    this.myChart.setOption(option, true);
     setTimeout(() => {
       this.myChart.hideLoading();
     }, 1000);
@@ -169,12 +181,26 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
-      const raw = params.data?.value || params.data;
-      const pointName = raw?.[3] || params.name;
-      if (this.data?.enableLabelClick && pointName) {
-        this.handlePointClick(pointName);
+      if (params.componentType === 'xAxis') {
+        const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+        } else if (this.data?.enableLabelClick) {
+          this.handlePointClick(params.value);
+        }
+      } else if (params.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
+        }
       } else {
-        this.chartFilterHandler.updateFilterSelection(this.data, pointName);
+        const raw = params.data?.value || params.data;
+        const pointName = raw?.[3] || params.name;
+        if (this.data?.enableLabelClick && pointName) {
+          this.handlePointClick(pointName);
+        } else {
+          this.chartFilterHandler.updateFilterSelection(this.data, pointName);
+        }
       }
     });
   }
@@ -241,11 +267,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
-    // Reset if empty selection — but only if source shares the same legendKey.
+    // Reset if empty selection — but preserve own active selection if any.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
-      const sourceLegendKey = filters.legendKey;
-      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+      if (this.selectedPointNames.length > 0) {
+        const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+        this.highlightMatchingPoints(this.selectedPointNames, matchMode);
+      } else {
         this.resetHighlight();
       }
       return;

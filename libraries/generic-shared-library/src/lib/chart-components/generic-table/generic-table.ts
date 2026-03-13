@@ -550,7 +550,59 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Use utility for category-based filter
     if (isCategoryFilter) {
-      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners, this.data?.labelKey || this.data?.legendKey || this.data?.filterKey);
+      const labelKey = this.data?.labelKey || this.data?.legendKey || this.data?.filterKey;
+      const listenerStr = Array.isArray(filterListeners) ? filterListeners.join(',') : filterListeners;
+
+      // Set filter values in requestParams so listening charts include them in API payload
+      if (selectedLegends.length > 0) {
+        // Set the primary labelKey with individual categories (e.g., ["Q1 2025", "Q2 2025"])
+        if (labelKey) {
+          this.globalFilterService.updateFilterSelection(
+            labelKey,
+            selectedLegends,
+            false,
+            widgetId,
+            false, // don't emit yet — we emit manually below
+            listenerStr,
+          );
+        }
+
+        // For group header clicks, also set doublexAxisKey with the group values (e.g., "2025")
+        if (this.selectedGroupHeaders.size > 0 && this.data?.doublexAxisKey) {
+          const groupValues = Array.from(this.selectedGroupHeaders);
+          this.globalFilterService.updateFilterSelection(
+            this.data.doublexAxisKey,
+            groupValues,
+            false,
+            widgetId,
+            false,
+            listenerStr,
+          );
+        }
+      } else {
+        // Deselection: clear the filter keys
+        if (labelKey) {
+          this.globalFilterService.deleteKey(labelKey, false);
+        }
+        if (this.data?.doublexAxisKey) {
+          this.globalFilterService.deleteKey(this.data.doublexAxisKey, false);
+        }
+      }
+
+      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners, labelKey);
+
+      // Attach requestParams so listening charts send them in API payload
+      const requestParams: Record<string, any> = {};
+      if (selectedLegends.length > 0) {
+        if (labelKey) {
+          requestParams[labelKey] = selectedLegends;
+        }
+        if (this.selectedGroupHeaders.size > 0 && this.data?.doublexAxisKey) {
+          requestParams[this.data.doublexAxisKey] = Array.from(this.selectedGroupHeaders);
+        }
+      }
+      (filterData as any).requestParams = requestParams;
+
       (this.globalFilterService as any).filterSubject.next(filterData);
     } else {
       // Regular cell-based filter

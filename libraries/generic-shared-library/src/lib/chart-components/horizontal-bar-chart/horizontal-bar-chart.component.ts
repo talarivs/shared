@@ -14,6 +14,7 @@ import {
   matchValue,
   MatchMode,
 } from '../../utils/filter.utils';
+import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments, extractGroupFromCategory } from '../../utils/axis.utils';
 
 @Component({
   selector: 'app-horizontal-bar-chart',
@@ -148,6 +149,36 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
     const extendLeft = this.data.orientation === 'left';
 
+    const categories = chartData?.category || [];
+    const gridAdj = getDoubleAxisGridAdjustments(this.data);
+
+    // For horizontal bar: categories are on y-axis, values on x-axis
+    // Secondary y-axis groups the categories; secondary x-axis is for value axis
+    const primaryYAxis: any = {
+      type: 'category',
+      name: 'Engine Model',
+      nameLocation: 'middle',
+      nameGap: 50,
+      nameTextStyle: { fontWeight: 'bold', fontSize: 14 },
+      data: categories,
+      triggerEvent: true,
+      axisLabel: {
+        formatter: (value: string) => (value.length > 10 ? value.slice(0, 10) + '…' : value),
+      },
+    };
+    // For horizontal bar, secondary y-axis groups categories
+    const secondaryY = buildSecondaryYAxisOption(this.data);
+    const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
+
+    const primaryXAxis: any = {
+      type: 'value',
+      inverse: extendLeft,
+      axisLabel: { show: false },
+      splitLine: { show: false },
+    };
+    const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
+
     const option = {
       tooltip: {
         trigger: 'axis',
@@ -172,29 +203,13 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       },
       grid: {
         left: 40,
-        right: '40px',
+        right: `${40 + gridAdj.extraRight}px`,
         top: 5,
-        bottom: 10,
+        bottom: 10 + gridAdj.extraBottom,
         containLabel: true,
       },
-      xAxis: {
-        type: 'value',
-        inverse: extendLeft,
-        axisLabel: { show: false },
-        splitLine: { show: false },
-      },
-      yAxis: {
-        type: 'category',
-        name: 'Engine Model',
-        nameLocation: 'middle',
-        nameGap: 50,
-        nameTextStyle: { fontWeight: 'bold', fontSize: 14 },
-        data: chartData?.category || [],
-        triggerEvent: true,
-        axisLabel: {
-          formatter: (value: string) => (value.length > 10 ? value.slice(0, 10) + '…' : value),
-        },
-      },
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
       series: [
         {
           type: 'bar',
@@ -237,9 +252,19 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (params.componentType === 'yAxis') {
-        // Horizontal bar uses y-axis for categories
-        if (this.data?.enableLabelClick) {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
+          this.highlightByGroup(params.value);
+        } else if (this.data?.enableLabelClick) {
+          // Horizontal bar uses y-axis for categories
           this.handleLabelClick(params);
+        }
+      } else if (params.componentType === 'xAxis') {
+        const axisIndex = params.xAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+          this.highlightByGroup(params.value);
         }
       } else {
         const clickedCategory = params?.name;
@@ -316,13 +341,12 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
-    // Reset if empty selection — but only if source shares the same legendKey.
+    // Reset if empty selection — but preserve own active selection if any.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
-      const sourceLegendKey = filters.legendKey;
-      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+      if (this.selectedCategories.length > 0) {
+        this.applyCategoryHighlight();
+      } else {
         this.selectedCategory = null;
-        this.selectedCategories = [];
         this.resetCategoryHighlight();
       }
       return;
@@ -347,6 +371,41 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       this.applyCategoryHighlight();
     }
     // No match means different data domains — preserve current selection
+  }
+
+  protected highlightByGroup(groupValue: string): void {
+    if (!groupValue) return;
+
+    const regexStr = this.data?.chartConfig?.xAxis2GroupRegex;
+    const matchingCategories = this.allCategories.filter(
+      (cat) => extractGroupFromCategory(cat, regexStr) === groupValue,
+    );
+    if (matchingCategories.length === 0) return;
+
+    // Toggle: if all matching are already selected, deselect them
+    const allAlreadySelected = matchingCategories.every((c) =>
+      this.selectedCategories.includes(c),
+    );
+
+    if (allAlreadySelected) {
+      this.selectedCategories = this.selectedCategories.filter(
+        (c) => !matchingCategories.includes(c),
+      );
+    } else {
+      const newSelection = [...this.selectedCategories];
+      matchingCategories.forEach((c) => {
+        if (!newSelection.includes(c)) newSelection.push(c);
+      });
+      this.selectedCategories = newSelection;
+    }
+
+    this.selectedCategory = this.selectedCategories.length > 0 ? this.selectedCategories[this.selectedCategories.length - 1] : null;
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+    } else {
+      this.applyCategoryHighlight();
+    }
   }
 
   protected applyCategoryHighlight(): void {

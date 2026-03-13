@@ -14,6 +14,7 @@ import {
   matchValue,
   MatchMode,
 } from '../../utils/filter.utils';
+import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments, extractGroupFromCategory } from '../../utils/axis.utils';
 
 @Component({
   selector: 'app-waterfall-chart',
@@ -139,6 +140,24 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     // Store categories for cross-filtering
     this.allCategories = chartData?.category || [];
 
+    const categories = this.allCategories;
+    const gridAdj = getDoubleAxisGridAdjustments(this.data);
+
+    // Build primary x-axis
+    const primaryXAxis: any = { type: 'category', triggerEvent: true };
+    const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
+
+    // Build primary y-axis
+    const primaryYAxis: any = {
+      type: 'value',
+      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+        : {}),
+    };
+    const secondaryY = buildSecondaryYAxisOption(this.data);
+    const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
+
     const option = {
       title: {},
       tooltip: {
@@ -166,20 +185,12 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
       grid: {
         left: '3%',
-        right: '4%',
-        bottom: '3%',
+        right: `${4 + gridAdj.extraRight}%`,
+        bottom: `${3 + gridAdj.extraBottom}%`,
         containLabel: true,
       },
-      xAxis: {
-        type: 'category',
-        triggerEvent: true,
-      },
-      yAxis: {
-        type: 'value',
-        ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
-      },
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
       series: chartData?.series,
     };
 
@@ -200,8 +211,17 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (params.componentType === 'xAxis') {
-        if (this.data?.enableLabelClick) {
+        const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+          this.highlightByGroup(params.value);
+        } else if (this.data?.enableLabelClick) {
           this.handleLabelClick(params);
+        }
+      } else if (params.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
         }
       } else {
         if (this.data?.enableLabelClick) {
@@ -275,13 +295,12 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
-    // Reset if empty selection — but only if source shares the same legendKey.
+    // Reset if empty selection — but preserve own active selection if any.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
-      const sourceLegendKey = filters.legendKey;
-      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+      if (this.selectedCategories.length > 0) {
+        this.applyCategoryHighlight();
+      } else {
         this.selectedCategory = null;
-        this.selectedCategories = [];
         this.resetCategoryHighlight();
       }
       return;
@@ -306,6 +325,41 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       this.applyCategoryHighlight();
     }
     // No match means different data domains — preserve current selection
+  }
+
+  protected highlightByGroup(groupValue: string): void {
+    if (!groupValue) return;
+
+    const regexStr = this.data?.chartConfig?.xAxis2GroupRegex;
+    const matchingCategories = this.allCategories.filter(
+      (cat) => extractGroupFromCategory(cat, regexStr) === groupValue,
+    );
+    if (matchingCategories.length === 0) return;
+
+    // Toggle: if all matching are already selected, deselect them
+    const allAlreadySelected = matchingCategories.every((c) =>
+      this.selectedCategories.includes(c),
+    );
+
+    if (allAlreadySelected) {
+      this.selectedCategories = this.selectedCategories.filter(
+        (c) => !matchingCategories.includes(c),
+      );
+    } else {
+      const newSelection = [...this.selectedCategories];
+      matchingCategories.forEach((c) => {
+        if (!newSelection.includes(c)) newSelection.push(c);
+      });
+      this.selectedCategories = newSelection;
+    }
+
+    this.selectedCategory = this.selectedCategories.length > 0 ? this.selectedCategories[this.selectedCategories.length - 1] : null;
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+    } else {
+      this.applyCategoryHighlight();
+    }
   }
 
   protected applyCategoryHighlight(): void {

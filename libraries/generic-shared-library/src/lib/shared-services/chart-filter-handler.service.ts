@@ -96,6 +96,72 @@ export class ChartFilterHandlerService {
   }
 
   /**
+   * Double X-Axis Click Handler
+   * Triggered when a user clicks on the secondary (group) x-axis label.
+   * Uses `doublexAxisKey` from config as the filter key for the API call.
+   */
+  handleDoubleXAxisClick(data: any, clickedValue: string): void {
+    if (!data?.enableDoubleXAxis || !data?.enableXAxis2Click) return;
+
+    const filterKey = data.doublexAxisKey;
+    if (!filterKey || !clickedValue) return;
+
+    const listener =
+      data?.xAxis2ClickListener ||
+      data?.labelListener ||
+      data?.labelListner ||
+      data?.filterListener ||
+      data?.filterListner;
+
+    // Toggle logic: if already selected, deselect; otherwise select
+    if (this.globalFilterService.isSelected(filterKey, String(clickedValue))) {
+      this.globalFilterService.resetFilterSelection(filterKey, false, listener);
+    } else {
+      this.globalFilterService.updateFilterSelection(
+        filterKey,
+        [clickedValue],
+        false,
+        data.widgetId,
+        true,
+        listener,
+      );
+    }
+  }
+
+  /**
+   * Double Y-Axis Click Handler
+   * Triggered when a user clicks on the secondary (right-side) y-axis label.
+   * Uses `doubleyAxisKey` from config as the filter key, falls back to `doublexAxisKey`.
+   */
+  handleDoubleYAxisClick(data: any, clickedValue: string): void {
+    if (!data?.enableDoubleYAxis || !data?.enableYAxis2Click) return;
+
+    const filterKey = data.doubleyAxisKey || data.doublexAxisKey;
+    if (!filterKey || !clickedValue) return;
+
+    const listener =
+      data?.yAxis2ClickListener ||
+      data?.labelListener ||
+      data?.labelListner ||
+      data?.filterListener ||
+      data?.filterListner;
+
+    // Toggle logic: if already selected, deselect; otherwise select
+    if (this.globalFilterService.isSelected(filterKey, String(clickedValue))) {
+      this.globalFilterService.resetFilterSelection(filterKey, false, listener);
+    } else {
+      this.globalFilterService.updateFilterSelection(
+        filterKey,
+        [clickedValue],
+        false,
+        data.widgetId,
+        true,
+        listener,
+      );
+    }
+  }
+
+  /**
    * Checks if the chart should reload based on the filter event.
    * Logic:
    * 1. skipReload flag → never reload (initial trigger).

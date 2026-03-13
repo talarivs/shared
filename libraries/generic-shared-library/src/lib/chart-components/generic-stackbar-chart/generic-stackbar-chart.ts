@@ -29,6 +29,9 @@ import {
   ColorConfig,
 } from './../../utils/color.utils';
 import {
+  extractGroupFromCategory as extractGroupUtil,
+} from './../../utils/axis.utils';
+import {
   matchValue,
   findIndicesByNames,
   buildLegendSyncData,
@@ -165,35 +168,38 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    if (this.data?.data) {
-      // Static data provided in config
-      this.initChart(this.data.data);
-    } else if (this.data?.apiUrl) {
-      // Fetch from API or local JSON
+    // Determine whether to use API or inline data:
+    // - If apiUrl is configured AND filters are present, prefer API so filter values are sent in the payload
+    // - If only inline data (no apiUrl), use inline data for initial + filtered renders
+    // - If no filters, inline data is fine for initial load
+    const hasFilters = filters?.requestParams && Object.keys(filters.requestParams).length > 0;
+    const useApi = this.data?.apiUrl && hasFilters;
 
-      console.log(
-        `[GenericStackbar] Widget ${this.data?.widgetId} - dataKey: ${this.data?.dataKey}, seriesKey: ${this.data?.seriesKey}, categoryFields:`,
-        this.data?.categoryFields,
-        'valueField:',
-        this.data?.valueField,
-      );
+    if (useApi) {
+      // Fetch from API with filters in payload
       this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
         next: (res) => {
-          console.log(
-            `[GenericStackbar] Widget ${this.data?.widgetId} - API response keys:`,
-            Object.keys(res || {}),
-          );
           const chartData = res?.data || res;
-          console.log(
-            `[GenericStackbar] Widget ${this.data?.widgetId} - chartData keys:`,
-            Object.keys(chartData || {}),
-            'dataKey lookup:',
-            this.data?.dataKey,
-            '->',
-            Array.isArray(chartData?.[this.data?.dataKey])
-              ? `array(${chartData[this.data.dataKey].length})`
-              : typeof chartData?.[this.data?.dataKey],
-          );
+          this.initChart(chartData);
+        },
+        error: (err) => {
+          console.error(`[GenericStackbar] Widget ${this.data?.widgetId} - API error:`, err);
+          // Fallback to inline data if API fails and inline data exists
+          if (this.data?.data) {
+            this.initChart(this.data.data);
+          } else {
+            this.myChart.hideLoading();
+          }
+        },
+      });
+    } else if (this.data?.data) {
+      // Static data provided in config (initial load or no apiUrl)
+      this.initChart(this.data.data);
+    } else if (this.data?.apiUrl) {
+      // Fetch from API (initial load, no filters)
+      this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
+        next: (res) => {
+          const chartData = res?.data || res;
           this.initChart(chartData);
         },
         error: (err) => {
@@ -874,9 +880,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
    *   "\\S+$"             → "Week1 RegionA" → "RegionA" (last word)
    */
   private extractGroupFromCategory(cat: string): string {
-    const regexStr = this.data?.chartConfig?.xAxis2GroupRegex || '(19|20)\\d{2}';
-    const m = String(cat).match(new RegExp(regexStr));
-    return m ? m[0] : '';
+    return extractGroupUtil(cat, this.data?.chartConfig?.xAxis2GroupRegex);
   }
 
   /**
@@ -985,6 +989,24 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         );
       } else {
         this.globalFilterService.deleteKey(labelKey, false);
+      }
+    }
+
+    // When secondary axis is clicked, also set the doublexAxisKey (e.g., Year=2025)
+    // so the API call includes the group filter parameter
+    if (isSecondaryAxisClick && this.data?.doublexAxisKey) {
+      if (categories.length > 0) {
+        // Extract unique group values from selected categories
+        const groupValues = Array.from(
+          new Set(categories.map((c: string) => this.extractGroupFromCategory(c)).filter(Boolean)),
+        );
+        if (groupValues.length > 0) {
+          this.globalFilterService.updateFilterSelection(
+            this.data.doublexAxisKey, groupValues, false, this.data.widgetId, false, listenerConfig,
+          );
+        }
+      } else {
+        this.globalFilterService.deleteKey(this.data.doublexAxisKey, false);
       }
     }
 

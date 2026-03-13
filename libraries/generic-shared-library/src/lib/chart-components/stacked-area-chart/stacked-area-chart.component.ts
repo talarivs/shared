@@ -27,6 +27,7 @@ import {
   findIndicesByNames,
   MatchMode,
 } from '../../utils/filter.utils';
+import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments, extractGroupFromCategory } from '../../utils/axis.utils';
 
 @Component({
   selector: 'app-stacked-area-chart',
@@ -149,6 +150,24 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
 
+    const categories = this.allCategories;
+    const gridAdj = getDoubleAxisGridAdjustments(this.data);
+
+    // Build primary x-axis
+    const primaryXAxis: any = { type: 'category', boundaryGap: false, triggerEvent: true };
+    const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
+
+    // Build primary y-axis
+    const primaryYAxis: any = {
+      type: 'value',
+      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+        : {}),
+    };
+    const secondaryY = buildSecondaryYAxisOption(this.data);
+    const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
+
     const option = {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
@@ -162,21 +181,12 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       },
       grid: {
         left: '3%',
-        right: '4%',
-        bottom: '20%',
+        right: `${4 + gridAdj.extraRight}%`,
+        bottom: `${20 + gridAdj.extraBottom}%`,
         containLabel: true,
       },
-      xAxis: {
-        type: 'category',
-        boundaryGap: false,
-        triggerEvent: true,
-      },
-      yAxis: {
-        type: 'value',
-        ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
-      },
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
       series: coloredSeries,
     };
 
@@ -198,8 +208,17 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (params.componentType === 'xAxis') {
-        if (this.data?.enableLabelClick) {
+        const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+          this.highlightByGroup(params.value);
+        } else if (this.data?.enableLabelClick) {
           this.handleXAxisLabelClick(params);
+        }
+      } else if (params.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
         }
       } else {
         this.updateFilterSelection(params);
@@ -359,11 +378,13 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
-    // Reset if empty selection — but only if source shares the same legendKey.
+    // Reset if empty selection — but preserve own active selection if any.
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
-      const sourceLegendKey = filters.legendKey;
-      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else if (this.currentlySelectedIndices.length > 0) {
+        this.selectLegendsByIndices(this.currentlySelectedIndices);
+      } else {
         this.resetCategoryHighlight();
         this.currentlySelectedIndices = [];
         this.selectLegendsByIndices([]);
@@ -424,6 +445,42 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     const selected = buildLegendSelectedState(this.allSeriesNames, selectedIndices);
     this.myChart.setOption({ legend: { selected } });
     this.isInternalLegendChange = false;
+  }
+
+  protected highlightByGroup(groupValue: string): void {
+    if (!groupValue) return;
+
+    const regexStr = this.data?.chartConfig?.xAxis2GroupRegex;
+    const matchingCategories = this.allCategories.filter(
+      (cat) => extractGroupFromCategory(cat, regexStr) === groupValue,
+    );
+    if (matchingCategories.length === 0) return;
+
+    // Toggle: if all matching are already selected, deselect them
+    const allAlreadySelected = matchingCategories.every((c) =>
+      this.selectedCategories.includes(c),
+    );
+
+    if (allAlreadySelected) {
+      this.selectedCategories = this.selectedCategories.filter(
+        (c) => !matchingCategories.includes(c),
+      );
+    } else {
+      const newSelection = [...this.selectedCategories];
+      matchingCategories.forEach((c) => {
+        if (!newSelection.includes(c)) newSelection.push(c);
+      });
+      this.selectedCategories = newSelection;
+    }
+
+    this.currentlySelectedIndices = [];
+    this.selectLegendsByIndices([]);
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+    } else {
+      this.highlightCategories(this.selectedCategories);
+    }
   }
 
   protected highlightCategories(categories: string[]): void {
