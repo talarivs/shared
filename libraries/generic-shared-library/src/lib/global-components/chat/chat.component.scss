@@ -107,11 +107,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: calc(32px * var(--dvm-font-scale, 1));
+  height: calc(32px * var(--dvm-font-scale, 1));
   border-radius: 50%;
   background-color: var(--primary-color);
   color: white;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: bold;
   flex-shrink: 0;
   margin-top: 5px;
@@ -177,6 +178,7 @@
   border-radius: 18px;
   max-width: 80%;
   word-wrap: break-word;
+  font-size: calc(1rem * var(--dvm-font-scale, 1));
   line-height: 1.5;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
@@ -226,6 +228,12 @@
   align-items: center;
   gap: 6px;
   color: #666;
+
+  mat-icon {
+    font-size: calc(18px * var(--dvm-font-scale, 1));
+    height: calc(18px * var(--dvm-font-scale, 1));
+    width: calc(18px * var(--dvm-font-scale, 1));
+  }
 }
 
 /* Options Container for Buttons */
@@ -240,6 +248,7 @@
   border: 1px solid #979797;
   border-radius: 25px;
   padding: 6px 12px;
+  font-size: calc(0.9rem * var(--dvm-font-scale, 1));
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   cursor: pointer;
   transition: background-color 0.2s, box-shadow 0.2s;
@@ -299,6 +308,12 @@
   margin-right: 8px;
   padding-top: 4px;
   flex-shrink: 0;
+
+  mat-icon {
+    font-size: calc(24px * var(--dvm-font-scale, 1));
+    height: calc(24px * var(--dvm-font-scale, 1));
+    width: calc(24px * var(--dvm-font-scale, 1));
+  }
 }
 
 .upload-icon:hover {
@@ -337,8 +352,8 @@
 }
 
 .file-chip button {
-  width: 20px;
-  height: 20px;
+  width: calc(20px * var(--dvm-font-scale, 1));
+  height: calc(20px * var(--dvm-font-scale, 1));
   color: #555;
 }
 
@@ -365,8 +380,8 @@
   color: white;
   border: none;
   border-radius: 50%;
-  width: 48px;
-  height: 48px;
+  width: calc(48px * var(--dvm-font-scale, 1));
+  height: calc(48px * var(--dvm-font-scale, 1));
   margin-left: 12px;
   cursor: pointer;
   font-size: calc(1.4rem * var(--dvm-font-scale, 1));
@@ -374,6 +389,12 @@
   align-items: center;
   justify-content: center;
   transition: background-color 0.2s, transform 0.2s;
+
+  mat-icon {
+    font-size: calc(24px * var(--dvm-font-scale, 1));
+    height: calc(24px * var(--dvm-font-scale, 1));
+    width: calc(24px * var(--dvm-font-scale, 1));
+  }
 }
 
 .send-btn:hover {
@@ -392,8 +413,8 @@
   border: 4px solid #f3f3f3; /* Light grey */
   border-top: 4px solid #3498db; /* Blue */
   border-radius: 50%;
-  width: 20px;
-  height: 20px;
+  width: calc(20px * var(--dvm-font-scale, 1));
+  height: calc(20px * var(--dvm-font-scale, 1));
   animation: spin 2s linear infinite;
   display: inline-block;
   margin-left: 8px;
@@ -411,6 +432,7 @@
 
 .completed-icon {
   color: green;
+  font-size: calc(20px * var(--dvm-font-scale, 1));
   margin-left: 8px;
   vertical-align: middle;
 }
@@ -423,8 +445,8 @@
 }
 
 .typing-indicator .dot {
-  width: 8px;
-  height: 8px;
+  width: calc(8px * var(--dvm-font-scale, 1));
+  height: calc(8px * var(--dvm-font-scale, 1));
   margin: 0 2px;
   background-color: #aaa;
   border-radius: 50%;
