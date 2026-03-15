@@ -26,7 +26,10 @@
 
         <div
           class="legend-item"
-          *ngFor="let item of chartData">
+          *ngFor="let item of chartData"
+          (click)="onLegendItemClick(item)"
+          [style.cursor]="data?.enableLegendClick ? 'pointer' : 'default'"
+          [style.opacity]="currentlySelectedIndices.length === 0 ? 1 : (allSliceNames.indexOf(item.label) !== -1 && currentlySelectedIndices.includes(allSliceNames.indexOf(item.label)) ? 1 : 0.3)">
 
           <span
             class="legend-color-box"

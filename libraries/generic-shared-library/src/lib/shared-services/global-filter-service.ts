@@ -111,6 +111,7 @@ export class GlobalFilterService {
   updateAllFilters(newFilters: any): void {
     console.log('inside updateAllFilters', newFilters);
     this.filters = newFilters;
+    this.selectedFilters = {};
     this.filterSubject.next(this.filters);
     this.currentSelectedFilter.next({});
   }
