@@ -40,6 +40,7 @@ export class SideNavbarComponent {
   menuItems: any[] = [];
   expandedMenus: Set<string> = new Set();
   isChatRoute: boolean = false;
+  isLandingPageRoute: boolean = false;
 
   constructor(
     private http: HttpClient,
@@ -51,6 +52,7 @@ export class SideNavbarComponent {
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event: any) => {
         this.isChatRoute = event.urlAfterRedirects.includes('/chat');
+        this.isLandingPageRoute = event.urlAfterRedirects === '/';
       });
   }
 

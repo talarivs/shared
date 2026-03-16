@@ -8,7 +8,7 @@ import { StackedAreaChartComponent } from '../chart-components/stacked-area-char
 import { WaterfallChartComponent } from '../chart-components/waterfall-chart/waterfall-chart.component';
 import { QuadBubbleChartComponent } from '../chart-components/quad-bubble-chart/quad-bubble-chart.component';
 import { DrillDownComponent } from '../chart-components/drill-down/drill-down.component';
-import { HorizontalBarChartComponent } from '../chart-components/horizontal-bar-chart/horizontal-bar-chart.component';
+import { HorizontalBarChartComponent } from '@shared-lib/chart-components/horizontal-bar-chart/horizontal-bar-chart.component';
 import { TreemapChartComponent } from '../chart-components/treemap-chart/treemap-chart.component';
 import { LineColumnChartComponent } from '../chart-components/line-column-chart/line-column-chart.component';
 import { CombinedChartComponent } from '../chart-components/combined-chart/combined-chart.component';
@@ -27,9 +27,11 @@ import { GenericTableComponent } from '@shared-lib/chart-components/generic-tabl
 import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
 import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
-import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
+import { DonutChartComponent } from '../chart-components/donut-chart/donut-chart.component';
 import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
-
+import { VerticalFilterComponent } from '@shared-lib/global-components/vertical-filter-box/vertical-filter-box.component';
+import { ClusteredBarChartComponent } from '../chart-components/clustered-bar-chart/clustered-bar-chart.component';
+import { StackedHorizontalBarChartComponent } from '../chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
 @Injectable({
     providedIn: 'root'
 })
@@ -60,6 +62,9 @@ export class ChartRendererService {
             case 'number-stats':
                 component = NumberStatsComponent;
                 break;
+            case 'clustered-bar-chart':
+                component = ClusteredBarChartComponent;
+                break;
             case 'bubble-chart':
                 component = BubbleChartComponent;
                 break;
@@ -77,25 +82,25 @@ export class ChartRendererService {
                 break;
             case 'horizontal-bar-chart':
                 component = HorizontalBarChartComponent;
-                break;    
+                break;
             case 'treemap-chart':
                 component = TreemapChartComponent;
-                break; 
+                break;
             case 'line-column-chart':
                 component = LineColumnChartComponent;
-                break;  
+                break;
             case 'slider':
                 component = MatSliderComponent;
                 break;
             case 'combined-chart':
                 component = CombinedChartComponent;
-                break;  
+                break;
             case 'waterfall-stack':
                 component = WaterfallStackChartComponent;
-                break;     
+                break;
             case 'input-box':
                 component = InputBoxComponent;
-                break;  
+                break;
             case 'configurable-form':
                 component = ConfigurableFormComponent;
                 break;
@@ -104,16 +109,16 @@ export class ChartRendererService {
                 break;
             case 'table':
                 component = TableComponent;
-                break; 
+                break;
             case 'stack-bar-chart':
                 component = StackBarChartComponent;
                 break;
-                 case 'dynamic-edit-table':
+            case 'dynamic-edit-table':
                 component = DynamicEditTableComponent;
-                break;  
+                break;
             case 'upload-file':
                 component = UploadFileComponent;
-                break; 
+                break;
             case 'notes':
                 component = Notes;
                 break;
@@ -128,16 +133,22 @@ export class ChartRendererService {
             case 'generic-table':
             case 'table-generic':
                 component = GenericTableComponent;
-                    break;  
-             case 'tree-drill-down':
+                break;
+            case 'tree-drill-down':
                 component = TreeDrillDownComponent;
-                break; 
-             case 'donut-chart':
+                break;
+            case 'donut-chart':
                 component = DonutChartComponent;
-                break;  
+                break;
             case 'mixed-stackbar-chart':
                 component = MixedStackbarChartComponent;
-                break;                
+                break;
+            case 'vertical-filter-box':
+                component = VerticalFilterComponent;
+                break;
+            case 'stacked-horizontal-bar-chart':
+                component = StackedHorizontalBarChartComponent;
+                break;
             default:
                 console.error(`Unknown chart type: ${type}`);
                 return;

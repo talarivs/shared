@@ -10,7 +10,7 @@ export class GlobalFilterService {
     queryParams: {},
     requestParams: {},
   };
-  constructor(protected http: HttpClient) {}
+  constructor(protected http: HttpClient) { }
   protected widgetId: string | null = null;
   protected filterSubject = new Subject<any>();
   protected currentSelectedFilter = new Subject<any>();
@@ -45,9 +45,9 @@ export class GlobalFilterService {
     const keys = Array.isArray(keyOrKeys)
       ? keyOrKeys
       : (keyOrKeys || '')
-          .split(',')
-          .map((k) => k.trim())
-          .filter((k) => k);
+        .split(',')
+        .map((k) => k.trim())
+        .filter((k) => k);
 
     keys.forEach((key) => {
       // console.log('[GlobalFilterService] updateFilterSelection called with:', { key, values, isQueryParam });
@@ -102,6 +102,14 @@ export class GlobalFilterService {
     } else {
       delete this.filters.requestParams[key];
     }
+  }
+  emitFilterReset(widgetId: string, filterListener?: string): void {
+    this.widgetId = widgetId;
+    this.filterSubject.next({
+      ...this.filters,
+      widgetId: this.widgetId,
+      filterListener,
+    });
   }
 
   getCurrentFilters(): any {
