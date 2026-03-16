@@ -180,17 +180,15 @@ export class ConfigService {
     const hasRequestParams =
       filters?.requestParams && Object.keys(filters.requestParams).length > 0;
     const defaultRequestData =
-      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || data?.requestData || {};
 
     if (data?.skipDefaultPayload) {
       payload = data?.customPayload || {};
     } else {
       payload = {
-        requestData: {
-          ...(!hasRequestParams ? defaultRequestData : {}),
-          ...(filters?.requestParams || {}),
-          ...(data?.customPayload || {}),
-        },
+        requestData: hasRequestParams 
+          ? { ...(filters?.requestParams || {}), ...(data?.customPayload || {}) }
+          : { ...defaultRequestData, ...(data?.customPayload || {}) },
         responseList: [],
         entity: data?.entity || 'default_entity',
         workflowId: data?.workflowId || 'default_workflow',
@@ -334,7 +332,7 @@ export class ConfigService {
     const hasRequestParams =
       filters?.requestParams && Object.keys(filters.requestParams).length > 0;
     const defaultRequestData =
-      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || data?.requestData || {};
 
     if (data?.skipDefaultPayload) {
       //  Do NOT use base payload

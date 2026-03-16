@@ -156,10 +156,19 @@ export class GlobalFilterService {
       return config?.customPayload === true ? {} : config?.customPayload || {};
     }
 
+    const flatFilters: Record<string, any> = {};
+    if (filters && filters.length > 0) {
+      filters.forEach((f: any) => {
+        if (f && f.attributeName && f.attributeValues) {
+          flatFilters[f.attributeName] = f.attributeValues;
+        }
+      });
+    }
+
+    const hasDynamicFilters = Object.keys(flatFilters).length > 0;
+
     return {
-      requestData: {
-        filters: filters,
-      },
+      requestData: hasDynamicFilters ? flatFilters : (config?.requestData || {}),
       responseList: [],
       entity: config?.entity || 'default_entity',
       workflowId: config?.workflowId || 'default_workflow',

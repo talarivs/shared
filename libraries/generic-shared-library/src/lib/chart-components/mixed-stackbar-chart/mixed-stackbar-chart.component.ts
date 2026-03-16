@@ -934,11 +934,31 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       valueKey,
     );
     const categories = [...new Set(rawData.map((d) => d[categoryKey]))].sort();
+
+    // Check if valueKey is a comma-separated list of metrics (flat row format)
+    if (valueKey && valueKey.includes(',')) {
+      const metricKeys = valueKey.split(',').map((k) => k.trim());
+      const customLabels = seriesKey && seriesKey.includes(',')
+        ? seriesKey.split(',').map((k) => k.trim())
+        : metricKeys;
+
+      const series = metricKeys.map((metricKey, idx) => {
+        const name = customLabels[idx] || metricKey;
+        const data = categories.map((cat) => {
+          const items = rawData.filter((d) => d[categoryKey] === cat);
+          return items.reduce((sum, item) => sum + (Number(item[metricKey]) || 0), 0);
+        });
+        return { name, data, type: 'bar' };
+      });
+      return { category: categories, series };
+    }
+
+    // Default grouped format (single valueKey, grouped by seriesKey)
     const seriesNames = [...new Set(rawData.map((d) => d[seriesKey]))];
     const series = seriesNames.map((name) => {
       const data = categories.map((cat) => {
         const items = rawData.filter((d) => d[categoryKey] === cat && d[seriesKey] === name);
-        return items.reduce((sum, item) => sum + (item[valueKey] || 0), 0);
+        return items.reduce((sum, item) => sum + (Number(item[valueKey]) || 0), 0);
       });
       return { name, data, type: 'bar' };
     });
