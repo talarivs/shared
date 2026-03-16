@@ -1,0 +1,17 @@
+<div class="floating-box" style="position:relative; display:inline-block">
+  <button mat-button type="button" (click)="toggleOpen()">
+    {{ data?.label || 'Select' }}
+    <mat-icon style="vertical-align: middle; margin-left:6px">arrow_drop_down</mat-icon>
+  </button>
+
+  <div class="floating-panel" *ngIf="open" style="position:absolute; z-index:1000; background:#fff; border:1px solid #ddd; padding:8px; box-shadow:0 2px 8px rgba(0,0,0,.12); min-width:160px;">
+    <div *ngIf="options?.length; else noOpts">
+      <label *ngFor="let opt of options" style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <mat-checkbox [checked]="isChecked(opt)" (change)="$event && optionToggle(opt, $event.checked)">{{opt}}</mat-checkbox>
+      </label>
+    </div>
+    <ng-template #noOpts>
+      <div style="padding:8px; color:#666">No options</div>
+    </ng-template>
+  </div>
+</div>

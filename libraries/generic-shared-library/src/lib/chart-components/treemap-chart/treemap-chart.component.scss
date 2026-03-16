@@ -42,7 +42,16 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  margin-right: 18px; 
+  margin-right: 18px;
+  transition: opacity 0.2s;
+
+  &.dimmed {
+    opacity: 0.3;
+  }
+
+  &.active {
+    opacity: 1;
+  }
 }
 
 .legend-color-box {
