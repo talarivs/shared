@@ -21,6 +21,8 @@ export class ResponsiveLayoutService {
 
   // Track font scale applied to each chart element to avoid compounding
   private fontScaleMap = new Map<Element, number>();
+  // Track a representative post-scaling font size per element to detect option resets
+  private fontFingerprints = new Map<Element, number>();
   private lastEffectiveScale = 1;
 
   get screenFloating(): boolean {
@@ -303,38 +305,50 @@ export class ResponsiveLayoutService {
 
   /**
    * Find all ECharts instances in the dashboard and apply:
-   * 1. Responsive grid defaults for cartesian charts
-   * 2. Font scaling — DPR compensation or large/TV screen scaling
+   * 1. Font scaling — DPR compensation or large/TV screen scaling
+   *    (re-applied when a chart rebuilds its option via setOption)
+   * 2. Responsive grid defaults for cartesian charts (one-time)
    */
   private applyResponsiveGridToAll(root: HTMLElement): void {
     const dprZoomActive = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
     const targetDpr = this.getTargetDpr();
 
-    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
-      if (this.gridAppliedElements.has(el)) return;
+    // Compute effective font scale once per scan
+    const rawFS = this.getFontScale();
+    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
+    const effectiveScale = (dprFactor > 1 && rawFS > 1)
+      ? dprFactor * rawFS    // both: multiply to compensate body zoom + large screen
+      : Math.max(dprFactor, rawFS); // one or neither
 
+    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
       const chart = echarts.getInstanceByDom(el as HTMLElement);
       if (!chart) return;
 
       const option = chart.getOption() as any;
       if (!option) return;
 
-      // Scale font sizes:
-      // - DPR zoom active + large screen: multiply dpr/targetDpr * fontScale
-      //   (dpr/targetDpr compensates body zoom, fontScale compensates large screen)
-      // - DPR zoom active only: scale by dpr/targetDpr
-      // - Large screen only (no DPR zoom): scale by fontScale
-      const rawFS = this.getFontScale();
-      const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-      const effectiveScale = (dprFactor > 1 && rawFS > 1)
-        ? dprFactor * rawFS    // both: multiply to compensate body zoom + large screen
-        : Math.max(dprFactor, rawFS); // one or neither
+      // --- Font scaling (re-applied when chart rebuilds) ---
       if (effectiveScale > 1) {
-        this.scaleFontSizes(chart, option, effectiveScale);
-        this.fontScaleMap.set(el, effectiveScale);
+        const currentFingerprint = this.getFontFingerprint(option);
+        const storedFingerprint = this.fontFingerprints.get(el);
+
+        // Apply scaling when:
+        // - chart was never scaled (no fingerprint stored)
+        // - chart was rebuilt and fonts reset to unscaled defaults
+        //   (current fingerprint is significantly smaller than stored)
+        if (storedFingerprint == null || currentFingerprint < storedFingerprint * 0.8) {
+          this.scaleFontSizes(chart, option, effectiveScale);
+          this.fontScaleMap.set(el, effectiveScale);
+          // Read post-scaling font sizes as the new fingerprint
+          const scaledOption = chart.getOption() as any;
+          this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+        }
       }
       this.lastEffectiveScale = effectiveScale;
+
+      // --- Grid (one-time per element) ---
+      if (this.gridAppliedElements.has(el)) return;
 
       // Only apply grid to cartesian charts (have xAxis or yAxis)
       const hasCartesianAxis = option.xAxis?.length > 0 || option.yAxis?.length > 0;
@@ -364,6 +378,18 @@ export class ResponsiveLayoutService {
   }
 
   /**
+   * Get a representative font size from a chart option.
+   * Used to detect when a chart's option has been replaced (fonts reset).
+   */
+  private getFontFingerprint(option: any): number {
+    return option.xAxis?.[0]?.axisLabel?.fontSize
+      || option.yAxis?.[0]?.axisLabel?.fontSize
+      || option.legend?.[0]?.textStyle?.fontSize
+      || option.series?.[0]?.label?.fontSize
+      || 0;
+  }
+
+  /**
    * Re-scale ECharts fonts on all already-processed charts when
    * the effective font scale changes (e.g., window dragged between monitors).
    * Uses a correction factor (newScale / oldScale) to avoid compounding.
@@ -384,6 +410,7 @@ export class ResponsiveLayoutService {
       const chart = echarts.getInstanceByDom(el as HTMLElement);
       if (!chart) {
         this.fontScaleMap.delete(el);
+        this.fontFingerprints.delete(el);
         return;
       }
       const option = chart.getOption() as any;
@@ -393,6 +420,9 @@ export class ResponsiveLayoutService {
       const correction = newScale / oldScale;
       this.scaleFontSizes(chart, option, correction);
       this.fontScaleMap.set(el, newScale);
+      // Update fingerprint after rescaling
+      const scaledOption = chart.getOption() as any;
+      this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
     });
 
     // Charts that were never scaled (oldScale=1) also need scaling if newScale > 1
@@ -518,6 +548,7 @@ export class ResponsiveLayoutService {
     this.stopChartAutoResize();
     this.resizeSub?.unsubscribe();
     this.fontScaleMap.clear();
+    this.fontFingerprints.clear();
     this.lastEffectiveScale = 1;
     document.documentElement.classList.remove('dvm-no-scroll');
     this._screenFloating = true;
