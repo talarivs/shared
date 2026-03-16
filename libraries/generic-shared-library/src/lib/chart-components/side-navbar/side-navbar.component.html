@@ -5,13 +5,13 @@
     style="background-image: linear-gradient(to right,  rgba(89, 162, 240, 0.803), #00172d); position: fixed; top: 0; left: 0; right: 0; z-index: 1001; color: white; padding: 0.5rem;">
     
     <div class="d-flex align-items-center">
-        <img [src]="logo" alt="Logo" style="height: 30px; margin-right: 0.5rem;">
+        <img [src]="logo" alt="Logo" style="height: calc(30px * var(--dvm-font-scale, 1)); margin-right: 0.5rem;">
 
-        <span class="fw-bold fs-5"> {{ companyText }}</span>
+        <span class="fw-bold" style="font-size: calc(1.25rem * var(--dvm-font-scale, 1));"> {{ companyText }}</span>
     </div>
    
     <div class="d-flex align-items-center gap-3">
-       <div style="font-weight: 500;">Welcome, {{ username }} </div>
+       <div style="font-weight: 500; font-size: calc(14px * var(--dvm-font-scale, 1));">Welcome, {{ username }} </div>
 
 <button mat-icon-button style="color: white;" title="Feedback" (click)="goToFeedback()">
         <mat-icon class="material-symbols-outlined">feedback</mat-icon>
@@ -42,7 +42,7 @@
   <mat-sidenav-container class="flex-1 h-full">
     <!-- Sidebar -->
     <mat-sidenav #sidenav mode="side" [opened]="true"
-      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(var(--dvh, 100vh) - 40px); background-color: #000000ec;
+      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: calc(40px * var(--dvm-font-scale, 1)); height: calc(var(--dvh, 100vh) - 40px * var(--dvm-font-scale, 1)); background-color: #000000ec;
          box-shadow: 4px 0 10px rgba(0, 0, 0, 0.2); z-index: 1000;"
       [style.width]="isCollapsed ? '5%' : '16%'">
       <div class="flex items-center justify-between px-3 pt-3">
@@ -110,7 +110,7 @@
     <!-- Main Content -->
     <!-- <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       [style.marginLeft.%]="isCollapsed ? 5 : 16" [style.width.%]="isCollapsed ? 95 : 84"
-      style="margin-top: 40px; height: calc(var(--dvh, 100vh) - 40px); overflow-y: auto;">
+      style="margin-top: calc(40px * var(--dvm-font-scale, 1)); height: calc(var(--dvh, 100vh) - 40px * var(--dvm-font-scale, 1)); overflow-y: auto;">
 
       <div style="margin: 1.5rem;">
         <div class="fullpage-scroll">
@@ -122,7 +122,7 @@
     <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       [style.marginLeft.%]="isCollapsed ? 5 : 16"
       [style.width.%]="isCollapsed ? 95 : 84"
-      style="margin-top: 40px; height: calc(var(--dvh, 100vh) - 40px); overflow-y: auto;">
+      style="margin-top: calc(40px * var(--dvm-font-scale, 1)); height: calc(var(--dvh, 100vh) - 40px * var(--dvm-font-scale, 1)); overflow-y: auto;">
 
       <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height: 100%;">
         <div class="fullpage-scroll" style="height: 100%;">

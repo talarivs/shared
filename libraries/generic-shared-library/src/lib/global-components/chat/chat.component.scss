@@ -1,7 +1,7 @@
 :host {
-  --main-app-toolbar-height: 64px;
-  --header-height: 60px;
-  --footer-height: 74px;
+  --main-app-toolbar-height: calc(64px * var(--dvm-font-scale, 1));
+  --header-height: calc(60px * var(--dvm-font-scale, 1));
+  --footer-height: calc(74px * var(--dvm-font-scale, 1));
   --primary-color: #181818e7;
   --background-color: #f8f9fa;
   --border-color: #dee2e6;
@@ -37,7 +37,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 20px;
+  padding: calc(10px * var(--dvm-font-scale, 1)) calc(20px * var(--dvm-font-scale, 1));
   border-bottom: 1px solid var(--border-color);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   height: var(--header-height);
@@ -63,7 +63,7 @@
 .chat-body {
   flex-grow: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: calc(20px * var(--dvm-font-scale, 1));
   display: flex;
   justify-content: center;
   box-sizing: border-box;
@@ -71,10 +71,10 @@
 
 .messages-container {
   width: 100%;
-  max-width: 900px;
+  max-width: calc(900px * var(--dvm-font-scale, 1));
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: calc(15px * var(--dvm-font-scale, 1));
 }
 
 .message-row {
@@ -174,8 +174,8 @@
 }
 
 .message-bubble {
-  padding: 12px 18px;
-  border-radius: 18px;
+  padding: calc(12px * var(--dvm-font-scale, 1)) calc(18px * var(--dvm-font-scale, 1));
+  border-radius: calc(18px * var(--dvm-font-scale, 1));
   max-width: 80%;
   word-wrap: break-word;
   font-size: calc(1rem * var(--dvm-font-scale, 1));
@@ -263,7 +263,7 @@
 .chat-footer {
   flex-shrink: 0;
   display: flex;
-  padding: 5px 2px;
+  padding: calc(5px * var(--dvm-font-scale, 1)) calc(2px * var(--dvm-font-scale, 1));
   min-height: var(--footer-height); /* allow it to grow */
   border-top: 1px solid var(--border-color);
   justify-content: center;
@@ -275,7 +275,7 @@
 /* Input area */
 .input-container {
   width: 100%;
-  max-width: 900px;
+  max-width: calc(900px * var(--dvm-font-scale, 1));
   display: flex;
   align-items: flex-end;
 }
@@ -283,12 +283,12 @@
 /* Shared input box with upload + text + file preview */
 .input-wrapper {
   flex-grow: 1;
-  min-width: 350px;
+  min-width: calc(350px * var(--dvm-font-scale, 1));
   display: flex;
   align-items: flex-start;
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: 8px 14px;
+  border-radius: calc(20px * var(--dvm-font-scale, 1));
+  padding: calc(8px * var(--dvm-font-scale, 1)) calc(14px * var(--dvm-font-scale, 1));
   background: #fff;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -361,13 +361,13 @@
 .chat-input {
   flex-grow: 1;
   // min-width: 350px;
-  min-height: 70px;
+  min-height: calc(70px * var(--dvm-font-scale, 1));
   width: 100%;
   resize: none; /* prevent manual resizing */
   border: none;
   outline: none;
   font-size: calc(1rem * var(--dvm-font-scale, 1));
-  padding: 4px 0;
+  padding: calc(4px * var(--dvm-font-scale, 1)) 0;
   background: transparent;
   line-height: 1.4;
   overflow-y: auto; /* scroll if too many lines */
@@ -382,7 +382,7 @@
   border-radius: 50%;
   width: calc(48px * var(--dvm-font-scale, 1));
   height: calc(48px * var(--dvm-font-scale, 1));
-  margin-left: 12px;
+  margin-left: calc(12px * var(--dvm-font-scale, 1));
   cursor: pointer;
   font-size: calc(1.4rem * var(--dvm-font-scale, 1));
   display: flex;
