@@ -1,19 +1,40 @@
 <div class="nav-bar" style="height: 100vh; overflow: hidden;">
   <!-- Make Top Toolbar Fixed -->
   <mat-toolbar *ngIf="!isLandingPageRoute" class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
-
     style="background-image: linear-gradient(to right,  rgba(89, 162, 240, 0.803), #00172d); position: fixed; top: 0; left: 0; right: 0; z-index: 1001; color: white; padding: 0.5rem;">
     
-    <div class="d-flex align-items-center">
-        <img [src]="logo" alt="Logo" style="height: 30px; margin-right: 0.5rem;">
+    <div class="d-flex align-items-center" [routerLink]="'/landing'" style="cursor: pointer;">
+        <img [src]="logo" alt="Logo" style="height: 40px; margin-right: 0.8rem;">
+        <span class="fw-bold fs-4"> {{ companyText }}</span>
+    </div>
 
-        <span class="fw-bold fs-5"> {{ companyText }}</span>
+    <!-- Dynamic Top Navigation Modules -->
+    <div class="d-flex align-items-center gap-2 top-nav-modules">
+      <ng-container *ngFor="let module of topMenuItems; let i = index">
+        <button mat-button 
+                [matMenuTriggerFor]="moduleMenu" 
+                class="top-nav-btn"
+                (mouseenter)="openMenu(i)"
+                (mouseleave)="closeMenu(i)"
+                [matMenuTriggerRestoreFocus]="false">
+          {{ module.name }}
+          <mat-icon iconPositionEnd>expand_more</mat-icon>
+        </button>
+        <mat-menu #moduleMenu="matMenu" class="custom-top-menu" [overlapTrigger]="false">
+          <div (mouseenter)="openMenu(i)" (mouseleave)="closeMenu(i)">
+            <button mat-menu-item *ngFor="let child of module.children" [routerLink]="child.path">
+              <mat-icon>{{ child.icon }}</mat-icon>
+              <span>{{ child.name }}</span>
+            </button>
+          </div>
+        </mat-menu>
+      </ng-container>
     </div>
    
     <div class="d-flex align-items-center gap-3">
        <div style="font-weight: 500;">Welcome, {{ username }} </div>
 
-<button mat-icon-button style="color: white;" title="Feedback" (click)="goToFeedback()">
+      <button mat-icon-button style="color: white;" title="Feedback" (click)="goToFeedback()">
         <mat-icon class="material-symbols-outlined">feedback</mat-icon>
       </button>
       
@@ -21,28 +42,23 @@
         <mat-icon class="material-symbols-outlined">notifications</mat-icon>
       </button>
       
-        <div class="vl hidden lg:block"></div>
+      <div class="vl hidden lg:block"></div>
 
-        <button mat-icon-button style="color: white;" title="Help" (click)="goToHelp()">
-          <mat-icon class="icon-size_home">help_outline</mat-icon>
-        </button>
+      <button mat-icon-button style="color: white;" title="Help" (click)="goToHelp()">
+        <mat-icon class="icon-size_home">help_outline</mat-icon>
+      </button>
 
       <button mat-icon-button (click)="logout()" title="Logout"  style="color: white;">
-
-        <!-- <div class="vl hidden lg:block mt-2"></div> -->
-      <!-- <button mat-icon-button (click)="logout()" title="Logout" class="text-black" style="color: white;"> -->
         <mat-icon>logout</mat-icon>
       </button>
     </div>
   </mat-toolbar>
 
-
-
   <!-- Main Layout -->
   <mat-sidenav-container class="flex-1 h-full">
     <!-- Sidebar -->
     <mat-sidenav *ngIf="!isLandingPageRoute" #sidenav [mode]="'side'" [opened]="true"
-      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(100vh - 40px); background-color: #000000ec;
+      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 60px; height: calc(100vh - 60px); background-color: #000000ec;
          box-shadow: 4px 0 10px rgba(0, 0, 0, 0.2); z-index: 1000;" [style.width.%]="isCollapsed ? 5 : 16">
       <div class="flex items-center justify-between px-3 pt-3">
         <button mat-icon-button (click)="toggleSidebar()" style="color: white;" class="">
@@ -110,8 +126,8 @@
     <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       [style.marginLeft.%]="isLandingPageRoute ? 0 : (isCollapsed ? 5 : 16)" 
       [style.width.%]="isLandingPageRoute ? 100 : (isCollapsed ? 95 : 84)"
-      [style.margin-top]="isLandingPageRoute ? '0' : '40px'" 
-      [style.height]="isLandingPageRoute ? '100vh' : 'calc(100vh - 40px)'" 
+      [style.margin-top]="isLandingPageRoute ? '0' : '60px'" 
+      [style.height]="isLandingPageRoute ? '100vh' : 'calc(100vh - 60px)'" 
       style="overflow-y: auto;">
 
       <div [style.margin]="(isChatRoute || isLandingPageRoute) ? '0' : '1.5rem'" style="height: 100%;">

@@ -32,6 +32,7 @@ import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-
 import { VerticalFilterComponent } from '@shared-lib/global-components/vertical-filter-box/vertical-filter-box.component';
 import { ClusteredBarChartComponent } from '../chart-components/clustered-bar-chart/clustered-bar-chart.component';
 import { StackedHorizontalBarChartComponent } from '../chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
+import { ButtonComponent } from '../global-components/button/button.component';
 @Injectable({
     providedIn: 'root'
 })
@@ -148,6 +149,9 @@ export class ChartRendererService {
                 break;
             case 'stacked-horizontal-bar-chart':
                 component = StackedHorizontalBarChartComponent;
+                break;
+            case 'button':
+                component = ButtonComponent;
                 break;
             default:
                 console.error(`Unknown chart type: ${type}`);
