@@ -35,7 +35,7 @@
 
 ::ng-deep .ngx-datatable.fixed-header .datatable-header .datatable-header-inner .datatable-header-cell {
   color: #ffff;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   background-color: #000;
   border-right: 1px solid white;
   ;
@@ -43,7 +43,7 @@
 }
 
 ::ng-deep .ngx-datatable.material .datatable-body .datatable-body-row .datatable-body-cell {
-  font-size: 12px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
   border-right: 1px dotted lightgray;
 }
 
@@ -128,7 +128,7 @@
   background-color: #f5f5f5;
   border-top: 1px solid #ccc;
   font-weight: bold;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
 }
 
 .footer-cell {
@@ -153,7 +153,7 @@
   margin-top: 3px;
   // Adjust as needed
   color: #888; // Adjust color as needed
-  font-size: 16px; // Adjust size as needed
+  font-size: calc(16px * var(--dvm-font-scale, 1)); // Adjust size as needed
   cursor: pointer;
 }
 

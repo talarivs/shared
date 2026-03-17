@@ -18,12 +18,12 @@
 }
 
 .error-icon {
-  font-size: 48px;
+  font-size: calc(48px * var(--dvm-font-scale, 1));
   color: #b0bec5;
   margin-bottom: 8px;
 }
 
 .error-message {
-  font-size: 18px;
+  font-size: calc(18px * var(--dvm-font-scale, 1));
   font-weight: 500;
 }

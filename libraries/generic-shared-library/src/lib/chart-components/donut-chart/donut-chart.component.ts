@@ -28,14 +28,12 @@ interface DonutSegment {
 @Component({
   selector: 'app-donut-chart',
   standalone: true,
-  imports: [CommonModule], 
+  imports: [CommonModule],
   templateUrl: './donut-chart.component.html',
   styleUrls: ['./donut-chart.component.scss'],
 })
 export class DonutChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
-
-  statusData: Record<string, any> = {};
 
   @ViewChild('legendContainer')
   legendContainerRef!: ElementRef<HTMLDivElement>;
@@ -61,7 +59,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     private configService: ConfigService,
     private globalFilterService: GlobalFilterService,
     protected chartFilterHandler: ChartFilterHandlerService,
-  ) { }
+  ) {}
 
   ngAfterViewInit(): void {
     // Initial load
@@ -109,26 +107,13 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.updateArrowVisibility();
   }
 
-  
-  getStatusKey(scoreKey: string): string {
-  return scoreKey.replace('_score', '_status');
-}
-
   private loadAndRenderChart(filters?: any): void {
     this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         let chartData: DonutSegment[] = [];
 
-        const raw = res?.responseList?.[0]?.['ui-data']?.[0]?.data;
-        console.log("API RAW DATA:", raw);
-        this.statusData = raw || {};
-
-        if (raw && this.data?.mapping) {
-          chartData = this.data.mapping.map((m: any) => ({
-            label: m.label,
-            value: raw[m.key] ?? 0,
-            color: m.color
-          }));
+        if (Array.isArray(res?.bar)) {
+          chartData = this.transformDonutData(res.bar, this.data.categoryKey, this.data.valueKey);
         }
 
         this.chartData = chartData;
@@ -215,38 +200,21 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
       // Handle labels based on top N threshold
       if (index < topN) {
- dataItem.label = {
-  show: true,
-  position: 'inside',
-  formatter: '{d}%',
-  fontSize: 12,
-  fontWeight: 'bold',
-  color: '#fff',
-  align: 'center',
-  verticalAlign: 'middle'
-};
+        // First N: show label
+        dataItem.label = {
+          show: true,
+        };
       } else {
         // After N: hide label by default, show on hover
         dataItem.label = {
           show: false,
-        };  
+        };
       }
 
       return dataItem;
     });
 
     const option: echarts.EChartsOption = {
-      title: {
-        text: 'Assessment\nScore',
-        left: 'center',
-        top: 'center',
-        textStyle: {
-          fontSize: 16,
-          fontWeight: 'bold',
-          lineHeight: 20,
-          color: '#333'
-        }
-      },
       tooltip: {
         trigger: 'item',
         appendToBody: true,
@@ -268,50 +236,28 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         show: false, // disable default legend (using custom HTML legend)
       },
       series: [
-  {
-    name: this.data?.seriesName || this.data?.valueKey || '',
-    type: 'pie',
-
-    clockwise: true,
-    startAngle: 90,
-
-    radius: [this.data?.innerRadius || '30%', this.data?.outerRadius || '60%'], // slightly thicker donut
-    center: ['50%', '50%'],
-
-    data: seriesData,
-
-    label: {                          // ✅ ADD THIS
-      show: true,
-      position: 'inside',
-      formatter: '{d}%',
-      fontSize: 12,
-      fontWeight: 'bold',
-      color: '#fff'
-    },
-
-    labelLine: {                      // ✅ ADD THIS
-      show: false
-    },
-
-    minAngle: 6,                      // ✅ ensures small slices still show label
-
-    avoidLabelOverlap: false,         // ✅ prevents pushing labels outside
-
-    emphasis: {
-      itemStyle: {
-        shadowBlur: 15,
-        shadowOffsetX: 0,
-        shadowColor: 'rgba(0, 0, 0, 0.7)',
-      },
-      label: {
-        show: false,
-        position: 'center',
-        formatter: '',
-        fontSize: 14
-      }
-    }
-  }
-],
+        {
+          name: this.data?.seriesName || this.data?.valueKey || '',
+          type: 'pie',
+          // draw slices in clockwise direction
+          clockwise: true,
+          // start from top
+          startAngle: 90,
+          radius: [this.data?.innerRadius || '20%', this.data?.outerRadius || '50%'],
+          center: ['50%', '50%'], // Center vertically perfectly
+          data: seriesData,
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 15,
+              shadowOffsetX: 0,
+              shadowColor: 'rgba(0, 0, 0, 0.7)',
+            },
+            label: {
+              show: true,
+            },
+          },
+        },
+      ],
     };
 
     this.myChart.setOption(option);

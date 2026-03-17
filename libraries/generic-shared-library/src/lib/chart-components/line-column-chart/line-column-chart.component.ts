@@ -67,7 +67,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
             this.renderChart(this.chartData);
           }
 
-          this.myChart.hideLoading();
+          this.myChart?.hideLoading();
           window.addEventListener('resize', this.resizeChart);
         },
         error: (err) => {
@@ -202,6 +202,13 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const rightAxisMax = maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
 
     const option: echarts.EChartsOption = {
+      grid: {
+        top: '15%',
+        left: '2%',
+        right: '4%',
+        bottom: '20%',
+        containLabel: true,
+      },
       tooltip: {
         trigger: 'axis',
         appendToBody: true,

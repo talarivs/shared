@@ -6,7 +6,7 @@
   flex-direction: column;
 }
 .tableheader {
-  font-size: 13px;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   background: black !important;
   color: white !important;
   position: sticky;
@@ -18,7 +18,7 @@
 }
 .tablebody
 {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   font-weight: 400;
 
 }
@@ -63,7 +63,7 @@
 }
 
 ::ng-deep .mat-mdc-header-cell {
-  font-size: 12px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: 600;
   padding: 4px 6px;
   text-align: center;
@@ -75,7 +75,7 @@
 
 /* Body cells */
 ::ng-deep .mat-mdc-cell {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   padding: 4px 6px;
   white-space: normal;       // wrap to next line
   word-break: break-word;    // break long content
@@ -128,7 +128,7 @@
   justify-content: center;
   color: white;
   font-weight: 600;
-  font-size: 12px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
   padding: 6px 4px;
   border-right: 1px solid #444;
   min-height: 28px;

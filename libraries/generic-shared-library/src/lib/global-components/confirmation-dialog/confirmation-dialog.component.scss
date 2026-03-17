@@ -17,7 +17,7 @@
 
 .dialog-header h4 {
   margin: 0;
-  font-size: 20px;
+  font-size: calc(20px * var(--dvm-font-scale, 1));
   font-weight: 600;
   color: #222;
 }
@@ -34,14 +34,14 @@
 }
 
 ::ng-deep .mat-mdc-icon-button.close-button .mat-icon {
-  font-size: 20px; /* optional: adjust icon size */
+  font-size: calc(20px * var(--dvm-font-scale, 1));
 }
 
 
 /* Content */
 .dialog-content {
   padding: 10px 20px;
-  font-size: 15px;
+  font-size: calc(15px * var(--dvm-font-scale, 1));
   font-weight: 400;
   line-height: 1.6;
   color: #444;

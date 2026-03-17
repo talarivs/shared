@@ -18,5 +18,12 @@
   background-color: #ffffff;
 }
 .reset {
-  padding-top: 20px
+  padding-top: 20px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
+
+  mat-icon {
+    font-size: calc(24px * var(--dvm-font-scale, 1));
+    width: calc(24px * var(--dvm-font-scale, 1));
+    height: calc(24px * var(--dvm-font-scale, 1));
+  }
 }

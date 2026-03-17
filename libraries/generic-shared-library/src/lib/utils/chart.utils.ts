@@ -196,6 +196,25 @@ export function buildLegendConfig(seriesNames: string[], config: ChartConfig): L
 // ============ GRID UTILITIES ============
 
 /**
+ * Default ECharts grid config for responsive charts.
+ * Uses percentage-based values with containLabel so the chart
+ * adapts to any container size (compact no-scroll or full-scroll).
+ * Override individual properties via the optional parameter.
+ *
+ * Usage: `grid: getDefaultChartGrid()` or `grid: getDefaultChartGrid({ bottom: '20%' })`
+ */
+export function getDefaultChartGrid(overrides?: Partial<GridConfig>): GridConfig {
+  return {
+    top: '10%',
+    left: '2%',
+    right: '4%',
+    bottom: '15%',
+    containLabel: true,
+    ...overrides,
+  };
+}
+
+/**
  * Build grid configuration based on legend position
  */
 export function buildGridConfig(
