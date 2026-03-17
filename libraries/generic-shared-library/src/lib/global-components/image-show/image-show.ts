@@ -12,6 +12,9 @@ export class ImageShow implements OnInit {
   @Input() data: any;
   imageSrc = '';
 
+
+
+
   get titleText(): string {
     return String(this.data?.title ?? this.data?.text ?? '').trim();
   }
@@ -22,6 +25,7 @@ export class ImageShow implements OnInit {
 
   ngOnInit(): void {
     this.imageSrc = this.resolveImagePath();
+
     console.log("data in image json", this.data);
   }
 
@@ -60,31 +64,61 @@ export class ImageShow implements OnInit {
     return String(this.data?.alt ?? this.data?.title ?? 'image').trim();
   }
 
-  /** True when the widget has structured content defined in the JSON */
-  get hasContent(): boolean {
-    return !!(this.data?.content);
+  /**
+   * Determine whether the image should be shown.  callers can set
+   * `showImage: false` to suppress it even if an imagePath exists.
+   */
+  get showImage(): boolean {
+    if (!this.imageSrc) {
+      return false;
+    }
+    if (this.data?.showImage === false) {
+      return false;
+    }
+    return true;
   }
 
-  get contentSections(): any[] {
-    return this.data?.content?.leftSections ?? [];
+  /**
+   * HTML string provided by the config.  if present we render it directly
+   * with innerHTML and skip the JSON renderer.
+   */
+  get htmlContent(): string {
+    return String(this.data?.html ?? '').trim();
   }
 
-  get contentTables(): any[] {
-    return this.data?.content?.tables ?? [];
+  /**
+   * custom text/HTML that should occupy the 'image' region when no image is
+   * shown. useful for placing a title or formatted description in place of the
+   * picture.
+   */
+  get imageText(): string {
+    return String(this.data?.imageText ?? '').trim();
   }
 
-  /** Returns true when an item (in a section) has a bold prefix */
-  isBoldItem(item: any): boolean {
-    return typeof item === 'object' && !!item.bold;
+  /**
+   * text or JSON provided by the dashboard config.  objects are formatted
+   * for readability.  only used when htmlContent is empty.
+   */
+  get jsonText(): string {
+    const val = this.data?.text;
+    if (val == null) {
+      return '';
+    }
+    if (typeof val === 'string') {
+      return val.trim();
+    }
+    try {
+      return JSON.stringify(val, null, 2);
+    } catch {
+      return String(val);
+    }
   }
 
-  /** Returns true when an item is a plain text-only object (no bold, just linebreak text) */
-  isTextItem(item: any): boolean {
-    return typeof item === 'object' && !item.bold && !!item.text;
+  get content(): any {
+    return this.data?.content;
   }
 
-  /** For backwards compatibility: also show if imagePath points to aa images */
-  get isAssumptionApproach(): boolean {
-    return this.imageSrc != null && (this.imageSrc.includes('aa.png') || this.imageSrc.includes('aa2.png') || this.imageSrc.includes('aa3.png'));
+  isComplexItem(item: any): boolean {
+    return item && typeof item === 'object' && item.bold != null;
   }
 }

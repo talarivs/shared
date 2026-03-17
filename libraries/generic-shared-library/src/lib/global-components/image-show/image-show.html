@@ -4,398 +4,58 @@
     <p class="image-show-body" *ngIf="bodyText">{{ bodyText }}</p>
   </div>
 
-  <!-- JSON-driven content path: data.content present in the JSON -->
-  <ng-container *ngIf="hasContent; else legacyContent">
-    <div class="aa-view-container">
-      <!-- Left: text sections -->
-      <div class="aa-view-left">
-        <div *ngFor="let section of contentSections">
-          <div class="aa-view-heading">{{ section.heading }}</div>
-          <!-- Sections with a paragraph instead of list items -->
-          <p class="aa-view-p" *ngIf="section.paragraph">{{ section.paragraph }}</p>
-          <!-- Sections with list items -->
-          <ul class="aa-view-list" *ngIf="section.items && section.items.length">
-            <li class="aa-view-list-item" *ngFor="let item of section.items">
-              <!-- Bold-only item -->
-              <ng-container *ngIf="isBoldItem(item) && !item.text">
-                <b>{{ item.bold }}</b>
-              </ng-container>
-              <!-- Bold prefix + normal text -->
-              <ng-container *ngIf="isBoldItem(item) && item.text">
-                <b>{{ item.bold }}</b>{{ item.text }}
-              </ng-container>
-              <!-- Text-only object (may contain \n for line breaks) -->
-              <ng-container *ngIf="isTextItem(item)">
-                {{ item.text }}
-              </ng-container>
-              <!-- Plain string -->
-              <ng-container *ngIf="!isBoldItem(item) && !isTextItem(item)">
-                {{ item }}
-              </ng-container>
-            </li>
-          </ul>
-        </div>
-      </div>
+  <div *ngIf="showImage; else imagePlaceholder">
+    <img class="image-show-img" [src]="imageSrc" [alt]="altText" />
+  </div>
 
-      <!-- Right: tables -->
-      <div class="aa-view-right">
-        <ng-container *ngFor="let table of contentTables; let i = index">
-          <table [class]="i === 0 ? 'aa-view-table' : 'aa-view-table bottom-table'">
-            <thead>
-              <tr class="aa-view-table-header-row">
-                <th *ngFor="let header of table.headers; let hi = index"
-                  [class]="hi === 0 ? 'aa-view-table-th-left' : 'aa-view-table-th'">
-                  {{ header }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let row of table.rows">
-                <td *ngFor="let cell of row; let ci = index"
-                  [class]="ci === 0 ? (i === 0 ? 'aa-view-table-td-left top-distributor' : 'aa-view-table-td bottom-distributor') : 'aa-view-table-td'">
-                  {{ cell }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ng-container>
+  <ng-template #imagePlaceholder>
+    <!-- if an image is missing, show text/html in its place -->
+    <div *ngIf="imageText" class="image-show-img-alt" [innerHTML]="imageText"></div>
+  </ng-template>
+
+  <!-- render HTML when available underneath -->
+  <div *ngIf="htmlContent; else renderJson" class="image-show-html" [innerHTML]="htmlContent"></div>
+
+  <!-- show JSON/text content beneath the image only if no htmlContent -->
+  <ng-template #renderJson>
+    <div *ngIf="content; else simpleJson" class="image-show-content">
+      <div class="row">
+        <div class="col-lg-6 left-column">
+          <div *ngFor="let section of content.leftSections" class="content-section">
+            <h5 *ngIf="section.heading" class="section-heading">{{ section.heading }}</h5>
+            <p *ngIf="section.paragraph" class="section-paragraph">{{ section.paragraph }}</p>
+            <ul *ngIf="section.items" class="section-list">
+              <li *ngFor="let item of section.items">
+                <ng-container *ngIf="isComplexItem(item); else plainItem">
+                  <strong>{{ item.bold }}</strong> <span *ngIf="item.text">{{ item.text }}</span>
+                </ng-container>
+                <ng-template #plainItem>
+                  {{ item.text || item }}
+                </ng-template>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-lg-6 right-column">
+          <div *ngFor="let table of content.tables" class="table-container mb-4">
+            <table class="styled-table shadow-sm">
+              <thead>
+                <tr>
+                  <th *ngFor="let header of table.headers">{{ header }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of table.rows">
+                  <td *ngFor="let cell of row">{{ cell }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
-  </ng-container>
-
-  <!-- Legacy/fallback: hardcoded Assumption & Approach from imagePath detection -->
-  <ng-template #legacyContent>
-    <ng-container *ngIf="isAssumptionApproach; else defaultImage">
-      <div class="aa-view-container">
-        <div class="aa-view-left">
-          <div>
-            <div class="aa-view-heading">Data Sets &amp; Sources for Analysis:</div>
-            <ul class="aa-view-list">
-              <li class="aa-view-list-item">Global HHP &amp; CPG Gross Sales from MSBI NRP Data: January 2019 to April
-                2025</li>
-              <li class="aa-view-list-item">Global HHP Standard Cost (As proxy for DBU out sales in DN terms) from DSA:
-                January 2019 to April 2025</li>
-              <li class="aa-view-list-item">MRC Rebuild Volume - 'NRP Marketing BI' Dashboard &amp; MRC $/Rebuild -
-                'Rebuilds $ value'<br>shared by Amey Purohit's Team: January 2019 to January 2025</li>
-            </ul>
-          </div>
-          <div>
-            <div class="aa-view-heading">Segment Allocation Process:</div>
-            <ul class="aa-view-list">
-              <li class="aa-view-list-item"><b>NRP out sales mainly flow through 3 Channels: DBU, Joint Ventures and
-                  Independent Distributors</b></li>
-              <li class="aa-view-list-item"><b>DBU:</b> SIM Advisory has segmented the Top 1000 (Q1 2019-August 2024)
-                DBU Customers into relevant segments; These customers sales contribute to 90% of DBU sales</li>
-              <li class="aa-view-list-item"><b>JV's &amp; Independent:</b> The adjacent table depicts the percentages
-                used to allocate the sales from major JVs and Independent Distributors; These values are obtained from
-                FOCUS segment allocation process documents shared by Pranab Saran &amp; incorporate the inputs from
-                various Cummins regional teams</li>
-              <li class="aa-view-list-item"><b>MRC's:</b> Except for North America &amp; Australia, the available
-                segments for respective MRCs are used for the segment allocation process</li>
-            </ul>
-          </div>
-          <div>
-            <div class="aa-view-heading">For North America:</div>
-            <ul class="aa-view-list">
-              <li class="aa-view-list-item">2019 sales are segmented in proportions of the 2023 sales obtained from
-                planned production quantity file named 'CSSNA MRC Production Forecast'</li>
-              <li class="aa-view-list-item">2020 &ndash; 22 sales are segmented using the rebuild obtained from planned
-                production quantity file named 'CSSNA MRC Production Forecast'</li>
-            </ul>
-          </div>
-          <div>
-            <div class="aa-view-heading">For Australia:</div>
-            <p class="aa-view-p">The MRC sales are segmented into Mining and Power Gen using 90:10 split</p>
-          </div>
-          <div>
-            <div class="aa-view-heading">Please Note:</div>
-            <ul class="aa-view-list">
-              <li class="aa-view-list-item">All NRP Out QSV 91 &amp; CPG sales are segmented under Power Gen</li>
-              <li class="aa-view-list-item">A handful of JV and Independent Distributors, except the one's mentioned in
-                the adjacent table, were further segmented manually by the SIM team and used in the analysis</li>
-              <li class="aa-view-list-item">Sales falling under Others, Parts Reseller, Industrial, On Highway &amp;
-                Intercompany are distributed to the top 6 segments in proportion of their contribution to the Total
-                Sales</li>
-              <li class="aa-view-list-item">K/QSK shared sales are considered under QSK; 19/38/50 shared sales are
-                distributed proportionally into their respective displacement level sales</li>
-              <li class="aa-view-list-item">Sales for QST 30 in Arabia are mapped into Power Gen only</li>
-              <li class="aa-view-list-item">50L sales for Oil &amp; Gas in Russia are mapped to mining</li>
-              <li class="aa-view-list-item">From April 2024, for Africa, Middle East and Central Asia, we have been
-                using the percentage split provided by "Marco". Construction was allocated to Mining, while the
-                remaining portion of sales divided between Oil &amp; Gas and Defense</li>
-              <li class="aa-view-list-item">From July 2024, we are using the percentage split provided by "Ethan" for
-                NESEA JVs and Independent Distributors:<br>Hardaya Equipment, Jakson International, PT.Cipta Andalan
-                Teknindo, TPL Singapore, Trade Promoters Pvt Ltd, Cummins Dksh (Singapore), Cummins Dksh (Vietnam) and
-                Cummins Dksh(Thailand)</li>
-              <li class="aa-view-list-item">From February 2025, we are using the percentage split provided by "Ethan"
-                for NESEA JVs:<br>Cummins Dksh (Singapore) and Cummins Dksh(Thailand)</li>
-            </ul>
-          </div>
-        </div>
-        <div class="aa-view-right">
-          <table class="aa-view-table">
-            <thead>
-              <tr class="aa-view-table-header-row">
-                <th class="aa-view-table-th-left">Top JV and Independent Distributors</th>
-                <th class="aa-view-table-th">Mining</th>
-                <th class="aa-view-table-th">PowerGen</th>
-                <th class="aa-view-table-th">Marine</th>
-                <th class="aa-view-table-th">Oil &amp; Gas</th>
-                <th class="aa-view-table-th">Rail</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">DISTRIBUIDORA CUMMINS CHILE SA</td>
-                <td class="aa-view-table-td">85%</td>
-                <td class="aa-view-table-td">12%</td>
-                <td class="aa-view-table-td">3%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">DISTRIBUIDORA CUMMINS PERU SAC</td>
-                <td class="aa-view-table-td">90%</td>
-                <td class="aa-view-table-td">10%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">"TRADE HOUSE KAMSS" LTD</td>
-                <td class="aa-view-table-td">75%</td>
-                <td class="aa-view-table-td">25%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">DISTRIBUIDORA CUMMINS MINAS LTDA</td>
-                <td class="aa-view-table-td">80%</td>
-                <td class="aa-view-table-td">20%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">CUMMINS FRANCE SA</td>
-                <td class="aa-view-table-td">33%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">67%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">CUMMINS SAUDI ARABIA W.L.L.</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">88%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">7%</td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">CUMMINS ARABIA FZCO</td>
-                <td class="aa-view-table-td">6.5%</td>
-                <td class="aa-view-table-td">58.0%</td>
-                <td class="aa-view-table-td">35.5%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">KAMMS-SERIVCE</td>
-                <td class="aa-view-table-td">75%</td>
-                <td class="aa-view-table-td">25%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">HARDAYA EQUIPMENT PTE LTD</td>
-                <td class="aa-view-table-td">90%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">JAKSON INTERNATIONAL LTD</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">85%</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">PT ALTRAK</td>
-                <td class="aa-view-table-td">70%</td>
-                <td class="aa-view-table-td">17%</td>
-                <td class="aa-view-table-td">13%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">PT. CIPTA ANDALAN TEKNINDO</td>
-                <td class="aa-view-table-td">90%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">TPL SINGAPORE PTE LTD</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">100%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">TRADE PROMOTERS PVT LTD</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">90%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">10%</td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">CUMMINS DKSH (VIETNAM) LLC</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td">25%</td>
-                <td class="aa-view-table-td">60%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">CUMMINS DKSH(THAILAND)LIMITED</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">20%</td>
-                <td class="aa-view-table-td">30%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">40%</td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td-left top-distributor">CUMMINS DKSH (SINGAPORE) PTE</td>
-                <td class="aa-view-table-td">85%</td>
-                <td class="aa-view-table-td">10%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-            </tbody>
-          </table>
-          <table class="aa-view-table bottom-table">
-            <thead>
-              <tr class="aa-view-table-header-row">
-                <th class="aa-view-table-th">For Remaining JVs and Ind</th>
-                <th class="aa-view-table-th">Mining</th>
-                <th class="aa-view-table-th">PowerGen</th>
-                <th class="aa-view-table-th">Marine</th>
-                <th class="aa-view-table-th">Oil &amp; Gas</th>
-                <th class="aa-view-table-th">Rail</th>
-                <th class="aa-view-table-th">Defense</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">NORTH AMERICA</td>
-                <td class="aa-view-table-td">10%</td>
-                <td class="aa-view-table-td">55%</td>
-                <td class="aa-view-table-td">10%</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">10%</td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">EUROPE</td>
-                <td class="aa-view-table-td">11%</td>
-                <td class="aa-view-table-td">56%</td>
-                <td class="aa-view-table-td">22%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">11%</td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">SOUTH PACIFIC</td>
-                <td class="aa-view-table-td">18%</td>
-                <td class="aa-view-table-td">71%</td>
-                <td class="aa-view-table-td">12%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">LATIN AMERICA</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">50%</td>
-                <td class="aa-view-table-td">50%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">INDIA</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">70%</td>
-                <td class="aa-view-table-td">10%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">20%</td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">NESEA</td>
-                <td class="aa-view-table-td">44%</td>
-                <td class="aa-view-table-td">32%</td>
-                <td class="aa-view-table-td">22%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">2%</td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">AFRICA</td>
-                <td class="aa-view-table-td">75%</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">3%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">3%</td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">MIDDLE EAST</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td">60%</td>
-                <td class="aa-view-table-td">20%</td>
-                <td class="aa-view-table-td">3%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">3%</td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">CIS</td>
-                <td class="aa-view-table-td">80%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td">5%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td">5%</td>
-              </tr>
-              <tr>
-                <td class="aa-view-table-td bottom-distributor">CHINA</td>
-                <td class="aa-view-table-td">50%</td>
-                <td class="aa-view-table-td">20%</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td">15%</td>
-                <td class="aa-view-table-td"></td>
-                <td class="aa-view-table-td"></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </ng-container>
-
-    <ng-template #defaultImage>
-      <div *ngIf="imageSrc; else noImage">
-        <img class="image-show-img" [src]="imageSrc" [alt]="altText" />
-      </div>
+    <ng-template #simpleJson>
+      <pre class="image-show-json" *ngIf="jsonText">{{ jsonText }}</pre>
     </ng-template>
   </ng-template>
 </div>

@@ -1,9 +1,10 @@
 <div class="dropdown container-fluid">
   <form [formGroup]="filterForm">
-    <div class="row flex justify-between">
+    <div class="row flex">
       @for(item of filters; track $index){
       <div
-        [ngClass]="item?.colClass || (item?.type === 'multiselect-toggle' ? 'col' : (item?.key === 'insights' ? 'col-auto ms-auto d-flex align-items-center' : 'col-auto'))">
+        [ngClass]="item?.colClass || (item?.type === 'multiselect-toggle' ? 'col' : (item?.key === 'insights' ? 'col-auto d-flex align-items-start' : 'col-auto'))"
+        [style.margin-top]="item?.key === 'insights' ? '24px' : '0'">
         @switch (item?.type) {
         @case ('multiselect-toggle') {
         <multiselect-toggle [data]="item" [optionsMap]="options"></multiselect-toggle>
@@ -36,9 +37,9 @@
       </div>
       }
 
-      <div class="col-auto mt-3" *ngIf="showResetButton && !hasInsightsButton">
+      <div class="col-auto" *ngIf="showResetButton && !hasInsightsButton">
         <div (click)="resetButton()" class="reset d-flex align-items-center"
-          style="cursor: pointer; margin-left: 40vw; margin-top: -114px;">
+          style="cursor: pointer; margin-top: 24px;">
           <mat-icon class="material-symbols-outlined me-1">filter_alt</mat-icon>
           <span></span>
         </div>

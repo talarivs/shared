@@ -36,7 +36,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
   protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
-    
+
     if (!chartDom) {
       console.error('ECharts: Element not found with ID', this.data.widgetId);
       return;
@@ -122,7 +122,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();
-    
+
     // Crucial: Call resize once after data is set
     setTimeout(() => this.myChart.resize(), 50);
   }

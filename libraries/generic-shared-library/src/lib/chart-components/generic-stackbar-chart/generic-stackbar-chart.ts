@@ -223,7 +223,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const categoryFields: string[] = this.data?.categoryFields || ['quarter', 'year']; // Fields to combine for category
     const categoryDelimiter: string = this.data?.categoryDelimiter ?? ' '; // Delimiter between category fields
     const valueField: string = this.data?.valueField || 'value'; // Field containing the value
-    
+
     // Line series configuration (optional)
     const lineSeriesDataKey = this.data?.lineSeriesDataKey;
     const lineSeriesKey = this.data?.lineSeriesKey;
@@ -300,9 +300,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             emphasis: { focus: 'series' },
             data: Array.isArray(rawData)
               ? rawData.map((d: any) => ({
-                  ...d,
-                  value: d?.[valueField] ?? 0,
-                }))
+                ...d,
+                value: d?.[valueField] ?? 0,
+              }))
               : [],
           };
         });
@@ -556,7 +556,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       ...sortedSeriesData.map((s) => s.name),
       ...lineSeriesData.map((s) => s.name),
     ];
-    
+
     const legendConfig: any = {
       show: showLegend,
       data: allSeriesNames.reverse(),
@@ -576,33 +576,33 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     const yearAxisOffset = Number(config.yearAxisOffset ?? 22);
     const xAxisConfig = this.enableQuarterYearAxis
       ? ([
-          {
-            type: 'category',
-            data: this.xAxisQuarters,
-            triggerEvent: true,
-            axisLabel: { clickable: true },
-            axisTick: { alignWithLabel: true },
-          },
-          {
-            type: 'category',
-            data: this.xAxisYears,
-            position: 'bottom',
-            offset: yearAxisOffset,
-            triggerEvent: true,
-            axisLabel: {
-              clickable: true,
-              interval: 0,
-            },
-            axisTick: { show: false },
-            axisLine: { show: true },
-          },
-        ] as any)
-      : ({
+        {
           type: 'category',
-          data: categories,
+          data: this.xAxisQuarters,
           triggerEvent: true,
           axisLabel: { clickable: true },
-        } as any);
+          axisTick: { alignWithLabel: true },
+        },
+        {
+          type: 'category',
+          data: this.xAxisYears,
+          position: 'bottom',
+          offset: yearAxisOffset,
+          triggerEvent: true,
+          axisLabel: {
+            clickable: true,
+            interval: 0,
+          },
+          axisTick: { show: false },
+          axisLine: { show: true },
+        },
+      ] as any)
+      : ({
+        type: 'category',
+        data: categories,
+        triggerEvent: true,
+        axisLabel: { clickable: true },
+      } as any);
 
     const option: any = {
       tooltip: {
@@ -646,42 +646,16 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         left: '3%',
         right: lineSeriesData.length > 0 ? '8%' : '4%', // Add more right margin for secondary Y-axis
         top: legendPosition === 'top' && showLegend ? '12%' : '5%',
-        bottom: this.enableQuarterYearAxis ? (yearAxisOffset + 10) : '3%',
+        bottom: this.enableQuarterYearAxis ? (config.gridBottom ?? 0) : (config.gridBottom ?? 0),
         containLabel: true,
       },
       xAxis: xAxisConfig,
-      yAxis: lineSeriesData.length > 0 
+      yAxis: lineSeriesData.length > 0
         ? [
-            {
-              type: 'value',
-              name: 'Sales',
-              position: 'left',
-              splitLine: {
-                show: false,
-              },
-              axisLabel: {
-                show: showYAxisLabels,
-                formatter: stackType === 'percentage' ? '{value}%' : undefined,
-              },
-              ...(stackType === 'percentage' ? { max: 100 } : {}),
-            },
-            {
-              type: 'value',
-              name: 'Gross Margin %',
-              position: 'right',
-              splitLine: {
-                show: false,
-              },
-              axisLabel: {
-                show: true,
-                formatter: '{value}%',
-              },
-              min: config.rightAxisMin ?? 40,
-              max: 100,
-            },
-          ]
-        : {
+          {
             type: 'value',
+            name: 'Sales',
+            position: 'left',
             splitLine: {
               show: false,
             },
@@ -691,6 +665,32 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             },
             ...(stackType === 'percentage' ? { max: 100 } : {}),
           },
+          {
+            type: 'value',
+            name: 'Gross Margin %',
+            position: 'right',
+            splitLine: {
+              show: false,
+            },
+            axisLabel: {
+              show: true,
+              formatter: '{value}%',
+            },
+            min: config.rightAxisMin ?? 40,
+            max: 100,
+          },
+        ]
+        : {
+          type: 'value',
+          splitLine: {
+            show: false,
+          },
+          axisLabel: {
+            show: showYAxisLabels,
+            formatter: stackType === 'percentage' ? '{value}%' : undefined,
+          },
+          ...(stackType === 'percentage' ? { max: 100 } : {}),
+        },
       series: allSeries,
     };
 
@@ -918,8 +918,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         nextYears.length === 0
           ? []
           : this.allCategories.filter((c: string) =>
-              nextYears.includes(this.extractYearFromCategory(c)),
-            );
+            nextYears.includes(this.extractYearFromCategory(c)),
+          );
 
       // clear legend selection when selecting categories (same as parent behavior)
       this.currentlySelectedIndices = [];
@@ -965,8 +965,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         nextYears.length === 0
           ? []
           : this.allCategories.filter((c: string) =>
-              nextYears.includes(this.extractYearFromCategory(c)),
-            );
+            nextYears.includes(this.extractYearFromCategory(c)),
+          );
 
       this.currentlySelectedIndices = [];
       this.selectLegendsByIndices([]);
@@ -1177,13 +1177,13 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
           const cloned = legendListener
             ? {
-                ...this.data,
-                filterListener: legendListener,
-                ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-              }
+              ...this.data,
+              filterListener: legendListener,
+              ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+            }
             : this.data;
           this.chartFilterHandler.updateFilterSelection(cloned, []);
-        } catch (e) {}
+        } catch (e) { }
       } else {
         this.selectLegendsByIndices(this.currentlySelectedIndices);
         this.broadcastLegendSync(this.currentlySelectedIndices);
@@ -1192,17 +1192,17 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
           const cloned = legendListener
             ? {
-                ...this.data,
-                filterListener: legendListener,
-                ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-              }
+              ...this.data,
+              filterListener: legendListener,
+              ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+            }
             : this.data;
           const names = this.currentlySelectedIndices.map((i) => this.allSeriesNames[i]);
           this.chartFilterHandler.updateFilterSelection(
             cloned,
             names.length === 1 ? names[0] : names,
           );
-        } catch (e) {}
+        } catch (e) { }
       }
 
       this.isInternalLegendChange = false;
@@ -1226,13 +1226,13 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
         const cloned = legendListener
           ? {
-              ...this.data,
-              filterListener: legendListener,
-              ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-            }
+            ...this.data,
+            filterListener: legendListener,
+            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+          }
           : this.data;
         this.chartFilterHandler.updateFilterSelection(cloned, []);
-      } catch (e) {}
+      } catch (e) { }
       this.isInternalLegendChange = false;
       return;
     }
@@ -1247,14 +1247,14 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
       const cloned = legendListener
         ? {
-            ...this.data,
-            filterListener: legendListener,
-            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-          }
+          ...this.data,
+          filterListener: legendListener,
+          ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+        }
         : this.data;
       const name = this.allSeriesNames[clickedIndex];
       this.chartFilterHandler.updateFilterSelection(cloned, name);
-    } catch (e) {}
+    } catch (e) { }
 
     this.isInternalLegendChange = false;
   }

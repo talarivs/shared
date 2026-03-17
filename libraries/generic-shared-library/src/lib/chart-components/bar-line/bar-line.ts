@@ -390,8 +390,8 @@ export class BarLine implements AfterViewInit, OnDestroy {
               interval: 0,
               rotate: 0,
               fontSize: 11,
-              color: '#374151',
-              fontWeight: 600,
+              color: config.yearLabelColor || '#374151',
+              fontWeight: config.yearLabelFontWeight || 600,
             },
           },
         ]

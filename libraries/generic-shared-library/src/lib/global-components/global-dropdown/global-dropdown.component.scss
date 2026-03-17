@@ -1,8 +1,7 @@
 .filter-container {
   display: flex;
   flex-direction: column;
-  margin: 0 0px 0px 0;
-  // min-width: 230px;
+  width: fit-content;
 }
 
 .search-wrapper {
@@ -29,17 +28,22 @@
 }
 
 .filter-label {
+  display: block;
   font-size: 16px;
   font-weight: 600;
-  margin-bottom: 2px;
-  padding-left: 4px;
-  text-align: center;
-  padding-bottom: 4px;
+  line-height: 1;
+  margin: 0 0 4px 2px;
+  padding: 0;
+  text-align: left;
 }
 
 ::ng-deep .ng-select {
   min-width: var(--dropdown-width, 230px) !important;
   width: var(--dropdown-width, 230px) !important;
+  height: var(--dropdown-height, 26px) !important;
+  min-height: var(--dropdown-height, 26px) !important;
+  margin: 0 !important;
+  display: block;
 }
 
 // ::ng-deep .ng-select .ng-select-container {
@@ -53,17 +57,20 @@
 }
 
 ::ng-deep .ng-select-container {
-  display: flex;
-  align-items: center;
+  display: flex !important;
+  align-items: center !important;
   flex-wrap: nowrap;
-  width: 180px;
-  height: var(--dropdown-height, 15px);
-  min-height: var(--dropdown-height, 15px);
+  width: 100% !important;
+  height: var(--dropdown-height, 26px) !important;
+  min-height: var(--dropdown-height, 26px) !important;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   padding-right: 40px;
   box-sizing: border-box;
+  margin: 0 !important;
+  border: 1px solid #ccc !important;
+  border-radius: 0 !important;
 }
 
 .searchInput {
