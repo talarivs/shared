@@ -38,7 +38,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        this.renderChart(this.extractChartData(res));
         this.addResizeListener();
       },
       error: () => {
@@ -77,7 +77,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          this.renderChart(res?.data);
+          this.renderChart(this.extractChartData(res));
           this.addResizeListener();
         },
         error: () => {
@@ -103,7 +103,34 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
   }
 
-  protected renderChart(chartData?: [{ name: string; value: number }]): void {
+  protected extractChartData(res: any): { name: string; value: number }[] | undefined {
+    const dataKey = this.data?.dataKey;
+    const categoryKey = this.data?.categoryKey;
+    const valueKey = this.data?.valueKey;
+
+    // New platform format: res[dataKey] is a flat array
+    if (dataKey && Array.isArray(res?.[dataKey])) {
+      const flatData = res[dataKey];
+      return flatData.map((item: any) => ({
+        name: String(item[categoryKey || 'name'] ?? ''),
+        value: Number(item[valueKey || 'value'] ?? 0),
+      }));
+    }
+
+    // Old format: res.data is array of { name, value }
+    if (Array.isArray(res?.data)) {
+      return res.data;
+    }
+
+    // Direct format: res itself is array
+    if (Array.isArray(res)) {
+      return res;
+    }
+
+    return undefined;
+  }
+
+  protected renderChart(chartData?: { name: string; value: number }[]): void {
     // Extract slice names for cross-filtering
     this.allSliceNames = (chartData || []).map((item) => item.name);
 

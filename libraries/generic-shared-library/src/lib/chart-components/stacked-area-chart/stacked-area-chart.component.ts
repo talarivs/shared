@@ -58,7 +58,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        this.renderChart(this.extractChartData(res));
         this.addResizeListener();
       },
       error: () => {
@@ -86,7 +86,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          this.renderChart(res?.data);
+          this.renderChart(this.extractChartData(res));
           this.addResizeListener();
         },
         error: () => {
@@ -110,6 +110,42 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+  }
+
+  protected extractChartData(res: any): { category: string[]; series: any[] } | undefined {
+    const dataKey = this.data?.dataKey;
+    const categoryKey = this.data?.categoryKey;
+    const seriesKey = this.data?.seriesKey;
+    const valueKey = this.data?.valueKey;
+
+    // New platform format: flat array → group into { category, series }
+    if (dataKey && Array.isArray(res?.[dataKey])) {
+      const flatData = res[dataKey];
+      const categories = [...new Set(flatData.map((item: any) => String(item[categoryKey] ?? '')))];
+      const seriesNames = [...new Set(flatData.map((item: any) => String(item[seriesKey] ?? '')))];
+
+      const series = seriesNames.map((name: string) => {
+        const values = categories.map((cat: string) => {
+          const match = flatData.find((item: any) => String(item[categoryKey]) === cat && String(item[seriesKey]) === name);
+          return match ? Number(match[valueKey] ?? 0) : 0;
+        });
+        return { name, type: 'line', stack: 'Total', areaStyle: {}, value: values };
+      });
+
+      return { category: categories as string[], series };
+    }
+
+    // Old format: res.data has { category, series }
+    if (res?.data?.category && res?.data?.series) {
+      return res.data;
+    }
+
+    // Direct format
+    if (res?.category && res?.series) {
+      return res;
+    }
+
+    return undefined;
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {

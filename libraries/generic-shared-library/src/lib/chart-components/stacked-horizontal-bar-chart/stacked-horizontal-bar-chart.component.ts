@@ -82,7 +82,7 @@ export class StackedHorizontalBarChartComponent
       )
       .subscribe({
         next: (res: any) => {
-          const chartData = res?.data || res;
+          const chartData = this.extractChartData(res);
           if (chartData) this.initChart(chartData);
         },
         error: () => { /* ignore for now */ }
@@ -93,7 +93,7 @@ export class StackedHorizontalBarChartComponent
       const initialFilters = (this.globalFilterService as any).getCurrentFilters ? (this.globalFilterService as any).getCurrentFilters() : undefined;
       this.loadAndRenderChart(initialFilters).pipe(takeUntil(this.unSubscribe$)).subscribe({
         next: (res: any) => {
-          const chartData = res?.data || res;
+          const chartData = this.extractChartData(res);
           if (chartData) this.initChart(chartData);
         },
         error: () => { /* ignore */ }
@@ -150,14 +150,30 @@ export class StackedHorizontalBarChartComponent
     return `${this.visibleHeight}px`;
   }
 
+  /**
+   * Extract chart data using dataKey from widget config (new platform structure),
+   * then fall back to legacy formats.
+   */
+  protected extractChartData(res: any): any {
+    const dataKey = this._data?.dataKey || this.data?.dataKey;
+    // New platform: unwrapped response has { [dataKey]: [...] }
+    if (dataKey && res?.[dataKey] !== undefined) {
+      return res;
+    }
+    // Legacy: res.data or direct res
+    if (res?.data) return res.data;
+    return res;
+  }
+
   initChart(data: any): void {
 
     if (!data) return;
     // If the API returned a wrapped payload with responseList -> data -> bar, map it to the
     // { categories: [], series: [{name, data[]}] } shape expected by the chart.
+    const dataKey = this._data?.dataKey || this.data?.dataKey;
     let barArray: any[] | undefined;
     try {
-      barArray = data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
+      barArray = (dataKey && Array.isArray(data?.[dataKey])) ? data[dataKey] : data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
     } catch (e) {
       barArray = undefined;
     }

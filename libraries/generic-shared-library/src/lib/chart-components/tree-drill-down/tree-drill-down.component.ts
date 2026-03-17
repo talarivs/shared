@@ -111,8 +111,8 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
   }
 
   private extractTree(res: any): void {
-    // Support { responseData: [...] } or direct array or single object
-    const key = this.data?.value || 'responseData';
+    // Support new platform format (dataKey), legacy format (value key), or direct array
+    const key = this.data?.dataKey || this.data?.value || 'responseData';
     const list: any[] = res?.[key] ?? (Array.isArray(res) ? res : [res]);
 
     if (!list?.length) {

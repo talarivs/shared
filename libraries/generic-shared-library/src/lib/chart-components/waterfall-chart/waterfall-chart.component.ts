@@ -46,7 +46,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     // Initial load
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
-        const chartData = res?.data;
+        const chartData = this.extractChartData(res);
 
         const isEmpty = !chartData || (Array.isArray(chartData) && chartData.length === 0);
 
@@ -94,7 +94,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          const chartData = res?.data;
+          const chartData = this.extractChartData(res);
 
           const isEmpty = !chartData || (Array.isArray(chartData) && chartData.length === 0);
 
@@ -134,6 +134,27 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+  }
+
+  protected extractChartData(res: any): { category: string[]; series: any[] } | undefined {
+    const dataKey = this.data?.dataKey;
+
+    // New platform format: res[dataKey] has { category, series }
+    if (dataKey && res?.[dataKey]?.category && res?.[dataKey]?.series) {
+      return res[dataKey];
+    }
+
+    // Old format: res.data has { category, series }
+    if (res?.data?.category && res?.data?.series) {
+      return res.data;
+    }
+
+    // Direct format: res itself has { category, series }
+    if (res?.category && res?.series) {
+      return res;
+    }
+
+    return undefined;
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {

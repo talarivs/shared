@@ -37,7 +37,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        this.renderChart(this.extractChartData(res));
         this.addResizeListener();
       },
       error: () => {
@@ -75,7 +75,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          this.renderChart(res?.data);
+          this.renderChart(this.extractChartData(res));
           this.addResizeListener();
         },
         error: () => {
@@ -99,6 +99,32 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+  }
+
+  protected extractChartData(res: any): { category: string[]; value: number[] } | undefined {
+    const dataKey = this.data?.dataKey;
+    const categoryKey = this.data?.categoryKey;
+    const valueKey = this.data?.valueKey;
+
+    // New platform format: res[dataKey] is a flat array → transform using categoryKey/valueKey
+    if (dataKey && Array.isArray(res?.[dataKey])) {
+      const flatData = res[dataKey];
+      const categories = flatData.map((item: any) => String(item[categoryKey] ?? ''));
+      const values = flatData.map((item: any) => Number(item[valueKey] ?? 0));
+      return { category: categories, value: values };
+    }
+
+    // Old format: res.data has { category, value }
+    if (res?.data?.category && res?.data?.value) {
+      return res.data;
+    }
+
+    // Direct format: res itself has { category, value }
+    if (res?.category && res?.value) {
+      return res;
+    }
+
+    return undefined;
   }
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {

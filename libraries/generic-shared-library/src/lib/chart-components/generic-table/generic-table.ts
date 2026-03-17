@@ -792,8 +792,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.pageSize = this.data.pageSize;
     }
 
+    // New platform format: res[dataKey] is the table rows array
+    const dataKey = this.data?.dataKey;
+    if (dataKey && Array.isArray(res?.[dataKey])) {
+      tableData = res[dataKey];
+    }
     // Handle new nested structure with pivoting
-    if (res?.customer) {
+    else if (res?.customer) {
       const map = new Map<string, any>();
 
       res.customer.forEach((item: any) => {

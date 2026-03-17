@@ -36,7 +36,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        this.renderChart(this.extractChartData(res));
         this.addResizeListener();
       },
       error: () => {
@@ -67,7 +67,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          this.renderChart(res?.data);
+          this.renderChart(this.extractChartData(res));
           this.addResizeListener();
         },
         error: () => {
@@ -91,6 +91,27 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+  }
+
+  protected extractChartData(res: any): { points: any[] } | undefined {
+    const dataKey = this.data?.dataKey;
+
+    // New platform format: res[dataKey] is the points array directly
+    if (dataKey && Array.isArray(res?.[dataKey])) {
+      return { points: res[dataKey] };
+    }
+
+    // Old format: res.data has { points }
+    if (res?.data?.points) {
+      return res.data;
+    }
+
+    // Direct format: res itself has { points }
+    if (res?.points) {
+      return res;
+    }
+
+    return undefined;
   }
 
   protected renderChart(chartData?: { points: any[] }): void {
