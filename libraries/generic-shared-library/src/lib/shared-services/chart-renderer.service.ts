@@ -132,6 +132,16 @@ export class ChartRendererService {
             case 'multiselect-toggle':
                 component = MultiselectToggle;
                 break;
+            case 'multi-level-comparison-chart':
+                component = MultiLevelComparisonChartComponent;
+                break;
+            case 'clustered-bar-chart': 
+                component = ClusteredBarComponent;
+                break;
+            case 'stacked-100-bar-chart':
+                component = Stacked100BarComponent;
+                break;
+
                 
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
