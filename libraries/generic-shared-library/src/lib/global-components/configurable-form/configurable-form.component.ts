@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ConfigService } from '../../shared-services/config.service';
 
 type FormFieldOption = string | { label: string; value: string };
@@ -51,7 +52,7 @@ interface ConfigurableFormConfig {
 @Component({
   selector: 'app-configurable-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, MatSnackBarModule],
   templateUrl: './configurable-form.component.html',
   styleUrl: './configurable-form.component.scss',
 })
@@ -73,7 +74,11 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
   submitSuccess = false;
   submitError = false;
 
-  constructor(private configService: ConfigService, private router: Router) {}
+  constructor(
+    private configService: ConfigService,
+    private router: Router,
+    private snackBar: MatSnackBar
+  ) { }
 
   ngOnInit(): void {
     this.initializeForm();
@@ -143,6 +148,14 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
           this.isSubmitting = false;
           this.submitSuccess = true;
           this.submitted.emit(formValues);
+
+          this.snackBar.open('New Customer Onboarded successfully!', 'Close', {
+            duration: 4000,
+            horizontalPosition: 'center',
+            verticalPosition: 'bottom',
+            panelClass: ['large-snackbar']
+          });
+
           // Navigate to the configured route after a successful submit
           const navigateTo = (this.data as any)?.submitNavigateTo;
           if (navigateTo) {

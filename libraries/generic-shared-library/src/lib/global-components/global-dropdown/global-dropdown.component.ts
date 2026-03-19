@@ -137,11 +137,15 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data.key;
-      this.globalFilterService.updateFilterSelection(
-        this.data.key,
-        valueToEmit,
-        this.data?.isQueryParam,
-      );
+      if (!this.selected || this.selected.length === 0) {
+        this.globalFilterService.resetFilterSelection(this.data.key, this.data?.isQueryParam);
+      } else {
+        this.globalFilterService.updateFilterSelection(
+          this.data.key,
+          valueToEmit,
+          this.data?.isQueryParam,
+        );
+      }
     }
 
     this.filterChanged.emit(valueToEmit);
@@ -160,11 +164,15 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data?.key;
-      this.globalFilterService.updateFilterSelection(
-        this.data?.key,
-        valueToEmit,
-        this.data?.isQueryParam,
-      );
+      if (!this.selected || this.selected.length === 0) {
+        this.globalFilterService.resetFilterSelection(this.data.key, this.data?.isQueryParam);
+      } else {
+        this.globalFilterService.updateFilterSelection(
+          this.data?.key,
+          valueToEmit,
+          this.data?.isQueryParam,
+        );
+      }
     }
 
     this.filterChanged.emit(valueToEmit);
@@ -182,11 +190,15 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
         if (this.data?.key) {
           this.globalFilterService.activeFilter = this.data?.key;
-          this.globalFilterService.updateFilterSelection(
-            this.data.key,
-            valueToEmit,
-            this.data?.isQueryParam,
-          );
+          if (!this.selected || this.selected.length === 0) {
+            this.globalFilterService.resetFilterSelection(this.data.key, this.data?.isQueryParam);
+          } else {
+            this.globalFilterService.updateFilterSelection(
+              this.data.key,
+              valueToEmit,
+              this.data?.isQueryParam,
+            );
+          }
         }
 
         this.filterChanged.emit(valueToEmit);
