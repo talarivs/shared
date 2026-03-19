@@ -6,12 +6,14 @@ import {
   OnChanges,
   SimpleChanges,
   AfterViewInit,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 import * as echarts from 'echarts';
-import { Subject, takeUntil, switchMap } from 'rxjs';
+import { Subject, Subscription, takeUntil, switchMap } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -46,6 +48,8 @@ export class StackedHorizontalBarChartComponent
   get data(): any { return this._data; }
 
   chartInstance!: echarts.ECharts;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
   // Scroll / slice support (copied from stacked-100 implementation)
   protected allCategories: string[] = [];
@@ -73,6 +77,10 @@ export class StackedHorizontalBarChartComponent
     if (this.chartData) {
       this.initChart(this.chartData);
     }
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chartInstance?.resize();
+    });
 
     // Listen to global filter changes and load data
     this.globalFilterService.filter$
@@ -319,6 +327,7 @@ export class StackedHorizontalBarChartComponent
   ngOnDestroy(): void {
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
+    this.reflowSub?.unsubscribe();
     if (this.chartInstance) {
       this.chartInstance.dispose();
     }
