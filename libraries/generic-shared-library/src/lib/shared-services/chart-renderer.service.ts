@@ -31,9 +31,6 @@ import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.c
 import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
 import { StackedHorizontalBarChartComponent } from '@shared-lib/chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
 import { ComparisonBarChartComponent } from '../chart-components/comparison-bar-chart/comparison-bar-chart.component';
-import { MultiLevelComparisonChartComponent } from '@shared-lib/chart-components/multi-level-comparison-chart/multi-level-comparison-chart.component';
-import { ClusteredBarComponent } from '@shared-lib/chart-components/clustered-bar-chart/clustered-bar-chart.component';
-import { Stacked100BarComponent } from '@shared-lib/chart-components/stacked-barchart-hundred-percentage/stacked-barchart-hundred-percentage.component';
 
 @Injectable({
     providedIn: 'root'
@@ -132,17 +129,6 @@ export class ChartRendererService {
             case 'multiselect-toggle':
                 component = MultiselectToggle;
                 break;
-            case 'multi-level-comparison-chart':
-                component = MultiLevelComparisonChartComponent;
-                break;
-            case 'clustered-bar-chart': 
-                component = ClusteredBarComponent;
-                break;
-            case 'stacked-100-bar-chart':
-                component = Stacked100BarComponent;
-                break;
-
-                
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
             case 'stack-bar-chart-generic':
