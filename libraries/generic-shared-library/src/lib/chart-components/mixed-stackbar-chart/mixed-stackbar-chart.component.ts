@@ -799,6 +799,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
           type: 'value',
           name: '',
           position: 'left',
+          triggerEvent: true,
           splitLine: { show: false },
             axisLabel: {
             formatter: (value: number) => {
@@ -810,6 +811,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
           type: 'value',
           name: this.data?.rightAxisLabel || '',
           position: 'right',
+          triggerEvent: true,
           splitLine: { show: false },
           axisLabel: {
             formatter: this.data?.rightAxisFormat || '{value}%',
