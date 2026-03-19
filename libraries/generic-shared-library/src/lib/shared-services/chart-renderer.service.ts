@@ -35,7 +35,7 @@ import { ImageShow } from '@shared-lib/global-components/image-show/image-show';
 
 import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
 import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
-import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
+// import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
 import { StackedHorizontalBarChartComponent } from '@shared-lib/chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
 import { ComparisonBarChartComponent } from '../chart-components/comparison-bar-chart/comparison-bar-chart.component';
 import { MultiLevelComparisonChartComponent } from '@shared-lib/chart-components/multi-level-comparison-chart/multi-level-comparison-chart.component';

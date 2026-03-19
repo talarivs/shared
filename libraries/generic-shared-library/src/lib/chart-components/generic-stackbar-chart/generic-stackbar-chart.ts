@@ -809,6 +809,11 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   //   const dataToPass = params.data && typeof params.data === 'object' ? params.data : params.name;
   //   this.chartFilterHandler.updateFilterSelection(this.data, dataToPass);
   // }
+
+  private extractYearFromCategory(cat: string): string {
+    const m = String(cat).match(/(19|20)\d{2}/);
+    return m ? m[0] : '';
+  }
   protected updateFilterSelection(params: any): void {
     if (!this.data?.filterKey) return;
 
@@ -914,9 +919,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   //   }
   // }
 
-  protected handleXAxisLabelClick(params: any): void {
-    // If double x-axis is OFF → single axis behavior
-    if (!this.data?.enableDoubleXAxis) {
+protected handleXAxisLabelClick(params: any): void {
+    // If dual axis is OFF → behave exactly like current (single axis)
+    if (!this.data?.chartConfig?.enableQuarterYearAxis) {
       const clickedCategory = params.value;
       this.applyCategorySelection(clickedCategory, params);
       return;
@@ -944,37 +949,33 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       const nativeEvent = params.event?.event || params.event;
       const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
 
-      // Currently selected groups (derived from selectedCategories via configurable regex)
-      const selectedGroups = Array.from(
+      // currently selected years (derived from selectedCategories)
+      const selectedYears = Array.from(
         new Set(
           (this.selectedCategories || [])
-            .map((c: string) => this.extractGroupFromCategory(c))
+            .map((c: string) => this.extractYearFromCategory(c))
             .filter(Boolean),
         ),
       );
 
-      // Toggle group selection based on isMultiSelect config
-      let nextGroups: string[];
-      if (this.data?.isMultiSelect) {
-        // Multiselect: toggle group in/out
-        nextGroups = selectedGroups.includes(clickedGroup)
-          ? selectedGroups.filter((g) => g !== clickedGroup)
-          : [...selectedGroups, clickedGroup];
+      let nextYears: string[];
+      if (ctrlPressed) {
+        nextYears = selectedYears.includes(clickedYear)
+          ? selectedYears.filter((y) => y !== clickedYear)
+          : [...selectedYears, clickedYear];
       } else {
-        // Single-select: toggle same group off, or replace
-        nextGroups = selectedGroups.length === 1 && selectedGroups[0] === clickedGroup
-          ? []
-          : [clickedGroup];
+        nextYears =
+          selectedYears.length === 1 && selectedYears[0] === clickedYear ? [] : [clickedYear];
       }
 
       const nextCategories =
-        nextGroups.length === 0
+        nextYears.length === 0
           ? []
           : this.allCategories.filter((c: string) =>
-            nextYears.includes(this.extractYearFromCategory(c)),
-          );
+              nextYears.includes(this.extractYearFromCategory(c)),
+            );
 
-      // Clear legend selection when selecting categories
+      // clear legend selection when selecting categories (same as parent behavior)
       this.currentlySelectedIndices = [];
       this.selectLegendsByIndices([]);
 
@@ -1018,8 +1019,8 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         nextYears.length === 0
           ? []
           : this.allCategories.filter((c: string) =>
-            nextYears.includes(this.extractYearFromCategory(c)),
-          );
+              nextYears.includes(this.extractYearFromCategory(c)),
+            );
 
       this.currentlySelectedIndices = [];
       this.selectLegendsByIndices([]);
@@ -1037,7 +1038,6 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       }
     }
   }
-
   // Reuse your existing logic as a helper
   private applyCategorySelection(clickedCategory: any, params: any): void {
     if (!clickedCategory) return;
@@ -1339,87 +1339,58 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (ctrlPressed) {
       this.isInternalLegendChange = true;
 
-    if (this.data?.isMultiSelect) {
-      // Multiselect: toggle index in/out of selection
-      const indexPosition = this.currentlySelectedIndices.indexOf(clickedIndex);
-      if (indexPosition === -1) {
-        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      if (this.data?.isMultiSelect) {
+        // Multiselect: toggle index in/out of selection
+        const indexPosition = this.currentlySelectedIndices.indexOf(clickedIndex);
+        if (indexPosition === -1) {
+          this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+        } else {
+          this.currentlySelectedIndices = this.currentlySelectedIndices.filter(
+            (i) => i !== clickedIndex,
+          );
+        }
       } else {
-        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(
-          (i) => i !== clickedIndex,
-        );
+        // Single-select: toggle same legend off, or replace selection
+        if (
+          this.currentlySelectedIndices.length === 1 &&
+          this.currentlySelectedIndices[0] === clickedIndex
+        ) {
+          this.currentlySelectedIndices = [];
+        } else {
+          this.currentlySelectedIndices = [clickedIndex];
+        }
       }
 
-      // If no selection left, show all
+      // Sync selection and filters
+      const legendListener = this.data?.legendListener || this.data?.legendListner;
+      const legendFilterKey =
+        this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
+      const cloned = legendListener
+        ? {
+            ...this.data,
+            filterListener: legendListener,
+            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+          }
+        : this.data;
+
       if (this.currentlySelectedIndices.length === 0) {
         this.selectLegendsByIndices([]);
         this.broadcastLegendSync([]);
-        // Clear legend-based filters if configured
         try {
-          const legendListener = this.data?.legendListener || this.data?.legendListner;
-          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
-          const cloned = legendListener
-            ? {
-              ...this.data,
-              filterListener: legendListener,
-              ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-            }
-            : this.data;
           this.chartFilterHandler.updateFilterSelection(cloned, []);
-        } catch (e) { }
+        } catch (e) {}
       } else {
         this.selectLegendsByIndices(this.currentlySelectedIndices);
         this.broadcastLegendSync(this.currentlySelectedIndices);
         try {
-          const legendListener = this.data?.legendListener || this.data?.legendListner;
-          const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
-          const cloned = legendListener
-            ? {
-              ...this.data,
-              filterListener: legendListener,
-              ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-            }
-            : this.data;
           const names = this.currentlySelectedIndices.map((i) => this.allSeriesNames[i]);
           this.chartFilterHandler.updateFilterSelection(
             cloned,
             names.length === 1 ? names[0] : names,
           );
-        } catch (e) { }
+        } catch (e) {}
       }
-    }
 
-    // Build cloned data with legend listener config
-    const legendListener = this.data?.legendListener || this.data?.legendListner;
-    const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
-    const cloned = legendListener
-      ? {
-          ...this.data,
-          filterListener: legendListener,
-          ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-        }
-      : this.data;
-
-    if (this.currentlySelectedIndices.length === 0) {
-      // No selection left, show all
-      this.selectLegendsByIndices([]);
-      this.broadcastLegendSync([]);
-      try { this.chartFilterHandler.updateFilterSelection(cloned, []); } catch (e) {}
-    } else {
-      this.selectLegendsByIndices(this.currentlySelectedIndices);
-      this.broadcastLegendSync(this.currentlySelectedIndices);
-      try {
-        const legendListener = this.data?.legendListener || this.data?.legendListner;
-        const legendFilterKey = this.data?.legendFilterKey || this.data?.legendFilterkey;
-        const cloned = legendListener
-          ? {
-            ...this.data,
-            filterListener: legendListener,
-            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
-          }
-          : this.data;
-        this.chartFilterHandler.updateFilterSelection(cloned, []);
-      } catch (e) { }
       this.isInternalLegendChange = false;
       return;
     }

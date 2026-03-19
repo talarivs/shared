@@ -11,8 +11,8 @@ import { buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.u
 
 @Component({
   selector: 'app-bubble-chart',
-  standalone: true,
   imports: [],
+  standalone: true,
   templateUrl: './bubble-chart.component.html',
   styleUrl: './bubble-chart.component.scss',
 })
@@ -82,11 +82,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
   protected loadAndRenderChart(filters?: any): any {
     const chartDom = document.getElementById(this.data.widgetId);
-
-    if (!chartDom) {
-      console.error('ECharts: Element not found with ID', this.data.widgetId);
-      return;
-    }
+    if (!chartDom) return;
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
@@ -117,7 +113,6 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     };
 
     const option = {
-      grid: { top: '10%', left: '10%', right: '10%', bottom: '15%' },
       tooltip: {
         trigger: 'item',
         appendToBody: true,
@@ -172,19 +167,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
           },
           itemStyle: { color: '#5470C6' },
         },
-        label: {
-          show: true,
-          formatter: (p: any) => p.data[3],
-          position: 'right'
-        },
-        markLine: {
-          silent: true,
-          symbol: 'none',
-          label: { show: true, formatter: '65%', color: '#6b7280' },
-          lineStyle: { type: 'dashed', color: '#6b7280', width: 1 },
-          data: [{ yAxis: 65 }],
-        },
-      }]
+      ],
     };
 
     this.myChart.setOption(option, true);
@@ -347,9 +330,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries });
   }
 
-    // Crucial: Call resize once after data is set
-    setTimeout(() => this.myChart.resize(), 50);
+  protected addResizeListener(): void {
+    window.addEventListener('resize', this.resizeChart);
   }
+  protected resizeChart = () => {
+    this.myChart?.resize();
+  };
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
