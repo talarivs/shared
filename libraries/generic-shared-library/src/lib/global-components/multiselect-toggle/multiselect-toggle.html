@@ -2,12 +2,8 @@
 	<div class="toggle-group" *ngFor="let group of groups">
 		<div class="group-title">{{ group.title }}</div>
 		<div class="group-options">
-			<button
-				type="button"
-				class="option-btn"
-				*ngFor="let option of group.options"
-				[class.selected]="isSelected(group.title, option)"
-				(click)="toggleOption(group.title, option)">
+			<button type="button" class="option-btn" *ngFor="let option of group.options"
+				[class.selected]="isSelected(group.title, option)" (click)="toggleOption(group.title, option)">
 				{{ option }}
 			</button>
 		</div>
