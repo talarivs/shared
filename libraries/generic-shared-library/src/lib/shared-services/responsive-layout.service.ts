@@ -122,7 +122,7 @@ export class ResponsiveLayoutService {
       }
       tag.textContent =
         'html{height:100%;overflow:hidden}' +
-        'body{zoom:' + z + ';width:' + s + 'vw;height:' + s + 'vh;overflow:hidden}' +
+        'body{transform:scale(' + z + ');transform-origin:0 0;width:' + s + 'vw;height:' + s + 'vh;overflow:hidden}' +
         ':root{--dvh:' + s + 'vh;--dvm-dpr-active:1;--dvm-target-dpr:' + targetDpr + '}';
     } else if (!shouldBeActive && currentlyActive) {
       const tag = document.getElementById('dvm-dpr-zoom');

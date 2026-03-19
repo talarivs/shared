@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy, ViewChild, ElementRef, HostListener } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy, ViewChild, ElementRef, HostListener } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '@shared-lib/shared-services/config.service';
 import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-service';
 import { formatStat } from '@shared-lib/utils/format.utils';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '@shared-lib/shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 
 @Component({
@@ -17,6 +18,8 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
   private myChart!: echarts.ECharts;
   private resizeObserver!: ResizeObserver;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
 
   @ViewChild('legendContainer')
   legendContainerRef!: ElementRef<HTMLDivElement>;
@@ -82,6 +85,10 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
         this.selectedSeriesName = null;
         this.loadAndRenderChart(filters);
       });
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
+
     // Update arrow visibility after view is ready
     setTimeout(() => this.updateArrowVisibility(), 200);
   }
@@ -1016,6 +1023,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
+    this.reflowSub?.unsubscribe();
     this.myChart?.dispose();
     this.resizeObserver?.disconnect();
   }
