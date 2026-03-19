@@ -7,6 +7,7 @@ import { formatStat } from '@shared-lib/utils/format.utils';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '@shared-lib/shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '@shared-lib/utils/filter.utils';
 
 @Component({
   selector: 'app-mixed-stackbar-chart',
@@ -55,6 +56,8 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   protected selectedSeriesName: string | null = null;
   protected originalOption: any = null;
   protected lastAppliedHeight: string | null = null;
+  selectedCategories: string[] = [];
+  selectedLegends: string[] = [];
 
   @HostListener('window:resize')
   onResize() {
@@ -82,6 +85,22 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
         if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
           return;
         }
+
+        // Handle legendSync (visual dimming from other charts)
+        if (filters?.legendSync) {
+          this.handleExternalLegendSync(filters);
+          if (filters.isCategoryFilter) {
+            this.loadAndRenderChart(filters);
+          }
+          return;
+        }
+
+        // Only clear selection on global dropdown change (no widgetId)
+        if (!filters?.widgetId) {
+          this.selectedCategories = [];
+          this.selectedLegends = [];
+        }
+
         this.selectedSeriesName = null;
         this.loadAndRenderChart(filters);
       });
@@ -292,10 +311,28 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     const colorMap: { [k: string]: string } = this.data?.chartConfig?.colorMap || {};
     const stackOrder = this.data?.stackOrder || 'asc';
 
-    const getSeriesColor = (seriesName: string, idx: number) => {
-      if (topNColors && topNColors.length > idx && topNColors[idx]) return topNColors[idx];
-      if (colorMap && colorMap[seriesName]) return colorMap[seriesName];
-      return colors[idx % colors.length];
+    const getSeriesColor = (seriesName: string, idx: number): string => {
+      // Color consistency: reuse same color for same series name across all charts
+      if (this.data?.enableColorConsistency) {
+        const globalColor = this.chartFilterHandler.getItemColor(seriesName);
+        if (globalColor) return globalColor;
+      }
+
+      let color: string;
+      if (topNColors && topNColors.length > idx && topNColors[idx]) {
+        color = topNColors[idx];
+      } else if (colorMap && colorMap[seriesName]) {
+        color = colorMap[seriesName];
+      } else {
+        color = colors[idx % colors.length];
+      }
+
+      // Register color so other charts can use the same color for this series name
+      if (this.data?.enableColorConsistency && color) {
+        this.chartFilterHandler.registerItemColor(seriesName, color);
+      }
+
+      return color;
     };
 
     const allCategories = new Set([
@@ -638,6 +675,15 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       this.legendItems.push({ name: legendName, color: s.itemStyle?.color || preferredLineColor });
     });
 
+    // Re-apply active visual selection after data reload
+    const _reapplySelection = () => {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else if (this.selectedLegends.length > 0) {
+        this.highlightSeriesByNames(this.selectedLegends);
+      }
+    };
+
     const option = {
       tooltip: {
         trigger: 'item',
@@ -712,6 +758,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
                 data: this.visibleCategories.length ? this.visibleCategories : categories,
                 splitLine: { show: false },
                 axisTick: { alignWithLabel: true },
+                triggerEvent: true,
                 axisLabel: {
                   interval: 0,
                   rotate: xLabelRotate,
@@ -725,6 +772,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
                 offset: 30,
                 axisLine: { show: false },
                 axisTick: { show: false },
+                triggerEvent: true,
                 axisLabel: {
                   interval: 0,
                   fontWeight: 'bold',
@@ -737,6 +785,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
               data: this.visibleCategories.length ? this.visibleCategories : categories,
               splitLine: { show: false },
               axisTick: { alignWithLabel: true },
+              triggerEvent: true,
               axisLabel: {
                 // show every label (no auto-skip), allow optional rotation from chart config
                 interval: 0,
@@ -787,9 +836,11 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
           this.lastAppliedHeight = currentHeight;
         }
       } catch (e) {}
-      if (this.data?.filterKey) {
+      if (this.data?.filterKey || this.data?.enableLabelClick || this.data?.enableLegendClick) {
         this.setupChartClickEvent();
       }
+      // Re-apply active visual selection after data reload
+      _reapplySelection();
       this.updateArrowVisibility();
       setTimeout(() => this.updateArrowVisibility(), 300);
       console.log('Chart rendered successfully');
@@ -873,15 +924,40 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
    protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      // Handle x-axis label clicks
+      if (params.componentType === 'xAxis') {
+        const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+        } else if (this.data?.enableLabelClick) {
+          this.handleLabelClick(params.value);
+        }
+        return;
+      }
+
+      // Handle y-axis clicks
+      if (params.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
+        }
+        return;
+      }
+
+      // Skip line series clicks
       if (!params.seriesName || params.seriesType === 'line') return;
+
+      // If enableLabelClick is on, treat bar clicks as label (category) clicks
+      if (this.data?.enableLabelClick) {
+        this.handleLabelClick(params.name);
+        return;
+      }
 
       const clickedSeries = params.seriesName;
 
       // Toggle: click same series again → reset
       if (this.selectedSeriesName === clickedSeries) {
         this.selectedSeriesName = null;
-        // this.chartFilterHandler.resetFilterSelection(this.data);
-        // Reload self with current filters (chart-click filters removed)
         this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
         return;
       }
@@ -900,31 +976,16 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       });
 
       this.chartFilterHandler.updateFilterSelection(this.data, values);
-      // Reload self with updated filters to show only clicked data
       this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
     });
   }
 
   protected highlightSeries(name: string): void {
-    if (!this.originalOption) return;
-    const updated = JSON.parse(JSON.stringify(this.originalOption));
-    updated.series.forEach((s: any) => {
-      if (s.type === 'bar') {
-        s.itemStyle = { ...s.itemStyle, opacity: s.name === name ? 1 : 0.3 };
-      }
-    });
-    this.myChart.setOption(updated, true);
+    this.highlightSeriesByNames([name]);
   }
 
   protected resetHighlight(): void {
-    if (!this.originalOption) return;
-    const reset = JSON.parse(JSON.stringify(this.originalOption));
-    reset.series.forEach((s: any) => {
-      if (s.type === 'bar') {
-        s.itemStyle = { ...s.itemStyle, opacity: 1 };
-      }
-    });
-    this.myChart.setOption(reset, true);
+    this.resetSeriesHighlight();
   }
   protected transformBarData(
     rawData: any[],
@@ -1016,6 +1077,298 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       this.showRightArrow =
         element.scrollWidth - element.scrollLeft - element.clientWidth > 0;
     }, 0);
+  }
+
+  // ==================== CROSS-FILTERING METHODS ====================
+
+  /**
+   * Called when user clicks a legend item in the custom HTML legend.
+   * Supports multi-select (toggle) when isMultiSelect is true.
+   */
+  onLegendItemClick(legendName: string): void {
+    if (!this.data?.enableLegendClick) return;
+
+    if (this.data?.isMultiSelect) {
+      const idx = this.selectedLegends.indexOf(legendName);
+      if (idx === -1) {
+        this.selectedLegends = [...this.selectedLegends, legendName];
+      } else {
+        this.selectedLegends = this.selectedLegends.filter(l => l !== legendName);
+      }
+    } else {
+      if (this.selectedLegends.length === 1 && this.selectedLegends[0] === legendName) {
+        this.selectedLegends = [];
+      } else {
+        this.selectedLegends = [legendName];
+      }
+    }
+
+    if (this.selectedLegends.length === 0) {
+      this.broadcastLegendFilter([]);
+    } else {
+      this.broadcastLegendFilter(this.selectedLegends);
+    }
+
+    // Reload self with updated filters so the API call goes out
+    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+  }
+
+  /**
+   * Called when user clicks an x-axis label.
+   * Supports multi-select (toggle) when isMultiSelect is true.
+   */
+  protected handleLabelClick(clickedCategory: string): void {
+    if (!clickedCategory || !this.data?.enableLabelClick) return;
+    const clickedStr = String(clickedCategory);
+
+    if (this.data?.isMultiSelect) {
+      const idx = this.selectedCategories.findIndex(c => String(c) === clickedStr);
+      if (idx === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedStr];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => String(c) !== clickedStr);
+      }
+    } else {
+      if (this.selectedCategories.length === 1 && String(this.selectedCategories[0]) === clickedStr) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedStr];
+      }
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+
+    // Reload self with updated filters so the API call goes out
+    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+  }
+
+  /**
+   * Broadcast legend selection to listener charts.
+   * 1) Emits legendSync for visual dimming on other charts
+   * 2) Emits regular filter update so listener charts make API calls
+   */
+  protected broadcastLegendFilter(legends: string[]): void {
+    const listenerConfig =
+      this.data?.legendListener ||
+      this.data?.legendListner ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const legendKey = this.data?.legendKey || this.data?.filterKey;
+
+    // Step 1: Emit legendSync for visual dimming on other charts
+    const allSeriesNames = this.legendItems.map(l => l.name);
+    const selectedIndices = legends.map(l => allSeriesNames.indexOf(l)).filter(i => i !== -1);
+    const selectedColors = legends
+      .map(l => this.legendItems.find(li => li.name === l)?.color || '')
+      .filter(Boolean);
+    const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+
+    const legendSyncData = buildLegendSyncData(
+      selectedIndices,
+      allSeriesNames,
+      this.data.widgetId,
+      listenerConfig,
+      { colorSyncEnabled, selectedColors, legendKey },
+    );
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: Emit regular filter update so listener charts make API calls
+    if (legendKey) {
+      if (legends.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          legendKey, legends, false, this.data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(legendKey, false, listenerConfig);
+      }
+    }
+  }
+
+  /**
+   * Broadcast category (label) selection to listener charts.
+   * 1) Emits legendSync for visual dimming on other charts
+   * 2) Emits regular filter update so listener charts make API calls
+   */
+  protected broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener ||
+      this.data?.legendListener ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+
+    // Step 1: Emit legendSync for visual dimming on other charts
+    const legendSyncData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, labelKey),
+    };
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: Emit regular filter update so listener charts make API calls
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(labelKey, false, listenerConfig);
+      }
+    }
+  }
+
+  /**
+   * Handle incoming legendSync from another chart (visual dimming).
+   */
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart) return;
+
+    // Reset if empty selection
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else if (this.selectedLegends.length > 0) {
+        this.highlightSeriesByNames(this.selectedLegends);
+      } else {
+        this.resetCategoryHighlight();
+        this.resetSeriesHighlight();
+      }
+      return;
+    }
+
+    if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
+      // Category-based filter: match against x-axis labels
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingCategories = this.allCategories.filter((cat: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+      );
+      if (matchingCategories.length > 0) {
+        this.selectedCategories = matchingCategories;
+        this.highlightCategories(matchingCategories);
+      }
+    } else if (filters.selectedLegends?.length > 0) {
+      // Legend-based filter: try matching against series names first, then categories
+      const seriesNames = this.legendItems.map(l => l.name);
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingSeries = seriesNames.filter((name: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(name, legend, matchMode))
+      );
+      if (matchingSeries.length > 0) {
+        this.highlightSeriesByNames(matchingSeries);
+      } else {
+        // Try matching categories
+        const matchingCategories = this.allCategories.filter((cat: string) =>
+          filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+        );
+        if (matchingCategories.length > 0) {
+          this.highlightCategories(matchingCategories);
+        }
+      }
+    }
+  }
+
+  // ==================== VISUAL HIGHLIGHTING ====================
+
+  /**
+   * Dim all bar series except those whose names are in the given list.
+   */
+  protected highlightSeriesByNames(names: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType === 'bar') {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: names.includes(seriesName) ? 1 : 0.2 } };
+      }
+      return s;
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Reset all bar series to full opacity.
+   */
+  protected resetSeriesHighlight(): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType === 'bar') {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 } };
+      }
+      return s;
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Dim all categories except the selected ones.
+   * Uses String() comparison so number 2016 matches string "2016".
+   */
+  protected highlightCategories(categories: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    // Use String() comparison so number 2016 matches string "2016"
+    const categoryIndices = categories
+      .map((cat: string) => this.allCategories.findIndex(c => String(c) === String(cat)))
+      .filter((i: number) => i !== -1);
+
+    // Adjust indices for visible window
+    const maxVis = Math.min(this.maxVisibleCategories, this.allCategories.length);
+    const startIdx = Math.min(this.scrollOffset, Math.max(0, this.allCategories.length - maxVis));
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!s.data) return s;
+      const newData = (Array.isArray(s.data[0]) ? s.data[0] : s.data).map((val: any, idx: number) => {
+        const globalIdx = startIdx + idx;
+        const isMatch = categoryIndices.includes(globalIdx);
+        const opacity = isMatch ? 1 : 0.2;
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity } };
+        }
+        return { value: val, itemStyle: { opacity } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Reset all categories to full opacity.
+   */
+  protected resetCategoryHighlight(): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!s.data) return s;
+      const newData = (Array.isArray(s.data[0]) ? s.data[0] : s.data).map((val: any) => {
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity: 1 } };
+        }
+        return { value: val, itemStyle: { opacity: 1 } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries });
   }
 
   ngOnDestroy(): void {

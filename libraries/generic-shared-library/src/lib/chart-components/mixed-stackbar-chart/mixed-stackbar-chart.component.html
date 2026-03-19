@@ -22,7 +22,10 @@
         (scroll)="updateArrowVisibility()">
         <div
           class="legend-item"
-          *ngFor="let item of legendItems">
+          *ngFor="let item of legendItems"
+          (click)="onLegendItemClick(item.name)"
+          [style.cursor]="'pointer'"
+          [style.opacity]="selectedLegends.length > 0 && !selectedLegends.includes(item.name) ? 0.3 : 1">
           <span
             class="legend-color-box"
             [style.background]="item.color">
