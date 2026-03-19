@@ -7,13 +7,15 @@ import {
   AfterViewInit,
   ViewChild,
   ElementRef,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 
 export interface ClusteredBarSeries {
@@ -49,6 +51,8 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   protected chart!: echarts.ECharts;
   protected lastRawBar: any[] = [];
   private resizeObserver!: ResizeObserver;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   // Scroll offset for visible window
   scrollOffset = 0;
   maxVisibleCategories = 5;
@@ -124,20 +128,12 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.chart = echarts.init(this.chartContainer.nativeElement);
     this.resizeObserver.observe(this.chartContainer.nativeElement);
     console.log('ClusteredBar: Chart instance initialized:', this.chart);
-    // Ensure container and its parents have the fixed height so ECharts measures correctly
-    try {
-      const chartEl = this.chartContainer.nativeElement as HTMLDivElement;
-      const areaEl = chartEl.parentElement as HTMLDivElement | null;
-      const wrapperEl = areaEl?.parentElement as HTMLDivElement | null;
-      const h = this.visibleHeight + 'px';
-      chartEl.style.height = h;
-      if (areaEl) areaEl.style.height = h;
-      if (wrapperEl) wrapperEl.style.height = h;
-      // force resize after DOM changes
-      setTimeout(() => this.chart.resize(), 0);
-    } catch (e) {
-      // ignore
-    }
+    setTimeout(() => this.chart?.resize(), 0);
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chart?.resize();
+    });
+
     this.filterSub = this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe((filters: any) => {
@@ -164,26 +160,23 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
+    this.reflowSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }
 
   protected loadAndRenderChart(filters?: any): void {
-    // Ensure visibleHeight respects the configured fixed height every time data is (re)loaded
-    const heightStr = this.data?.height || this.visibleHeight + 'px';
-    this.visibleHeight = parseInt(heightStr as string, 10);
     // Read showLegend configuration from JSON (chartConfig.showLegend or top-level showLegend)
     this.showLegend = (this.data?.chartConfig && typeof this.data.chartConfig.showLegend !== 'undefined')
       ? Boolean(this.data.chartConfig.showLegend)
       : (typeof this.data?.showLegend !== 'undefined' ? Boolean(this.data.showLegend) : this.showLegend);
-    // Apply height to container element immediately so ECharts measures correctly
+    // Update visibleHeight from actual container for scrollbar calculations
     try {
-      if (this.chartContainer && this.chartContainer.nativeElement) {
-        this.chartContainer.nativeElement.style.height = this.visibleHeight + 'px';
+      const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
+      if (actualHeight && actualHeight > 0) {
+        this.visibleHeight = actualHeight;
       }
-      if (this.chart) {
-        this.chart.resize();
-      }
+      this.chart?.resize();
     } catch (e) {
       // ignore if DOM not ready
     }
@@ -291,6 +284,10 @@ const startIdx = page * this.maxVisibleCategories;
 
     console.log('ClusteredBar: Rendering with visible categories:', this.visibleCategories.length, 'offset:', startIdx);
 
+    // Font scale factor for large / TV screens
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.round(px * fs);
+
     const showPercentage = this.showPercentage;
     // compute legend layout: center when all legend items fit inside chart width
     const chartWidth = (this.chart && (this.chart.getWidth ? this.chart.getWidth() : 0)) || (this.chartContainer?.nativeElement?.clientWidth) || 400;
@@ -306,10 +303,10 @@ const startIdx = page * this.maxVisibleCategories;
       type: 'scroll',
       orient: 'horizontal',
       top: '5%',
-      textStyle: { fontSize: 11 },
-      itemGap: itemGap,
-      itemWidth: itemWidthPx,
-      itemHeight: itemWidthPx
+      textStyle: { fontSize: sc(11) },
+      itemGap: sc(itemGap),
+      itemWidth: sc(itemWidthPx),
+      itemHeight: sc(itemWidthPx)
     };
     // preserve user legend selection state across renders if available
     try {
@@ -436,7 +433,7 @@ const startIdx = page * this.maxVisibleCategories;
         axisLabel: {
           show: true,
           color: '#333',
-          fontSize: 10,
+          fontSize: sc(10),
           align: 'right',
           interval: 0,
           formatter: (value: string, index: number) => {
@@ -452,7 +449,7 @@ const startIdx = page * this.maxVisibleCategories;
         label: {
           show: true,
           position: 'right',
-          fontSize: 10,
+          fontSize: sc(10),
           color: '#333',
           formatter: (params: any) => {
             const val = params?.value;

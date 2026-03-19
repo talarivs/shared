@@ -7,13 +7,15 @@ import {
   SimpleChanges,
   ElementRef,
   ViewChild,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 
 import * as echarts from 'echarts';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 @Component({
   selector: 'app-multi-level-comparison-chart',
@@ -27,9 +29,10 @@ export class MultiLevelComparisonChartComponent
 
   private destroy$ = new Subject<void>();
   private lastFilters: any = null;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
 
   @ViewChild('chartRef', { static: false }) chartRef!: ElementRef;
-  @ViewChild('chartContainer') chartContainerRef!: ElementRef<HTMLDivElement>;
 
   chart!: echarts.ECharts;
 
@@ -101,11 +104,16 @@ export class MultiLevelComparisonChartComponent
   ngAfterViewInit(): void {
     this.chart = echarts.init(this.chartRef.nativeElement);
     this.renderChart();
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chart?.resize();
+    });
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+    this.reflowSub?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -386,6 +394,10 @@ export class MultiLevelComparisonChartComponent
 
     // ── echarts option ───────────────────────────────────────────────
 
+    // Font scale factor for large / TV screens
+    const fs = this.responsiveLayoutService.getFontScale();
+    const s = (px: number) => Math.round(px * fs); // scale helper
+
     const seriesField = this.key('seriesKey');
     const engineFieldLabel = this.key('engineKey');
 const barSeriesName =
@@ -400,14 +412,15 @@ const barSeriesName =
 
       legend: {
         show: true,
-        top: 8,
+        top: s(8),
         left: 'center',
         data: [barSeriesName, comparisonSeriesName],
-        textStyle: { fontSize: 12 }
+        textStyle: { fontSize: s(12) }
       },
 
       tooltip: {
         trigger: 'axis',
+        textStyle: { fontSize: s(12) },
         formatter: (params: any) => {
           if (!Array.isArray(params) || !params.length) return '';
           const idx = params[0].dataIndex;
@@ -420,11 +433,11 @@ const barSeriesName =
       },
 
       grid: {
-        left: 80,
-        right: 30,
-        top: 50,
-        bottom: 80,
-        containLabel: false
+        left: '5%',
+        right: '3%',
+        top: s(50),
+        bottom: s(80),
+        containLabel: true
       },
 
       xAxis: [
@@ -435,7 +448,7 @@ const barSeriesName =
           axisTick: { alignWithLabel: true, interval: 0 },
           axisLabel: {
             interval: 0,
-            fontSize: 10,
+            fontSize: s(10),
             rotate: 0
           },
           axisLine: { show: true }
@@ -445,20 +458,23 @@ const barSeriesName =
           type: 'category',
           data: engineAxisLabels,
           position: 'bottom',
-          offset: 30,
+          offset: s(30),
           axisLine: { show: false },
           axisTick: { show: false },
           axisLabel: {
             interval: 0,
             fontWeight: 'bold',
-            fontSize: 11
+            fontSize: s(11)
           }
         }
       ],
 
       yAxis: {
         type: 'value',
-        axisLabel: { formatter: (v: number) => v >= 1000 ? (v / 1000).toFixed(0) + 'k' : String(v) },
+        axisLabel: {
+          fontSize: s(10),
+          formatter: (v: number) => v >= 1000 ? (v / 1000).toFixed(0) + 'k' : String(v)
+        },
         splitLine: { show: false }
       },
 
@@ -468,7 +484,7 @@ const barSeriesName =
         {
           name: barSeriesName,
           type: 'bar',
-          barWidth: 20,
+          barWidth: s(20),
           barCategoryGap: '20%',
           data: visBarValues.map((v, i) => ({
             value: v,
@@ -477,7 +493,7 @@ const barSeriesName =
           label: {
               show: true,
               position: 'inside',
-              fontSize: 9,
+              fontSize: s(9),
               color: '#fff',
               formatter: (p: any) => {
                 const v = p.value;
@@ -508,8 +524,8 @@ const barSeriesName =
 
             // Use the tallest bar in the full span to position the line
             const tallestBarTop = api.coord([x1, maxValInSpan])[1];
-            // Place line well above tallest bar + value labels (~45px clearance)
-            const lineY = tallestBarTop - 45;
+            // Place line well above tallest bar + value labels
+            const lineY = tallestBarTop - s(45);
 
             const midX = (start[0] + end[0]) / 2;
 
@@ -517,9 +533,12 @@ const barSeriesName =
               ? (pct > 0 ? '+' : '') + Math.round(pct) + '%'
               : '';
 
-            // Measure bubble size based on text length
-            const bubbleRadiusX = Math.max(22, pctText.length * 5 + 8);
-            const bubbleRadiusY = 12;
+            // Measure bubble size based on text length — scaled
+            const bubbleRadiusX = Math.max(s(22), pctText.length * s(5) + s(8));
+            const bubbleRadiusY = s(12);
+            const arrowSize = s(4);
+            const stemGap = s(4);
+            const lw = Math.max(1, s(2));
 
             return {
               type: 'group',
@@ -528,22 +547,22 @@ const barSeriesName =
                 {
                   type: 'line',
                   shape: { x1: start[0], y1: lineY, x2: end[0], y2: lineY },
-                  style: { stroke: '#555', lineWidth: 2 }
+                  style: { stroke: '#555', lineWidth: lw }
                 },
                 // Left vertical stem (down-arrow from line to bar top)
                 {
                   type: 'line',
-                  shape: { x1: start[0], y1: lineY, x2: start[0], y2: start[1] - 4 },
-                  style: { stroke: '#555', lineWidth: 2 }
+                  shape: { x1: start[0], y1: lineY, x2: start[0], y2: start[1] - stemGap },
+                  style: { stroke: '#555', lineWidth: lw }
                 },
                 // Left arrow head
                 {
                   type: 'polygon',
                   shape: {
                     points: [
-                      [start[0], start[1] - 2],
-                      [start[0] - 4, start[1] - 8],
-                      [start[0] + 4, start[1] - 8]
+                      [start[0], start[1] - s(2)],
+                      [start[0] - arrowSize, start[1] - arrowSize * 2],
+                      [start[0] + arrowSize, start[1] - arrowSize * 2]
                     ]
                   },
                   style: { fill: '#555' }
@@ -551,17 +570,17 @@ const barSeriesName =
                 // Right vertical stem (down-arrow from line to bar top)
                 {
                   type: 'line',
-                  shape: { x1: end[0], y1: lineY, x2: end[0], y2: end[1] - 4 },
-                  style: { stroke: '#555', lineWidth: 2 }
+                  shape: { x1: end[0], y1: lineY, x2: end[0], y2: end[1] - stemGap },
+                  style: { stroke: '#555', lineWidth: lw }
                 },
                 // Right arrow head
                 {
                   type: 'polygon',
                   shape: {
                     points: [
-                      [end[0], end[1] - 2],
-                      [end[0] - 4, end[1] - 8],
-                      [end[0] + 4, end[1] - 8]
+                      [end[0], end[1] - s(2)],
+                      [end[0] - arrowSize, end[1] - arrowSize * 2],
+                      [end[0] + arrowSize, end[1] - arrowSize * 2]
                     ]
                   },
                   style: { fill: '#555' }
@@ -586,7 +605,7 @@ const barSeriesName =
                     x: midX,
                     y: lineY,
                     fill: '#fff',
-                    fontSize: 11,
+                    fontSize: s(11),
                     fontWeight: 'bold' as any,
                     align: 'center' as any,
                     verticalAlign: 'middle' as any
@@ -657,13 +676,13 @@ const barSeriesName =
 
   getScrollbarThumbWidth(): number {
     if (this.totalEngineCount <= 0) return 0;
-    const containerWidth = this.chartContainerRef?.nativeElement?.clientWidth || 600;
+    const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const ratio = Math.min(1, this.maxVisibleEngines / this.totalEngineCount);
     return Math.max(30, Math.round(containerWidth * ratio));
   }
 
   getScrollbarThumbLeft(): number {
-    const containerWidth = this.chartContainerRef?.nativeElement?.clientWidth || 600;
+    const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const maxScroll = Math.max(0, this.totalEngineCount - this.maxVisibleEngines);
     if (maxScroll <= 0) return 0;
     const thumbWidth = this.getScrollbarThumbWidth();
@@ -687,7 +706,7 @@ const barSeriesName =
 
   private onScrollbarDrag(event: MouseEvent): void {
     if (!this.isScrollbarDragging) return;
-    const containerWidth = this.chartContainerRef?.nativeElement?.clientWidth || 600;
+    const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const maxScroll = Math.max(0, this.totalEngineCount - this.maxVisibleEngines);
     const thumbWidth = this.getScrollbarThumbWidth();
     const maxThumbTravel = containerWidth - thumbWidth;
