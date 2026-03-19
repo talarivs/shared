@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy, Renderer2 } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy, Renderer2 } from '@angular/core';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
@@ -10,7 +10,9 @@ import {
   formatStat,
   formatStatOneDecimal,
 } from '../../utils/format.utils';
-import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 @Component({
   selector: 'app-line-column-chart',
@@ -21,6 +23,8 @@ import { debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil } fro
 })
 export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   public hasError = false;
   public errorMessage = '';
@@ -63,7 +67,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
             this.renderChart(this.chartData);
           }
 
-          this.myChart.hideLoading();
+          this.myChart?.hideLoading();
           window.addEventListener('resize', this.resizeChart);
         },
         error: (err) => {
@@ -73,6 +77,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           this.myChart.hideLoading();
         },
       });
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   protected loadAndRenderChart(filters?: any): any {
@@ -194,19 +202,33 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     const rightAxisMax = maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
 
     const option: echarts.EChartsOption = {
+      grid: {
+        top: '15%',
+        left: '2%',
+        right: '4%',
+        bottom: '20%',
+        containLabel: true,
+      },
       tooltip: {
         trigger: 'axis',
+        appendToBody: true,
         axisPointer: { type: 'shadow' },
-        formatter: ((params: any[]) => {
-          const items = params.map((p) => {
-            const isPercentage = p.seriesName.includes('%');
-            const formattedValue = isPercentage
-              ? formatStat(p.value, '%')
-              : formatDecimalWithCommas(p.value);
-            return `${p.seriesName}: ${formattedValue}`;
-          });
-          return items.join('<br/>');
-        }) as echarts.TooltipComponentOption['formatter'],
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
+          if (configurableFormatter) return configurableFormatter as echarts.TooltipComponentOption['formatter'];
+
+          return ((params: any[]) => {
+            const items = params.map((p) => {
+              const isPercentage = p.seriesName.includes('%');
+              const formattedValue = isPercentage
+                ? formatStat(p.value, '%')
+                : formatDecimalWithCommas(p.value);
+              return `${p.seriesName}: ${formattedValue}`;
+            });
+            return items.join('<br/>');
+          }) as echarts.TooltipComponentOption['formatter'];
+        })(),
       },
       legend: {
         data: this.data.seriesNames || [],
@@ -227,7 +249,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => formatStat(value),
+            formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)?.formatter
+              || ((value: number) => formatStat(value)),
           },
         },
         {
@@ -240,7 +263,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
-            formatter: (value: number) => `${Math.round(value)}`,
+            formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxisRight)?.formatter
+              || ((value: number) => `${Math.round(value)}`),
           },
         },
       ],
@@ -456,6 +480,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.myChart?.dispose();

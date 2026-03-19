@@ -17,6 +17,7 @@ import { MatSliderComponent } from '../global-components/mat-slider/mat-slider.c
 import { WaterfallStackChartComponent } from '../chart-components/waterfall-stack-chart/waterfall-stack-chart.component';
 import { InputBoxComponent } from '../global-components/input-box/input-box.component';
 import { TableComponent } from '../global-components/table/table.component';
+import { ConfigurableFormComponent } from '../global-components/configurable-form/configurable-form.component';
 import { EditableTableComponent } from '../chart-components/editable-table/editable-table.component';
 import { StackBarChartComponent } from '../chart-components/stack-bar-chart/stack-bar-chart.component';
 import { DynamicEditTableComponent } from '../chart-components/dynamic-edit-table/dynamic-edit-table.component';
@@ -26,9 +27,20 @@ import { GenericStackbarChart } from '@shared-lib/chart-components/generic-stack
 import { GenericTableComponent } from '@shared-lib/chart-components/generic-table/generic-table';
 import { Notes } from '../global-components/notes/notes';
 import { MultiselectToggle } from '../global-components/multiselect-toggle/multiselect-toggle';
+
 import { MbarMline } from '@shared-lib/chart-components/mbar-mline/mbar-mline';
 import { BarLine } from '@shared-lib/chart-components/bar-line/bar-line';
 import { ImageShow } from '@shared-lib/global-components/image-show/image-show';
+
+
+import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
+import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
+import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
+import { StackedHorizontalBarChartComponent } from '@shared-lib/chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
+import { ComparisonBarChartComponent } from '../chart-components/comparison-bar-chart/comparison-bar-chart.component';
+import { MultiLevelComparisonChartComponent } from '@shared-lib/chart-components/multi-level-comparison-chart/multi-level-comparison-chart.component';
+import { ClusteredBarComponent } from '@shared-lib/chart-components/clustered-bar-chart/clustered-bar-chart.component';
+import { Stacked100BarComponent } from '@shared-lib/chart-components/stacked-barchart-hundred-percentage/stacked-barchart-hundred-percentage.component';
 
 
 @Injectable({
@@ -44,6 +56,10 @@ export class ChartRendererService {
     ): void {
         viewContainerRef.clear();
 
+        // Debug: log render attempts
+        // eslint-disable-next-line no-console
+        console.log('[ChartRendererService] renderChart', type, chartData?.widgetId || chartData?.title || chartData);
+
         let component: any;
         switch (type) {
             case 'count':
@@ -51,6 +67,9 @@ export class ChartRendererService {
                 break;
             case 'line-chart':
                 component = LineChartComponent;
+                break;
+            case 'comparison-bar-chart':
+                component = ComparisonBarChartComponent;
                 break;
             case 'bar-chart':
                 component = BarChartComponent;
@@ -105,6 +124,11 @@ export class ChartRendererService {
                 break;
             case 'input-box':
                 component = InputBoxComponent;
+
+                break;  
+            case 'configurable-form':
+                component = ConfigurableFormComponent;
+
                 break;
             case 'editable-table':
                 component = EditableTableComponent;
@@ -130,9 +154,21 @@ export class ChartRendererService {
             case 'multiselect-toggle':
                 component = MultiselectToggle;
                 break;
+
             case 'mbar-mline':
                 component = MbarMline;
                 break;
+
+            case 'multi-level-comparison-chart':
+                component = MultiLevelComparisonChartComponent;
+                break;
+            case 'clustered-bar-chart': 
+                component = ClusteredBarComponent;
+                break;
+            case 'stacked-100-bar-chart':
+                component = Stacked100BarComponent;
+                break;    
+
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
             case 'stack-bar-chart-generic':
@@ -141,7 +177,21 @@ export class ChartRendererService {
             case 'generic-table':
             case 'table-generic':
                 component = GenericTableComponent;
-                break;
+
+                    break;  
+             case 'tree-drill-down':
+                component = TreeDrillDownComponent;
+                break; 
+             case 'donut-chart':
+                component = DonutChartComponent;
+                break;  
+            case 'mixed-stackbar-chart':
+                component = MixedStackbarChartComponent;
+                break; 
+            case 'stacked-horizontal-bar-chart':
+                component = StackedHorizontalBarChartComponent;
+                break;                   
+
             default:
                 console.error(`Unknown chart type: ${type}`);
                 return;

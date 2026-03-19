@@ -1,11 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
 import { NgxEchartsModule } from 'ngx-echarts';
 import * as ecStatRaw from 'echarts-stat';
+import { buildConfigurableTooltipFormatter, formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 const ecStat: any = ecStatRaw;
 
@@ -25,6 +28,8 @@ const ecStat: any = ecStatRaw;
 })
 export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   protected chart!: echarts.ECharts;
 
   ngAfterViewInit(): void {
@@ -34,6 +39,10 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       this.renderChart();
       window.addEventListener('resize', this.resizeChart);
     }
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chart?.resize();
+    });
   }
 
   protected renderChart(): void {
@@ -73,7 +82,24 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       ],
       tooltip: {
         trigger: 'item',
-        formatter: (params: any) => `x: ${params.data[0]}, y: ${params.data[1]}`
+        appendToBody: true,
+        formatter: (() => {
+          const tooltipCfg = this.data?.chartConfig?.tooltip;
+          if (tooltipCfg?.fields?.length) {
+            return (params: any) => {
+              const d = params.data;
+              const lines: string[] = [];
+              for (const field of tooltipCfg.fields) {
+                const label = getTooltipLabel(field, tooltipCfg.autoCapitalizeKeys !== false);
+                const idx = parseInt(field.key, 10);
+                const rawValue = !isNaN(idx) ? d[idx] : d[field.key];
+                lines.push(`<b>${label}:</b> ${formatTooltipValue(rawValue, field)}`);
+              }
+              return lines.join('<br/>');
+            };
+          }
+          return (params: any) => `x: ${params.data[0]}, y: ${params.data[1]}`;
+        })()
       },
       visualMap: {
         type: 'piecewise',
@@ -93,9 +119,12 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       yAxis: {
         min: this.data.yAxis?.min ?? 0,
         max: this.data.yAxis?.max ?? 10,
-        splitLine: { show: false }
+        splitLine: { show: false },
+        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+          : {}),
       },
-      grid: { left: 60, right: 20, top: 20, bottom: 30 },
+      grid: { left: '2%', right: '4%', top: '10%', bottom: '15%', containLabel: true },
       series: [
         {
           type: 'scatter',
@@ -141,6 +170,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeChart);
     this.chart?.dispose();
   }

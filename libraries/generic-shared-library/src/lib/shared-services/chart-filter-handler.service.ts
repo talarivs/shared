@@ -5,27 +5,195 @@ import { GlobalFilterService } from './global-filter-service';
   providedIn: 'root',
 })
 export class ChartFilterHandlerService {
-  constructor(protected globalFilterService: GlobalFilterService) { }
+
+  private globalColorMap = new Map<string, string>();
+
+  constructor(protected globalFilterService: GlobalFilterService) {}
+
+
+  /**
+   * Color Consistency Methods
+   */
+  registerItemColor(item: string, color: string): void {
+    if (item && color && !this.globalColorMap.has(item)) {
+      this.globalColorMap.set(item, color);
+    }
+  }
+
+  getItemColor(item: string): string | undefined {
+    return this.globalColorMap.get(item);
+  }
+
+  clearColorMap(): void {
+    this.globalColorMap.clear();
+  }
+
+  /**
+   * Legend Click Wrapper
+   */
+  handleLegendClick(data: any, params: any): void {
+    if (!data?.enableLegendClick) return;
+
+    const legendKey = data.legendKey || 'legendKey';
+    const listener = data.legendListener || data.legendListner; // support typo
+
+    if (!listener) {
+      console.warn('Legend click enabled but no listener defined', data);
+      return;
+    }
+
+    const clickedLegend = params.name;
+    const isSelected = params.selected ? params.selected[clickedLegend] : true;
+
+    // Check if the legend was clicked off or on
+    // Some charts emit selection state. If deselecting, we remove the filter.
+    if (!isSelected) {
+      this.globalFilterService.deleteKey(legendKey, false);
+      return;
+    }
+
+    this.globalFilterService.updateFilterSelection(
+      legendKey,
+      [clickedLegend],
+      false, // skipReload
+      data.widgetId,
+      true, // emit
+      listener,
+    );
+  }
+
+  /**
+   * Label Click Wrapper (X-Axis)
+   */
+  handleLabelClick(data: any, params: any): void {
+    if (!data?.enableLabelClick) return;
+
+    const labelKey = data.labelKey || 'labelKey';
+    const listener = data.labelListener || data.labelListner;
+
+    if (!listener) {
+      console.warn('Label click enabled but no listener defined', data);
+      return;
+    }
+
+    const clickedLabel = params.value || params.name;
+    if (!clickedLabel) return;
+
+    // Toggle logic: if already selected, deselect it. Otherwise, select it.
+    // X-axis clicks often behave as toggles.
+    if (this.globalFilterService.isSelected(labelKey, clickedLabel)) {
+      this.globalFilterService.deleteKey(labelKey, false);
+      // It might be better to reset with listener to target specific charts
+      // this.globalFilterService.resetFilterSelection(labelKey, false, listener);
+    } else {
+      this.globalFilterService.updateFilterSelection(
+        labelKey,
+        [clickedLabel],
+        false,
+        data.widgetId,
+        true,
+        listener,
+      );
+    }
+  }
+
+  /**
+   * Double X-Axis Click Handler
+   * Triggered when a user clicks on the secondary (group) x-axis label.
+   * Uses `doublexAxisKey` from config as the filter key for the API call.
+   */
+  handleDoubleXAxisClick(data: any, clickedValue: string): void {
+    if (!data?.enableDoubleXAxis || !data?.enableXAxis2Click) return;
+
+    const filterKey = data.doublexAxisKey;
+    if (!filterKey || !clickedValue) return;
+
+    const listener =
+      data?.xAxis2ClickListener ||
+      data?.labelListener ||
+      data?.labelListner ||
+      data?.filterListener ||
+      data?.filterListner;
+
+    // Toggle logic: if already selected, deselect; otherwise select
+    if (this.globalFilterService.isSelected(filterKey, String(clickedValue))) {
+      this.globalFilterService.resetFilterSelection(filterKey, false, listener);
+    } else {
+      this.globalFilterService.updateFilterSelection(
+        filterKey,
+        [clickedValue],
+        false,
+        data.widgetId,
+        true,
+        listener,
+      );
+    }
+  }
+
+  /**
+   * Double Y-Axis Click Handler
+   * Triggered when a user clicks on the secondary (right-side) y-axis label.
+   * Uses `doubleyAxisKey` from config as the filter key, falls back to `doublexAxisKey`.
+   */
+  handleDoubleYAxisClick(data: any, clickedValue: string): void {
+    if (!data?.enableDoubleYAxis || !data?.enableYAxis2Click) return;
+
+    const filterKey = data.doubleyAxisKey || data.doublexAxisKey;
+    if (!filterKey || !clickedValue) return;
+
+    const listener =
+      data?.yAxis2ClickListener ||
+      data?.labelListener ||
+      data?.labelListner ||
+      data?.filterListener ||
+      data?.filterListner;
+
+    // Toggle logic: if already selected, deselect; otherwise select
+    if (this.globalFilterService.isSelected(filterKey, String(clickedValue))) {
+      this.globalFilterService.resetFilterSelection(filterKey, false, listener);
+    } else {
+      this.globalFilterService.updateFilterSelection(
+        filterKey,
+        [clickedValue],
+        false,
+        data.widgetId,
+        true,
+        listener,
+      );
+    }
+  }
 
   /**
    * Checks if the chart should reload based on the filter event.
    * Logic:
-   * 1. If filterListener is NOT present in the event, return true (default behavior: all widgets update).
-   * 2. If filterListener IS present, return true only if this widgetId is in the list.
+   * 1. skipReload flag → never reload (initial trigger).
+   * 2. filterListener present → reload only if this widgetId is in the list.
+   * 3. No filterListener AND a widgetId is present → this is a chart-click with no targets, skip.
+   * 4. No filterListener AND no widgetId → global dropdown change, reload all.
    */
   shouldReload(filters: any, widgetId: string): boolean {
-    // If the emission is marked as skipReload (e.g. initialTrigger),
-    // charts should NOT fire an API call — they already loaded via ngAfterViewInit.
+    // Initial trigger — charts already loaded via ngAfterViewInit.
     if (filters?.skipReload) return false;
 
     if (filters?.filterListener) {
+      // A targeted event: only reload if this widgetId is explicitly listed.
       const listenerData = filters.filterListener;
       const listeners = Array.isArray(listenerData)
         ? listenerData
         : listenerData.split(',').map((s: string) => s.trim());
 
-      return listeners.includes(widgetId);
+      const willReload = listeners.includes(widgetId);
+
+      return willReload;
     }
+
+    // A chart click with no filterListener set means it has no targeted listeners.
+    // Do NOT reload any chart — the emitting chart forgot to configure targets.
+    // Only reload all when it's a global dropdown change (no widgetId).
+    if (filters?.widgetId) {
+      return false;
+    }
+
     return true;
   }
 
@@ -87,6 +255,19 @@ export class ChartFilterHandlerService {
         .filter((k: string) => k);
 
 
+    // Empty array means explicit deselection — always toggle OFF (remove filters)
+    if (Array.isArray(name) && name.length === 0) {
+      filterKeys.forEach((key, index) => {
+        const isLast = index === filterKeys.length - 1;
+        if (isLast) {
+          this.globalFilterService.resetFilterSelection(key, false, listener);
+        } else {
+          this.globalFilterService.deleteKey(key, false);
+        }
+      });
+      return;
+    }
+
     // Determine if we should toggle OFF (remove) or ON (update)
     // Rule: If ALL keys are currently selected with the same value, then we remove them.
     // Otherwise, we update/set them.
@@ -107,7 +288,8 @@ export class ChartFilterHandlerService {
       keyValues[key] = value;
 
       // Check if currently selected
-      if (!this.globalFilterService.isSelected(key, value)) {
+      // isSelected expects a string; compare against the string form of value
+      if (!this.globalFilterService.isSelected(key, String(value))) {
         allSelected = false;
       }
     }
@@ -132,13 +314,15 @@ export class ChartFilterHandlerService {
       filterKeys.forEach((key, index) => {
         console.log("lclick 29 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop");
         const val = keyValues[key];
+        // GlobalFilterService.updateFilterSelection expects an array of values
+        const valArray = Array.isArray(val) ? val : [val];
         const isLast = index === filterKeys.length - 1;
         // We call updateFilterSelection for each key individually.
         // emit only on last.
         // Pass 'listener' to respect dashboard config (targeted updates).
         this.globalFilterService.updateFilterSelection(
           key,
-          val,
+          valArray,
           false,
           data.widgetId,
           isLast,

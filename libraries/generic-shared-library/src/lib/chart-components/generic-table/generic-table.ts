@@ -6,10 +6,11 @@ import { CommonModule } from '@angular/common';
 
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
-import { takeUntil } from 'rxjs/internal/operators/takeUntil';
-import { debounceTime, Subject, Subscription, switchMap, tap } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, switchMap, tap, takeUntil } from 'rxjs/operators';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PageEvent } from '@angular/material/paginator';
+// use shared ConfigService from library
 import { HttpClient } from '@angular/common/http';
 import { PaginatorComponent } from '../../global-components/paginator/paginator.component';
 
@@ -87,6 +88,16 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Cross-filtering properties
   protected legendFilterSub!: Subscription;
+  // Stores the last active legendSync filter so it can be re-applied after a data reload
+  protected activeLegendSyncFilter: {
+    sourceWidgetId: string;
+    selectedLegends: string[];
+    selectedIndices: number[];
+    selectedColors: string[];
+    targetWidgetIds: string[];
+    visitedWidgetIds: string[];
+    isCategoryFilter: boolean;
+  } | null = null;
 
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
@@ -122,10 +133,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   constructor(
-    protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService,
-    protected chartFilterHandler: ChartFilterHandlerService,
-    protected http: HttpClient,
+    private configService: ConfigService,
+    private globalFilterService: GlobalFilterService,
+    private chartFilterHandler: ChartFilterHandlerService,
+    private http: HttpClient
   ) {
     this.legendFilterSub = this.globalFilterService.filter$.subscribe((filters: any) => {
       // Skip if data not yet available
@@ -135,6 +146,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
         if (filters?.legendSync) {
           this.handleLegendSync(filters);
+          // For category filters (label clicks), also trigger API reload
+          if (filters.isCategoryFilter) {
+            this.loadAndRenderChart(filters);
+          }
         } else {
           console.log('filters 22', filters);
           this.loadAndRenderChart(filters);
@@ -546,25 +561,30 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   // Emit filter based on selected headers
+  // Sends normalized column names (e.g. "Q1 2025") so charts and tables match consistently
   protected emitHeaderFilter(): void {
     const filterValues: string[] = [];
 
-    // Add group header labels (e.g., "2023", "2024")
+    // For group headers, expand to all normalized column names under the group
+    // e.g. clicking "2025" → sends ["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025"]
     this.selectedGroupHeaders.forEach((label) => {
-      if (label && !filterValues.includes(label)) {
-        filterValues.push(label);
+      const group = this.headerGroups.find((g) => g.label === label);
+      if (group?.columns) {
+        group.columns.forEach((col) => {
+          const normalizedCol = col.replace(/_/g, ' ');
+          if (!filterValues.includes(normalizedCol)) {
+            filterValues.push(normalizedCol);
+          }
+        });
       }
     });
 
-    // Add column header labels (e.g., "Q1", "Q2")
+    // For column headers, send normalized column key
+    // e.g. clicking "Q1_2025" header → sends ["Q1 2025"]
     this.selectedColumnHeaders.forEach((column) => {
-      const label = this.columnLabels[column] || column;
-      if (label && !filterValues.includes(label)) {
-        filterValues.push(label);
-      }
-      // Also add the column key itself for matching
-      if (column && !filterValues.includes(column)) {
-        filterValues.push(column);
+      const normalizedCol = column.replace(/_/g, ' ');
+      if (!filterValues.includes(normalizedCol)) {
+        filterValues.push(normalizedCol);
       }
     });
 
@@ -589,7 +609,59 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Use utility for category-based filter
     if (isCategoryFilter) {
-      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners);
+      const labelKey = this.data?.labelKey || this.data?.legendKey || this.data?.filterKey;
+      const listenerStr = Array.isArray(filterListeners) ? filterListeners.join(',') : filterListeners;
+
+      // Set filter values in requestParams so listening charts include them in API payload
+      if (selectedLegends.length > 0) {
+        // Set the primary labelKey with individual categories (e.g., ["Q1 2025", "Q2 2025"])
+        if (labelKey) {
+          this.globalFilterService.updateFilterSelection(
+            labelKey,
+            selectedLegends,
+            false,
+            widgetId,
+            false, // don't emit yet — we emit manually below
+            listenerStr,
+          );
+        }
+
+        // For group header clicks, also set doublexAxisKey with the group values (e.g., "2025")
+        if (this.selectedGroupHeaders.size > 0 && this.data?.doublexAxisKey) {
+          const groupValues = Array.from(this.selectedGroupHeaders);
+          this.globalFilterService.updateFilterSelection(
+            this.data.doublexAxisKey,
+            groupValues,
+            false,
+            widgetId,
+            false,
+            listenerStr,
+          );
+        }
+      } else {
+        // Deselection: clear the filter keys
+        if (labelKey) {
+          this.globalFilterService.deleteKey(labelKey, false);
+        }
+        if (this.data?.doublexAxisKey) {
+          this.globalFilterService.deleteKey(this.data.doublexAxisKey, false);
+        }
+      }
+
+      const filterData = buildCategoryFilterData(selectedLegends, widgetId, filterListeners, labelKey);
+
+      // Attach requestParams so listening charts send them in API payload
+      const requestParams: Record<string, any> = {};
+      if (selectedLegends.length > 0) {
+        if (labelKey) {
+          requestParams[labelKey] = selectedLegends;
+        }
+        if (this.selectedGroupHeaders.size > 0 && this.data?.doublexAxisKey) {
+          requestParams[this.data.doublexAxisKey] = Array.from(this.selectedGroupHeaders);
+        }
+      }
+      (filterData as any).requestParams = requestParams;
+
       (this.globalFilterService as any).filterSubject.next(filterData);
     } else {
       // Regular cell-based filter
@@ -635,6 +707,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Handle reset signal (empty legends = show all)
     if (event.selectedLegends.length === 0 && event.selectedIndices.length === 0) {
+      this.activeLegendSyncFilter = null;
       this.dataSource = [...this.originalDataSource];
       this.selectedGroupHeaders.clear();
       this.selectedColumnHeaders.clear();
@@ -644,6 +717,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // Store the active filter so it can be re-applied after a data reload
+    this.activeLegendSyncFilter = { ...event, isCategoryFilter: event.isCategoryFilter || false };
+
     // Clear any previous header highlights
     this.selectedGroupHeaders.clear();
     this.selectedColumnHeaders.clear();
@@ -652,36 +728,29 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // Check if this is a category-based filter (from table header clicks like "2023", "Q4")
     if (event.isCategoryFilter) {
-      // Check if any legends match group headers using utility
-      const groupLabels = this.headerGroups.map((g) => g.label).filter(Boolean);
-      const matchingGroupLabels = findMatchingCategories(
-        groupLabels,
-        event.selectedLegends,
-        matchMode,
-      );
-
-      // Check if any legends match column headers/keys using utility
-      const allColumnValues: string[] = [];
-      this.displayedColumns.forEach((col) => {
-        allColumnValues.push(col);
-        allColumnValues.push(this.columnLabels[col] || col);
-        allColumnValues.push(col.replace(/_/g, ' ')); // "Q4_2024" -> "Q4 2024"
-      });
-
+      // Match columns using normalized key (e.g. "Q1_2025" → "Q1 2025") with exact mode
+      // to avoid false positives where short labels like "Q1" match "Q1 2025" via contains
       const matchingColumns = this.displayedColumns.filter((col) => {
-        const label = this.columnLabels[col] || col;
         const normalizedCol = col.replace(/_/g, ' ');
         return event.selectedLegends.some(
           (legend) =>
-            matchValue(col, legend, matchMode) ||
-            matchValue(label, legend, matchMode) ||
-            matchValue(normalizedCol, legend, matchMode),
+            matchValue(col, legend, 'exact') ||
+            matchValue(normalizedCol, legend, 'exact'),
         );
       });
 
-      // If we have matching headers, highlight them
-      if (matchingGroupLabels.length > 0 || matchingColumns.length > 0) {
-        matchingGroupLabels.forEach((label) => this.selectedGroupHeaders.add(label));
+      // Auto-select group header only when ALL its columns are matched
+      // e.g. clicking year "2025" sends Q1-Q4 2025 → all 4 columns match → highlight "2025" group
+      // but clicking "Q1 2025" sends only 1 → not all columns → don't highlight "2025" group
+      for (const group of this.headerGroups) {
+        if (!group.label || !group.columns?.length) continue;
+        const allColumnsMatched = group.columns.every((col) => matchingColumns.includes(col));
+        if (allColumnsMatched) {
+          this.selectedGroupHeaders.add(group.label);
+        }
+      }
+
+      if (matchingColumns.length > 0) {
         matchingColumns.forEach((col) => this.selectedColumnHeaders.add(col));
         // Don't filter rows for category-based selection, just highlight headers
         return;
@@ -770,6 +839,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+
   protected processApiResponse(res: any): void {
     let tableData: any[] = [];
 
@@ -854,10 +924,16 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     this.initGroupedHeaders();
 
+    // Re-apply active legendSync filter if data was reloaded while a filter was active
+    if (this.activeLegendSyncFilter) {
+      this.handleExternalLegendFilter(this.activeLegendSyncFilter);
+    }
+
     setTimeout(() => {
       this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex);
     }, 200);
   }
+
 
   protected formatCurrency(value: number): string {
     if (value === undefined || value === null) return '-';
@@ -865,6 +941,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M';
     if (value >= 1000) return (value / 1000).toFixed(1) + 'K';
     return value.toFixed(1);
+
   }
 
   onPageChange(event: any) {

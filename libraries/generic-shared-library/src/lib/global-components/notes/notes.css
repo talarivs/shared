@@ -6,7 +6,7 @@
 .note-line {
 	margin: 0 0 2px 0;
 	font-family: inherit;
-	font-size: 13px;
+	font-size: calc(13px * var(--dvm-font-scale, 1));
 	font-weight: 700;
 	line-height: 1.25;
 	color: #000;

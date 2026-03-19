@@ -60,7 +60,7 @@ export class GlobalFilterService {
     isQueryParam = false,
     widgetId?: string,
     emit: boolean = true,
-    filterListener?: string,
+    filterListener?: string | string[],
   ): void {
 
     console.log("lclick 30 inside updateFilterSelection", keyOrKeys, values, isQueryParam, widgetId, emit, filterListener);
@@ -107,7 +107,11 @@ export class GlobalFilterService {
     // console.log('lclick 38 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
   }
 
-  resetFilterSelection(key: string, isQueryParam = false, filterListener?: string): void {
+  resetFilterSelection(
+    key: string,
+    isQueryParam = false,
+    filterListener?: string | string[],
+  ): void {
     console.log('inside resetFilterSelection', key, isQueryParam);
     delete this.selectedFilters[key];
     if (isQueryParam) {
@@ -140,6 +144,7 @@ export class GlobalFilterService {
   updateAllFilters(newFilters: any): void {
     console.log('inside updateAllFilters', newFilters);
     this.filters = newFilters;
+    this.selectedFilters = {};
     this.filterSubject.next(this.filters);
     this.currentSelectedFilter.next({});
   }

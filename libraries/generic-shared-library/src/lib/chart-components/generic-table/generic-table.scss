@@ -7,7 +7,7 @@
 }
 
 .tableheader {
-  font-size: 13px;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   background: black !important;
   color: white !important;
   position: sticky;
@@ -55,6 +55,9 @@
   /* Enable both horizontal and vertical scroll */
   width: 100%;
 }
+.table-height {
+  height: 100%;
+}
 
 .table-content-wrapper {
   min-width: 100%;
@@ -75,7 +78,7 @@
 }
 
 ::ng-deep .mat-mdc-header-cell {
-  font-size: 12px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: 600;
   padding: 2px 6px !important;
   text-align: center;

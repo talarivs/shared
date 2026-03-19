@@ -1,3 +1,4 @@
+
 .dropdown {
   background-color: #ffffff;
   padding-top: 5px;
@@ -9,13 +10,22 @@
     margin: 0 5px;
   }
 }
-
 .col-auto {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
-
 ::ng-deep
   .mat-mdc-form-field-type-mat-select:not(.mat-form-field-disabled)
   .mat-mdc-text-field-wrapper {
   background-color: #ffffff;
-}
+}
+.reset {
+  padding-top: 20px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
+
+  mat-icon {
+    font-size: calc(24px * var(--dvm-font-scale, 1));
+    width: calc(24px * var(--dvm-font-scale, 1));
+    height: calc(24px * var(--dvm-font-scale, 1));
+  }
+}
+

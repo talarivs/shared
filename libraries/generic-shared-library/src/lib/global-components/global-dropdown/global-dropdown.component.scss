@@ -14,7 +14,7 @@
 }
 
 .search-icon {
-  font-size: 20px;
+  font-size: calc(20px * var(--dvm-font-scale, 1));
   color: #888;
   // margin-right: 4px;
   padding-top: 1px;
@@ -24,12 +24,13 @@
   border: none;
   outline: none;
   flex: 1;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
 }
 
 .filter-label {
-  display: block;
-  font-size: 16px;
+
+  font-size: calc(0.8rem * var(--dvm-font-scale, 1));
+
   font-weight: 600;
   line-height: 1;
   margin: 0 0 4px 2px;
@@ -38,12 +39,10 @@
 }
 
 ::ng-deep .ng-select {
-  min-width: var(--dropdown-width, 230px) !important;
-  width: var(--dropdown-width, 230px) !important;
-  height: var(--dropdown-height, 26px) !important;
-  min-height: var(--dropdown-height, 26px) !important;
-  margin: 0 !important;
-  display: block;
+
+  min-width: calc(230px * var(--dvm-font-scale, 1)) !important;
+  width: calc(230px * var(--dvm-font-scale, 1)) !important;
+
 }
 
 // ::ng-deep .ng-select .ng-select-container {
@@ -60,13 +59,14 @@
   display: flex !important;
   align-items: center !important;
   flex-wrap: nowrap;
-  width: 100% !important;
-  height: var(--dropdown-height, 26px) !important;
-  min-height: var(--dropdown-height, 26px) !important;
+
+  width: calc(180px * var(--dvm-font-scale, 1));
+  height: calc(36px * var(--dvm-font-scale, 1));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  padding-right: 40px;
+  padding-right: calc(40px * var(--dvm-font-scale, 1));
+
   box-sizing: border-box;
   margin: 0 !important;
   border: 1px solid #ccc !important;
@@ -84,28 +84,19 @@
 
 .custom-option {
   padding-top: 10px;
+
+
+  input[type="checkbox"] {
+    width: calc(14px * var(--dvm-font-scale, 1));
+    height: calc(14px * var(--dvm-font-scale, 1));
+    cursor: pointer;
+  }
 }
 
-/* Allow long option text to wrap inside the dropdown list */
-::ng-deep .ng-dropdown-panel .ng-option {
-  white-space: normal !important;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-  padding: 6px 10px !important;
-}
+// Scale option checkboxes in dropdown panel
+::ng-deep .ng-option input[type="checkbox"] {
+  width: calc(14px * var(--dvm-font-scale, 1));
+  height: calc(14px * var(--dvm-font-scale, 1));
+  cursor: pointer;
 
-/* Allow selected labels (single/multi) to wrap in the value container */
-::ng-deep .ng-select .ng-value-container,
-::ng-deep .ng-select .ng-value-container .ng-value-label {
-  white-space: normal !important;
-  overflow-wrap: anywhere;
-}
-
-/* Force the ng-select caret to point down when closed and up when open */
-::ng-deep .ng-select .ng-arrow {
-  transform: rotate(180deg) !important;
-}
-
-::ng-deep .ng-select.ng-select-open .ng-arrow {
-  transform: rotate(0deg) !important;
 }

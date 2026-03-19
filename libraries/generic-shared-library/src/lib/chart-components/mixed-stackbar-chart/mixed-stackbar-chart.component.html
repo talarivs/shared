@@ -1,11 +1,11 @@
 
-<div class="card mb-0 mt-0" *ngIf="data">
+<div class="card mb-0 mt-0"  [style.margin-left]="data.marginleft" *ngIf="data">
   <div class="card-header" style="border-bottom: none; padding: 4px 6px;">
     <div class="card-title d-flex flex-column">
-      <h6 style="margin: 0;" [style.font-size]="data.titleFontSize || '16px'" [style.text-align]="data.titleAlignment || 'center'">{{data.title}}</h6>
+      <h6 style="margin: 0; font-size: calc(16px * var(--dvm-font-scale, 1));" [style.text-align]="data.titleAlignment || 'center'">{{data.title}}</h6>
     </div>
   </div>
-  <div class="card-body" style="padding: 4px;">
+  <div class="card-body" style="padding: 4px; position: relative;">
     <!-- Custom Legend -->
     <div class="legend-wrapper" *ngIf="legendItems.length > 0">
       <button
@@ -41,18 +41,15 @@
       </button>
     </div>
 
-    <div class="chart-container-wrapper">
-      <div #chartContainer class="chart-container" style="width:100%;">
-        <div [id]="data.widgetId" [style.height]="data.height || '250px'" style="width: 100%;"></div>
-      </div>
+    <!-- Chart container: direct child div[id] so global responsive CSS + service font scaling apply -->
+    <div #chartContainer [id]="data.widgetId" style="width: 100%;" [style.height]="data.height || 'var(--dvm-chart-height, 300px)'"></div>
 
-      <!-- Horizontal scrollbar track -->
-      <div class="scrollbar-track horizontal" *ngIf="allCategories.length > maxVisibleCategories">
-        <div class="scrollbar-thumb horizontal"
-             [style.width.px]="getScrollbarThumbWidth()"
-             [style.left.px]="getScrollbarThumbLeft()"
-             (mousedown)="onScrollbarMouseDown($event)">
-        </div>
+    <!-- Horizontal scrollbar track -->
+    <div class="scrollbar-track horizontal" *ngIf="allCategories.length > maxVisibleCategories">
+      <div class="scrollbar-thumb horizontal"
+           [style.width.px]="getScrollbarThumbWidth()"
+           [style.left.px]="getScrollbarThumbLeft()"
+           (mousedown)="onScrollbarMouseDown($event)">
       </div>
     </div>
   </div>

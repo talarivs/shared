@@ -16,9 +16,15 @@
 }
 
 .toggle-btn {
+
   min-height: 27px;
   padding: 4px 6px;
   font-size: 13px;
+
+  /* Use a fixed height and flex centering for perfectly still symbols */
+  height: calc(38px * var(--dvm-font-scale, 1));
+  font-size: calc(13px * var(--dvm-font-scale, 1));
+
   font-weight: 500;
   border: 0;
   background: var(--toggle-bg);

@@ -27,7 +27,7 @@
   border: 1px solid #d1d1d1;
   background: #fff;
   cursor: pointer;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: bold;
   padding: 2px 8px;
   color: #333;
@@ -46,35 +46,35 @@
 }
 
 .legend-color-box {
-  width: 12px;
-  height: 12px;
+  width: calc(12px * var(--dvm-font-scale, 1));
+  height: calc(12px * var(--dvm-font-scale, 1));
   margin-right: 6px;
   border-radius: 2px;
 }
 
 .legend-label {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   color: #333;
   white-space: nowrap;
 }
 
-.chart-container-wrapper {
-  position: relative;
-}
-.chart-container {
-  width: 100%;
-}
 .scrollbar-track.horizontal {
-  position: relative;
-  height: 12px;
-  margin-top: 6px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(12px * var(--dvm-font-scale, 1));
   background: transparent;
+  pointer-events: none;
+}
+.scrollbar-thumb.horizontal {
+  pointer-events: auto;
 }
 .scrollbar-thumb.horizontal {
   position: absolute;
-  height: 8px;
+  height: calc(8px * var(--dvm-font-scale, 1));
   top: 2px;
   background: rgba(0,0,0,0.2);
-  border-radius: 4px;
+  border-radius: calc(4px * var(--dvm-font-scale, 1));
   cursor: pointer;
 }
