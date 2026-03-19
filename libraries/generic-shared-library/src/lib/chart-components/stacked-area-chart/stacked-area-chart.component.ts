@@ -33,7 +33,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        this.renderChart(res);
         this.addResizeListener();
       },
       error: () => {
@@ -54,7 +54,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          this.renderChart(res?.data);
+          this.renderChart(res);
           this.addResizeListener();
         },
         error: () => {
@@ -80,15 +80,37 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
   }
 
-  protected renderChart(chartData?: { category: string[]; series: any[] }): void {
-    const series = chartData?.series.map((s: any) => ({
-      name: s.name,
-      type: s.type || 'line',
-      stack: s.stack || 'Total',
-      areaStyle: s.areaStyle || {},
-      emphasis: { focus: 'series' },
-      data: s.value,
-    }));
+  protected renderChart(res?: any): void {
+    if (!this.data || !res) return;
+
+    let categories: string[] = [];
+    let series: any[] = [];
+
+    const rawArray = res.bar || res.data?.bar || (Array.isArray(res.data) ? res.data : null);
+
+    if (rawArray && Array.isArray(rawArray)) {
+      const catKey = this.data.categoryKey || 'category';
+      const valKey = this.data.valueKey || 'value';
+      categories = rawArray.map(item => item[catKey]);
+      
+      // If no series defined, treat the array as a single series
+      series = [{
+        name: this.data.title || 'Value',
+        type: 'line',
+        areaStyle: {},
+        data: rawArray.map(item => item[valKey])
+      }];
+    } else if (res.category && res.series) {
+      categories = res.category;
+      series = res.series.map((s: any) => ({
+        name: s.name,
+        type: s.type || 'line',
+        stack: s.stack || 'Total',
+        areaStyle: s.areaStyle || {},
+        emphasis: { focus: 'series' },
+        data: s.value,
+      }));
+    }
 
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
@@ -111,6 +133,7 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       xAxis: {
         type: 'category',
         boundaryGap: false,
+        data: categories
       },
       yAxis: {
         type: 'value',
