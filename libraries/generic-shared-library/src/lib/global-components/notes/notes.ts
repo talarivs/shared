@@ -21,7 +21,7 @@ export class Notes implements OnInit {
   @Input() data?: NotesData;
   notes: NoteItem[] = [];
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) { }
 
   ngOnInit(): void {
     console.log('Notes component initialized with data:', this.data?.marginTop);

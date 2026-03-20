@@ -1,9 +1,9 @@
 .filter-container {
   display: flex;
   flex-direction: column;
-  margin: 0 0px 0px 0;
-  // min-width: 230px;
+  width: fit-content;
 }
+
 .search-wrapper {
   display: flex;
   align-items: center;
@@ -28,47 +28,63 @@
 }
 
 .filter-label {
+
   font-size: calc(0.8rem * var(--dvm-font-scale, 1));
+
   font-weight: 600;
-  margin-bottom: 2px;
-  padding-left: 4px;
-  padding-bottom: 4px;
+  line-height: 1;
+  margin: 0 0 4px 2px;
+  padding: 0;
+  text-align: left;
 }
 
 ::ng-deep .ng-select {
+
   min-width: calc(230px * var(--dvm-font-scale, 1)) !important;
   width: calc(230px * var(--dvm-font-scale, 1)) !important;
+
 }
+
 // ::ng-deep .ng-select .ng-select-container {
-  // width: 180px !important;
-  // max-width: 600px !important;
-  // min-width: 180px !important;
+// width: 180px !important;
+// max-width: 600px !important;
+// min-width: 180px !important;
 // }
 
 ::ng-deep .ng-select.ng-select-multiple .ng-select-container .ng-value-container {
   flex-wrap: nowrap !important;
 }
+
 ::ng-deep .ng-select-container {
- display: flex;
-  align-items: center;
+  display: flex !important;
+  align-items: center !important;
   flex-wrap: nowrap;
+
   width: calc(180px * var(--dvm-font-scale, 1));
   height: calc(36px * var(--dvm-font-scale, 1));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   padding-right: calc(40px * var(--dvm-font-scale, 1));
+
   box-sizing: border-box;
+  margin: 0 !important;
+  border: 1px solid #ccc !important;
+  border-radius: 0 !important;
 }
+
 .searchInput {
   padding: 2px;
   // color: #212529;
 }
+
 .custom-multi-label-wrapper {
   display: flex;
 }
+
 .custom-option {
   padding-top: 10px;
+
 
   input[type="checkbox"] {
     width: calc(14px * var(--dvm-font-scale, 1));
@@ -82,4 +98,5 @@
   width: calc(14px * var(--dvm-font-scale, 1));
   height: calc(14px * var(--dvm-font-scale, 1));
   cursor: pointer;
+
 }

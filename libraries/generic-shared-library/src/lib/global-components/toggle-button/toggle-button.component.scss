@@ -1,44 +1,92 @@
 .toggle-button-group {
-  display: grid; 
-  /* Creates two columns for the bottom row symbols */
-  grid-template-columns: repeat(2, 1fr); 
-  border: 1px solid #d1d5db;
+  --toggle-border: #d1d5db;
+  --toggle-bg: #ffffff;
+  --toggle-text: #374151;
+  --toggle-active: #b4061b;
+
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--toggle-border);
   border-radius: 6px;
   overflow: hidden;
-  width: max-content; /* Keeps the group tight to the content */
-  margin-bottom: 60px;
+  background: transparent;
+  width: min(100%, 550px);
+  margin-bottom: 16px;
 }
 
 .toggle-btn {
+
+  min-height: 27px;
+  padding: 4px 6px;
+  font-size: 13px;
+
   /* Use a fixed height and flex centering for perfectly still symbols */
   height: calc(38px * var(--dvm-font-scale, 1));
   font-size: calc(13px * var(--dvm-font-scale, 1));
+
   font-weight: 500;
-  border: none;
-  background: #ffffff;
-  color: #374151;
+  border: 0;
+  background: var(--toggle-bg);
+  color: var(--toggle-text);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s; /* Optional: adds a smooth fade */
+  text-align: center;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  border: 1px solid var(--toggle-border);
+  margin: 0;
+}
 
-  /* Target the first button ("Yearly Overview") */
-  &:first-child {
-    grid-column: 1 / span 2; /* Spans across both columns */
-    border-bottom: 1px solid #d1d5db; /* Separates it from the symbols below */
-    padding: 10px 18px;
-    font-weight: 600;
-  }
+.toggle-button-group.is-special-split {
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  /* Target the symbol buttons for the vertical divider */
-  &:nth-child(2) {
-    border-right: 1px solid #d1d5db;
-  }
+.toggle-top-subgroup {
+  display: grid;
+  gap: 0;
+}
 
-  &.active {
-    background: #b4061b;
-    color: #ffffff;
-    
+.toggle-subgroup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 0px; //   second layer of toggle
+  background: transparent;
+}
+
+.toggle-button-group .toggle-btn {
+  border-top: 0;
+  border-left: 0;
+}
+
+.toggle-button-group .toggle-btn:first-child {
+  border-left: 1px solid var(--toggle-border);
+}
+
+.toggle-subgroup .toggle-btn {
+  border-top: 0;
+  border-left: 0;
+}
+
+.toggle-subgroup .toggle-btn:first-child {
+  border-left: 1px solid var(--toggle-border);
+}
+
+.toggle-top-subgroup .toggle-btn {
+  border-top: 0;
+  border-left: 0;
+}
+
+.toggle-top-subgroup .toggle-btn:first-child {
+  border-left: 1px solid var(--toggle-border);
+}
+
+.toggle-btn.active {
+  background: var(--toggle-active);
+  color: #fff;
+}
+
+@media (max-width: 576px) {
+  .toggle-button-group {
+    width: 100%;
   }
 }
