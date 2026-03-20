@@ -1,0 +1,6 @@
+.meta-info {
+  display: flex;
+  gap: calc(10px * var(--dvm-font-scale, 1));
+  font-size: calc(11px * var(--dvm-font-scale, 1));
+  color: #4b5563;
+}

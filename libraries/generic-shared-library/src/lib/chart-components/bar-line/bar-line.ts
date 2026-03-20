@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
 
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 
 type SeriesMode = 'bar' | 'line';
 
@@ -45,6 +46,8 @@ export class BarLine implements AfterViewInit, OnDestroy {
   protected myChart!: echarts.ECharts;
   private filterSubscription!: Subscription;
   private resizeObserver: ResizeObserver | null = null;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   private renderRetryCount = 0;
   private readonly maxRenderRetries = 12;
   private isCtrlPressed = false;
@@ -73,6 +76,10 @@ export class BarLine implements AfterViewInit, OnDestroy {
     setTimeout(() => this.loadAndRenderChart(), 0);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.myChart?.resize();
+    });
   }
 
   private loadAndRenderChart(filters?: any): void {
@@ -131,6 +138,9 @@ export class BarLine implements AfterViewInit, OnDestroy {
     }
 
     const config = this.data?.chartConfig || {};
+    // Font scale for large / TV screens
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.round(px * fs);
     const normalized = this.normalizeInput(chartData);
     this.metaInfo = normalized.metaInfo;
 
@@ -291,7 +301,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
           yAxisIndex: item.yAxisIndex ?? 0,
           xAxisIndex: 0,
           itemStyle: { color: colorPalette[idx % colorPalette.length] },
-          barMaxWidth: config.barMaxWidth || 32,
+          barMaxWidth: sc(config.barMaxWidth || 32),
           label:
             config.showBarLabels === false
               ? { show: false }
@@ -299,7 +309,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
                 show: true,
                 position: 'top',
                 formatter: (params: any) => `${Math.round(params.value)}${barSuffix}`,
-                fontSize: 10,
+                fontSize: sc(10),
                 color: '#444',
               },
           data: dataPoints,
@@ -313,8 +323,8 @@ export class BarLine implements AfterViewInit, OnDestroy {
         xAxisIndex: 0,
         itemStyle: { color: colorPalette[idx % colorPalette.length] },
         symbol: config.lineSymbol || 'circle',
-        symbolSize: config.lineSymbolSize || 6,
-        lineStyle: { width: config.lineWidth || 2 },
+        symbolSize: sc(config.lineSymbolSize || 6),
+        lineStyle: { width: sc(config.lineWidth || 2) },
         label:
           config.showLineLabels === false
             ? { show: false }
@@ -322,7 +332,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
               show: true,
               position: 'top',
               formatter: (params: any) => `${Number(params.value).toFixed(lineDecimals)}${lineSuffix}`,
-              fontSize: 10,
+              fontSize: sc(10),
               color: '#444',
             },
         data: dataPoints,
@@ -333,6 +343,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
+        textStyle: { fontSize: sc(12) },
         formatter: (items: any) => {
           const rows = Array.isArray(items) ? items : [items];
           const title = rows[0]?.axisValueLabel || rows[0]?.name || '';
@@ -350,17 +361,19 @@ export class BarLine implements AfterViewInit, OnDestroy {
         },
       },
       legend: {
-        top: 0,
+        top: sc(4),
         left: 'center',
         type: 'scroll',
         data: seriesConfig.map((s) => s.name),
-        textStyle: { fontSize: 11 },
+        textStyle: { fontSize: sc(11) },
+        itemWidth: sc(14),
+        itemHeight: sc(10),
       },
       grid: {
-        top: config.gridTop || 42,
-        left: config.gridLeft || 40,
-        right: config.gridRight || 48,
-        bottom: config.gridBottom || (enableQuarterYearAxis ? 92 : 72),
+        top: sc(config.gridTop || 60),
+        left: sc(config.gridLeft || 40),
+        right: sc(config.gridRight || 48),
+        bottom: sc(config.gridBottom || (enableQuarterYearAxis ? 92 : 72)),
         containLabel: true,
       },
       xAxis: enableQuarterYearAxis
@@ -374,13 +387,13 @@ export class BarLine implements AfterViewInit, OnDestroy {
               clickable: true,
               interval: 0,
               rotate: config.xAxisRotate ?? 0,
-              fontSize: 11,
+              fontSize: sc(11),
             },
           },
           {
             type: 'category',
             position: 'bottom',
-            offset: config.yearAxisOffset ?? 22,
+            offset: sc(config.yearAxisOffset ?? 22),
             data: yearAxisValues,
             triggerEvent: true,
             axisTick: { show: false },
@@ -389,7 +402,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
               clickable: true,
               interval: 0,
               rotate: 0,
-              fontSize: 11,
+              fontSize: sc(11),
               color: config.yearLabelColor || '#374151',
               fontWeight: config.yearLabelFontWeight || 600,
             },
@@ -403,23 +416,25 @@ export class BarLine implements AfterViewInit, OnDestroy {
             clickable: true,
             interval: 0,
             rotate: config.xAxisRotate ?? 45,
-            fontSize: 11,
+            fontSize: sc(11),
           },
         },
       yAxis: [
         {
           type: 'value',
           name: config.leftAxisName || `Sales ($${barSuffix})`,
+          nameTextStyle: { fontSize: sc(12) },
           min: 0,
-          axisLabel: { formatter: `{value}${barSuffix}` },
+          axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}` },
           splitLine: { show: false },
         },
         {
           type: 'value',
           name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
+          nameTextStyle: { fontSize: sc(12) },
           min: config.rightAxisMin ?? 40,
           max: config.rightAxisMax ?? 100,
-          axisLabel: { formatter: `{value}${lineSuffix}` },
+          axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}` },
           splitLine: { show: false },
           show: !lineSeriesExplicitlyDisabled,
         },
@@ -970,6 +985,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.filterSubscription?.unsubscribe();
+    this.reflowSub?.unsubscribe();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
