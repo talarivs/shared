@@ -39,7 +39,7 @@
 	font-size: calc(10px * var(--dvm-font-scale, 1));
 	font-weight: 600;
 	line-height: 1;
-	padding: 8px 7px;
+	padding: 8px 10px;
 	min-height: 26px;
 	border-radius: 0;
 	cursor: pointer;

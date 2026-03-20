@@ -1,0 +1,5 @@
+.card-body {
+  /* Ensures the card expands to fit your 700px/750px chart */
+  min-height: min-content; 
+  overflow: visible;
+}

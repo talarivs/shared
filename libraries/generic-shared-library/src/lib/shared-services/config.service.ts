@@ -12,6 +12,7 @@ export class ConfigService {
   // simple in-memory map to deduplicate identical concurrent requests
   protected inProgressRequests: Map<string, Observable<any>> = new Map();
 
+
   /**
    * In-flight request cache.
    * Key = method + URL + payload string + query params.
@@ -168,6 +169,8 @@ export class ConfigService {
 
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
+
+    console.log('lclick 39 inside getConfig config service', url, data, filters, method, isTable);
 
     // Embed Query Params into URL
     if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
