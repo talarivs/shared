@@ -1,5 +1,5 @@
 
-<div class="card mb-0 mt-0"  [style.margin-left]="data.marginleft" *ngIf="data">
+<div class="card mb-5"  [style.margin-left]="data.marginleft" *ngIf="data">
   <div class="card-header" style="border-bottom: none; padding: 4px 6px;">
     <div class="card-title d-flex flex-column">
       <h6 style="margin: 0; font-size: calc(16px * var(--dvm-font-scale, 1));" [style.text-align]="data.titleAlignment || 'center'">{{data.title}}</h6>
@@ -22,7 +22,10 @@
         (scroll)="updateArrowVisibility()">
         <div
           class="legend-item"
-          *ngFor="let item of legendItems">
+          *ngFor="let item of legendItems"
+          (click)="onLegendItemClick(item.name)"
+          [style.cursor]="'pointer'"
+          [style.opacity]="selectedLegends.length > 0 && !selectedLegends.includes(item.name) ? 0.3 : 1">
           <span
             class="legend-color-box"
             [style.background]="item.color">
