@@ -7,15 +7,13 @@ import {
   AfterViewInit,
   ViewChild,
   ElementRef,
-  OnDestroy,
-  inject
+  OnDestroy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
-import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
@@ -32,7 +30,7 @@ export interface ClusteredBarSeries {
   templateUrl: './clustered-bar-chart.component.html',
   styleUrls: ['./clustered-bar-chart.component.scss']
 })
-export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestroy {
+export class ClusteredBarChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   @ViewChild('chartContainer', { static: false })
   chartContainer!: ElementRef<HTMLDivElement>;
 
@@ -54,8 +52,6 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   protected chart!: echarts.ECharts;
   protected lastRawBar: any[] = [];
   private resizeObserver!: ResizeObserver;
-  protected responsiveLayoutService = inject(ResponsiveLayoutService);
-  protected reflowSub?: Subscription;
   // Scroll offset for visible window
   scrollOffset = 0;
   maxVisibleCategories = 5;
@@ -64,7 +60,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   secondaryLabels: string[] = [];
   visibleHeight = 250;
   // row height in px for each category row inside chart
-  rowHeight = 80;
+  rowHeight = 56;
   // reserved label and scrollbar widths (pixels) so chart grid can accommodate them
   labelWidth = 40;
   scrollbarWidth = 12;
@@ -81,11 +77,11 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
     protected chartFilterHandler: ChartFilterHandlerService
-  ) {}
+  ) { }
 
   ngAfterViewInit(): void {
     console.log('ClusteredBar: ngAfterViewInit, chartContainer element:', this.chartContainer?.nativeElement);
-    
+
     this.resizeObserver = new ResizeObserver(() => {
       this.chart?.resize();
     });
@@ -131,12 +127,20 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.chart = echarts.init(this.chartContainer.nativeElement);
     this.resizeObserver.observe(this.chartContainer.nativeElement);
     console.log('ClusteredBar: Chart instance initialized:', this.chart);
-    setTimeout(() => this.chart?.resize(), 0);
-
-    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
-      this.chart?.resize();
-    });
-
+    // Ensure container and its parents have the fixed height so ECharts measures correctly
+    try {
+      const chartEl = this.chartContainer.nativeElement as HTMLDivElement;
+      const areaEl = chartEl.parentElement as HTMLDivElement | null;
+      const wrapperEl = areaEl?.parentElement as HTMLDivElement | null;
+      const h = this.visibleHeight + 'px';
+      chartEl.style.height = h;
+      if (areaEl) areaEl.style.height = h;
+      if (wrapperEl) wrapperEl.style.height = h;
+      // force resize after DOM changes
+      setTimeout(() => this.chart.resize(), 0);
+    } catch (e) {
+      // ignore
+    }
     this.filterSub = this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe((filters: any) => {
@@ -178,23 +182,26 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
-    this.reflowSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }
 
   protected loadAndRenderChart(filters?: any): void {
+    // Ensure visibleHeight respects the configured fixed height every time data is (re)loaded
+    const heightStr = this.data?.height || this.visibleHeight + 'px';
+    this.visibleHeight = parseInt(heightStr as string, 10);
     // Read showLegend configuration from JSON (chartConfig.showLegend or top-level showLegend)
     this.showLegend = (this.data?.chartConfig && typeof this.data.chartConfig.showLegend !== 'undefined')
       ? Boolean(this.data.chartConfig.showLegend)
       : (typeof this.data?.showLegend !== 'undefined' ? Boolean(this.data.showLegend) : this.showLegend);
-    // Update visibleHeight from actual container for scrollbar calculations
+    // Apply height to container element immediately so ECharts measures correctly
     try {
-      const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
-      if (actualHeight && actualHeight > 0) {
-        this.visibleHeight = actualHeight;
+      if (this.chartContainer && this.chartContainer.nativeElement) {
+        this.chartContainer.nativeElement.style.height = this.visibleHeight + 'px';
       }
-      this.chart?.resize();
+      if (this.chart) {
+        this.chart.resize();
+      }
     } catch (e) {
       // ignore if DOM not ready
     }
@@ -212,12 +219,12 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
       next: (res: any) => {
         console.log('ClusteredBar: config response=', res);
         const payload = res?.data || res;
-        
+
         // Extract title from response if available
         if (payload?.title) {
           this.chartTitle = payload.title;
         }
-        
+
         // Handle response with bar property (raw data array)
         if (payload?.bar && Array.isArray(payload.bar)) {
           console.log('ClusteredBar: transforming bar data...');
@@ -251,19 +258,19 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
           this.categories = [];
           this.series = [];
         }
-        
-            // Assign colors using chartConfig keys if provided
-            const defaultPalette = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'];
-            const topNColors: string[] = this.data?.chartConfig?.topNColorsByStackPosition || [];
-            const colorMap: { [k: string]: string } = this.data?.chartConfig?.colorMap || {};
-            const colors = this.data?.colors || defaultPalette;
-            const getSeriesColor = (name: string, idx: number) => {
-              if (topNColors && topNColors.length > idx && topNColors[idx]) return topNColors[idx];
-              if (colorMap && colorMap[name]) return colorMap[name];
-              return colors[idx % colors.length];
-            };
-            this.series = this.series.map((s, i) => ({ ...s, color: s.color || getSeriesColor(s.name, i) }));
-        
+
+        // Assign colors using chartConfig keys if provided
+        const defaultPalette = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'];
+        const topNColors: string[] = this.data?.chartConfig?.topNColorsByStackPosition || [];
+        const colorMap: { [k: string]: string } = this.data?.chartConfig?.colorMap || {};
+        const colors = this.data?.colors || defaultPalette;
+        const getSeriesColor = (name: string, idx: number) => {
+          if (topNColors && topNColors.length > idx && topNColors[idx]) return topNColors[idx];
+          if (colorMap && colorMap[name]) return colorMap[name];
+          return colors[idx % colors.length];
+        };
+        this.series = this.series.map((s, i) => ({ ...s, color: s.color || getSeriesColor(s.name, i) }));
+
         this.renderChart();
         this.chart.hideLoading();
       },
@@ -289,9 +296,9 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     // Calculate visible categories and offset based on scroll
     const maxVis = Math.min(this.maxVisibleCategories, this.categories.length);
 
-// 👇 page based offset instead of sliding offset
-const page = Math.floor(this.scrollOffset / this.maxVisibleCategories);
-const startIdx = page * this.maxVisibleCategories;
+    // 👇 page based offset instead of sliding offset
+    const page = Math.floor(this.scrollOffset / this.maxVisibleCategories);
+    const startIdx = page * this.maxVisibleCategories;
     const endIdx = Math.min(startIdx + maxVis, this.categories.length);
     this.visibleCategories = this.categories.slice(startIdx, endIdx);
 
@@ -301,10 +308,6 @@ const startIdx = page * this.maxVisibleCategories;
     }));
 
     console.log('ClusteredBar: Rendering with visible categories:', this.visibleCategories.length, 'offset:', startIdx);
-
-    // Font scale factor for large / TV screens
-    const fs = this.responsiveLayoutService.getFontScale();
-    const sc = (px: number) => Math.round(px * fs);
 
     const showPercentage = this.showPercentage;
     // compute legend layout: center when all legend items fit inside chart width
@@ -321,10 +324,10 @@ const startIdx = page * this.maxVisibleCategories;
       type: 'scroll',
       orient: 'horizontal',
       top: '5%',
-      textStyle: { fontSize: sc(11) },
-      itemGap: sc(itemGap),
-      itemWidth: sc(itemWidthPx),
-      itemHeight: sc(itemWidthPx)
+      textStyle: { fontSize: 11 },
+      itemGap: itemGap,
+      itemWidth: itemWidthPx,
+      itemHeight: itemWidthPx
     };
     // preserve user legend selection state across renders if available
     try {
@@ -393,7 +396,7 @@ const startIdx = page * this.maxVisibleCategories;
           lines.push(`${categoryKeyName}: ${categoryValue}`);
           // Then each series/value on its own line
           const quantityKey = this.data?.quantityKey;
-            items.forEach((p: any) => {
+          items.forEach((p: any) => {
             const name = humanize(p.seriesName || '');
             const value = p.value == null ? null : p.value;
             const numeric = value == null ? NaN : Number(value);
@@ -405,7 +408,7 @@ const startIdx = page * this.maxVisibleCategories;
               const found = this.lastRawBar.find((r: any) => String(this.safeGetValue(r, this.data.categoryKey) ?? '') === String(categoryValue)
                 && String(this.safeGetValue(r, this.data.seriesKey) ?? '') === String(p.seriesName));
               if (found && found[quantityKey] !== undefined) {
-                    lines.push(`${humanize(quantityKey)}: ${fmtNumber(found[quantityKey])}`);
+                lines.push(`${humanize(quantityKey)}: ${fmtNumber(found[quantityKey])}`);
               }
             }
             lines.push(`${name}: ${valueStr}${qtySuffix}`);
@@ -442,33 +445,55 @@ const startIdx = page * this.maxVisibleCategories;
         },
         interval: 100
       },
-           // yAxis built into an array of any to satisfy typing
-      yAxis: [{
-        type: 'category',
-        inverse: true,
-        data: this.visibleCategories,
-        triggerEvent: true,
-        splitLine: { show: false },
-        axisLabel: {
-          show: true,
-          color: '#333',
-          fontSize: sc(10),
-          align: 'right',
-          interval: 0,
-          formatter: (value: string, index: number) => {
-            const secondary = visibleSecondary[index] ? visibleSecondary[index] : '';
-            return secondary ? `${value}\n${secondary}` : value;
+
+      // yAxis built into an array of any to satisfy typings
+      yAxis: (() => {
+        const arr: any[] = [
+          {
+            type: 'category',
+            inverse: true,
+            data: this.visibleCategories,
+            splitLine: { show: false },
+            axisLabel: {
+              show: true,
+              fontSize: 10,
+              color: '#333',
+              width: this.data?.chartConfig?.labelWidth || 70,
+              overflow: 'break'
+            }
           }
+        ];
+        if (visibleSecondary.length) {
+          arr.push({
+            type: 'category',
+            data: visibleSecondary,
+            position: 'left',
+            splitLine: { show: false },
+            axisLabel: {
+              show: true,
+              fontSize: 10,
+              color: '#333',
+              // allo00w configurable width and wrap long text onto multiple lines
+              width: this.data?.chartConfig?.secondaryLabelWidth || 80,
+              overflow: 'break',
+              margin: 6,
+              align: 'left'
+            },
+            // Show the axis line for the secondary labels so the right-side divider is visible
+            axisLine: { show: true, lineStyle: { color: '#e0e0e0', width: 1 } },
+            axisTick: { show: false }
+          });
         }
-      }],
-        series: visibleSeries.map(s => ({
+        return arr as any;
+      })(),
+      series: visibleSeries.map(s => ({
         name: s.name,
         type: 'bar',
         barGap: '20%',
         label: {
           show: true,
           position: 'right',
-          fontSize: sc(10),
+          fontSize: 10,
           color: '#333',
           formatter: (params: any) => {
             const val = params?.value;
@@ -533,6 +558,8 @@ const startIdx = page * this.maxVisibleCategories;
       if (this.selectedCategory === clickedCategory && this.selectedSeriesName === clickedSeriesName) {
         this.selectedSeriesName = null;
         this.selectedCategory = null;
+        this.chartFilterHandler.resetFilterSelection(this.data);
+        // Reload self with current filters (chart-click filters removed)
         this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
         return;
       }
@@ -542,10 +569,12 @@ const startIdx = page * this.maxVisibleCategories;
 
       const filterKeys = (this.data.filterKey || '').split(',').map((k: string) => k.trim());
       const values: string[] = [];
+
+      // For each filter key, try to find the corresponding value
       filterKeys.forEach((key: string) => {
         if (key === this.data.categoryKey) {
           values.push(clickedCategory);
-        } else if (this.data.seriesKey && key === this.data.seriesKey) {
+        }else if (this.data.seriesKey && key === this.data.seriesKey) {
           values.push(clickedSeriesName || '');
         } else if (key === this.data.secondaryLabelKey) {
           values.push(clickedCategory);
@@ -842,7 +871,7 @@ const startIdx = page * this.maxVisibleCategories;
     const labelsDiv = event.target as HTMLDivElement;
     const scrollTop = labelsDiv.scrollTop;
     const rowsScrolled = Math.floor(scrollTop / this.rowHeight);
-const newOffset = rowsScrolled;
+    const newOffset = rowsScrolled;
     if (newOffset !== this.scrollOffset) {
       this.scrollOffset = newOffset;
       this.renderChart();
@@ -852,15 +881,15 @@ const newOffset = rowsScrolled;
   onScrollbarMouseDown(event: MouseEvent): void {
     event.preventDefault();
     if (this.categories.length <= this.maxVisibleCategories) return;
-    
+
     this.isScrollbarDragging = true;
     this.scrollbarStartY = event.clientY;
     this.scrollStartOffset = this.scrollOffset;
-    
+
     // Create bound handlers
     this.dragHandler = (e: MouseEvent) => this.onScrollbarDrag(e);
     this.upHandler = () => this.onScrollbarMouseUp();
-    
+
     document.addEventListener('mousemove', this.dragHandler!);
     document.addEventListener('mouseup', this.upHandler!);
   }
@@ -881,20 +910,20 @@ const newOffset = rowsScrolled;
 
   protected onScrollbarDrag(event: MouseEvent): void {
     if (!this.isScrollbarDragging) return;
-    
+
     const deltaY = event.clientY - this.scrollbarStartY;
     const maxScroll = this.categories.length - this.maxVisibleCategories;
     const scrollableHeight = this.visibleHeight;
     const thumbHeight = (this.maxVisibleCategories / this.categories.length) * scrollableHeight;
     const maxThumbTravel = scrollableHeight - thumbHeight;
-    
+
     if (maxThumbTravel <= 0) return;
-    
+
     // Calculate new offset based on thumb position
     const newThumbY = this.scrollStartOffset * thumbHeight / maxScroll + deltaY;
     const clampedThumbY = Math.max(0, Math.min(newThumbY, maxThumbTravel));
     const newOffset = Math.round((clampedThumbY / maxThumbTravel) * maxScroll);
-    
+
     if (newOffset !== this.scrollOffset && newOffset >= 0 && newOffset <= maxScroll) {
       this.scrollOffset = newOffset;
       this.renderChart();
@@ -913,90 +942,90 @@ const newOffset = rowsScrolled;
     }
   }
 
-protected transformData(
-  rawData: any[],
-  categoryKey: string,
-  seriesKey: string,
-  valueKey: string
-): { category: string[]; series: ClusteredBarSeries[] } {
+  protected transformData(
+    rawData: any[],
+    categoryKey: string,
+    seriesKey: string,
+    valueKey: string
+  ): { category: string[]; series: ClusteredBarSeries[] } {
 
-  if (!rawData || !rawData.length) {
-    return { category: [], series: [] };
-  }
+    if (!rawData || !rawData.length) {
+      return { category: [], series: [] };
+    }
 
-  const safeGet = (obj: any, key: string) => {
-    if (!obj || !key) return undefined;
-    if (obj.hasOwnProperty(key)) return obj[key];
+    const safeGet = (obj: any, key: string) => {
+      if (!obj || !key) return undefined;
+      if (obj.hasOwnProperty(key)) return obj[key];
 
-    const lower = key.toLowerCase();
-    const found = Object.keys(obj).find(k => k.toLowerCase() === lower);
-    return found ? obj[found] : undefined;
-  };
+      const lower = key.toLowerCase();
+      const found = Object.keys(obj).find(k => k.toLowerCase() === lower);
+      return found ? obj[found] : undefined;
+    };
 
-  const getVal = (obj: any, key: string) => {
-    const v = safeGet(obj, key);
-    return v === undefined || v === null ? 0 : Number(v);
-  };
+    const getVal = (obj: any, key: string) => {
+      const v = safeGet(obj, key);
+      return v === undefined || v === null ? 0 : Number(v);
+    };
 
-  const getCat = (obj: any) => {
-    const v = safeGet(obj, categoryKey);
-    return v === undefined || v === null ? '' : String(v);
-  };
+    const getCat = (obj: any) => {
+      const v = safeGet(obj, categoryKey);
+      return v === undefined || v === null ? '' : String(v);
+    };
 
-  // 1️⃣ Get unique categories
-  const uniqueCategories = Array.from(
-    new Set(rawData.map(d => getCat(d)))
-  ).filter(c => c !== '');
+    // 1️⃣ Get unique categories
+    const uniqueCategories = Array.from(
+      new Set(rawData.map(d => getCat(d)))
+    ).filter(c => c !== '');
 
-  // 2️⃣ Calculate total per category
-  const categoryTotals = uniqueCategories.map(cat => {
-    const total = rawData
-      .filter(d => getCat(d) === cat)
-      .reduce((sum, row) => sum + getVal(row, valueKey), 0);
-
-    return { category: cat, total };
-  });
-
-  // 3️⃣ Sort DESCENDING
-  categoryTotals.sort((a, b) => b.total - a.total);
-
-  const sortedCategories = categoryTotals.map(c => c.category);
-
-  // 4️⃣ If no seriesKey → single series mode
-  if (!seriesKey) {
-    const singleData = sortedCategories.map(cat => {
-      return rawData
+    // 2️⃣ Calculate total per category
+    const categoryTotals = uniqueCategories.map(cat => {
+      const total = rawData
         .filter(d => getCat(d) === cat)
         .reduce((sum, row) => sum + getVal(row, valueKey), 0);
+
+      return { category: cat, total };
     });
 
-    return {
-      category: sortedCategories,
-      series: [{
-        name: this.data?.chartConfig?.singleSeriesName || 'Value',
-        data: singleData
-      }]
-    };
+    // 3️⃣ Sort DESCENDING
+    categoryTotals.sort((a, b) => b.total - a.total);
+
+    const sortedCategories = categoryTotals.map(c => c.category);
+
+    // 4️⃣ If no seriesKey → single series mode
+    if (!seriesKey) {
+      const singleData = sortedCategories.map(cat => {
+        return rawData
+          .filter(d => getCat(d) === cat)
+          .reduce((sum, row) => sum + getVal(row, valueKey), 0);
+      });
+
+      return {
+        category: sortedCategories,
+        series: [{
+          name: this.data?.chartConfig?.singleSeriesName || 'Value',
+          data: singleData
+        }]
+      };
+    }
+
+    // 5️⃣ Multi-series mode
+    const seriesNames = Array.from(
+      new Set(rawData.map(d => String(safeGet(d, seriesKey) ?? '')))
+    ).filter(s => s !== '');
+
+    const series = seriesNames.map(name => {
+      const data = sortedCategories.map(cat => {
+        return rawData
+          .filter(d =>
+            getCat(d) === cat &&
+            String(safeGet(d, seriesKey) ?? '') === name
+          )
+          .reduce((sum, row) => sum + getVal(row, valueKey), 0);
+      });
+
+      return { name, data };
+    });
+
+    return { category: sortedCategories, series };
   }
-
-  // 5️⃣ Multi-series mode
-  const seriesNames = Array.from(
-    new Set(rawData.map(d => String(safeGet(d, seriesKey) ?? '')))
-  ).filter(s => s !== '');
-
-  const series = seriesNames.map(name => {
-    const data = sortedCategories.map(cat => {
-      return rawData
-        .filter(d =>
-          getCat(d) === cat &&
-          String(safeGet(d, seriesKey) ?? '') === name
-        )
-        .reduce((sum, row) => sum + getVal(row, valueKey), 0);
-    });
-
-    return { name, data };
-  });
-
-  return { category: sortedCategories, series };
-}
 }

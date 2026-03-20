@@ -32,14 +32,14 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
     protected chartFilterHandler: ChartFilterHandlerService,
-  ) {}
+  ) { }
 
   ngAfterViewInit(): void {
     // Initial load
     this.loadAndRenderChart()?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        this.renderChart(res);
         this.addResizeListener();
       },
       error: () => {
@@ -77,7 +77,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (!res) return;
-          this.renderChart(res?.data);
+          this.renderChart(res);
           this.addResizeListener();
         },
         error: () => {
@@ -104,13 +104,28 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     return this.configService.getConfig(this.data.apiUrl, this.data, filters);
   }
 
-  protected renderChart(chartData?: { category: string[]; value: number[] }): void {
-    if (!this.data) return;
+  protected renderChart(res?: any): void {
+    if (!this.data || !res) return;
+
+    let categories: string[] = [];
+    let values: number[] = [];
+    const rawArray = res.bar || res.data?.bar || (Array.isArray(res.data) ? res.data : null);
+
+    if (rawArray && Array.isArray(rawArray)) {
+      const catKey = this.data.categoryKey || 'category';
+      const valKey = this.data.valueKey || 'value';
+      categories = rawArray.map(item => item[catKey]);
+      values = rawArray.map(item => Number(item[valKey]) || 0);
+    } else if (res.category && res.value) {
+      categories = res.category;
+      values = res.value;
+    }
 
     this.allCategories = chartData?.category || [];
 
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+    const colorMap = this.data?.chartConfig?.colorMap || {};
 
     const categories = chartData?.category || [];
     const enableDoubleXAxis = this.data?.enableDoubleXAxis === true;
@@ -155,8 +170,13 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       series: [
         {
           type: 'bar',
-          data: chartData?.value || [],
-          itemStyle: { color: '#5470C6' },
+          data: values.map((v, i) => {
+            const catName = categories[i];
+            return {
+              value: v,
+              itemStyle: { color: colorMap[catName] || '#5470C6' }
+            };
+          }),
         },
       ],
     };

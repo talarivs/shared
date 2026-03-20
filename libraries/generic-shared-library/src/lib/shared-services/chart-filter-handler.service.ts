@@ -233,10 +233,7 @@ export class ChartFilterHandlerService {
    * 2. Extracts listener config (supporting typo).
    * 3. Calls GlobalFilterService to update filter state.
    */
-  updateFilterSelection(data: any, name: string | any | any[]): void {
-
-    console.log("lclick 22 inside updateFilterSelection chart-filter-handler", data, name);
-
+  updateFilterSelection(data: any, name: any): void {
     console.log('inside updateFilterSelection chart-filter-handler', data, name);
 
     if (!data?.filterKey) return;
@@ -330,5 +327,30 @@ export class ChartFilterHandlerService {
         );
       });
     }
+  }
+
+  /**
+   * Resets the filter selection for the given data configuration.
+   */
+  resetFilterSelection(data: any): void {
+    if (!data?.filterKey) return;
+
+    const filterKeys: string[] = Array.isArray(data.filterKey)
+      ? data.filterKey
+      : (data.filterKey || '')
+          .split(',')
+          .map((k: string) => k.trim())
+          .filter((k: string) => k);
+
+    const listener = data?.filterListener || data?.filterListner;
+
+    filterKeys.forEach((key, index) => {
+      const isLast = index === filterKeys.length - 1;
+      if (isLast) {
+        this.globalFilterService.resetFilterSelection(key, false, listener);
+      } else {
+        this.globalFilterService.deleteKey(key, false);
+      }
+    });
   }
 }
