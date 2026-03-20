@@ -151,7 +151,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
 
           this.snackBar.open('New Customer Onboarded successfully!', 'Close', {
             duration: 4000,
-            horizontalPosition: 'center',
+            horizontalPosition: 'right',
             verticalPosition: 'bottom',
             panelClass: ['large-snackbar']
           });

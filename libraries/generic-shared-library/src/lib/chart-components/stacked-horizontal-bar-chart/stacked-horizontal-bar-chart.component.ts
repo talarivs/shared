@@ -12,6 +12,7 @@ import * as echarts from 'echarts';
 import { Subject, takeUntil, switchMap } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -64,7 +65,8 @@ export class StackedHorizontalBarChartComponent
 
   constructor(
     protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService
+    protected globalFilterService: GlobalFilterService,
+    protected chartFilterHandler: ChartFilterHandlerService
   ) {}
 
   ngAfterViewInit(): void {
@@ -76,16 +78,17 @@ export class StackedHorizontalBarChartComponent
 
     // Listen to global filter changes and load data
     this.globalFilterService.filter$
-      .pipe(
-        takeUntil(this.unSubscribe$),
-        switchMap((filters) => this.loadAndRenderChart(filters))
-      )
-      .subscribe({
-        next: (res: any) => {
-          const chartData = res?.data || res;
-          if (chartData) this.initChart(chartData);
-        },
-        error: () => { /* ignore for now */ }
+      .pipe(takeUntil(this.unSubscribe$))
+      .subscribe((filters) => {
+        if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+          return;
+        }
+        this.loadAndRenderChart(filters).subscribe({
+          next: (res: any) => {
+            const chartData = res?.data || res;
+            if (chartData) this.initChart(chartData);
+          },
+        });
       });
 
     // Fetch initial data once using current filters (if any)
