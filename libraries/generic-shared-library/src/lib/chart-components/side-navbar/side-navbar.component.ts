@@ -36,6 +36,7 @@ export class SideNavbarComponent {
   logo!: string;
   companyText = environment.COMPANY_LOGO_TEXT;
   secondaryColor!: string;
+  secondaryColor2!: string;
   secondaryLogo!: string;
   toolbarBackgroundImage!: string;
   sidenavBackgroundImage!: string;
@@ -56,12 +57,14 @@ export class SideNavbarComponent {
       this.toolbarBackgroundImage = 'linear-gradient(to right, rgb(216, 45, 45), #8b0000)';
       this.sidenavBackgroundImage = this.toolbarBackgroundImage;
       this.secondaryColor = '#ff0000'; // keep a color fallback
+      this.secondaryColor2 = '#ff0000';
     } else {
       this.logo = environment.COMPANY_LOGO_SRC;
       this.secondaryLogo = environment.SECONDARY_LOGO_SRC;
       this.secondaryColor = environment.SECONDARY_COLOR ;
+      this.secondaryColor2 = env.SECONDARY_COLOR_2 || this.secondaryColor;
       this.toolbarBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor + ', ' + this.secondaryColor + ')';
-      this.sidenavBackgroundImage = this.toolbarBackgroundImage;
+      this.sidenavBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor2 + ', ' + this.secondaryColor2 + ')';
     }
   }
 
