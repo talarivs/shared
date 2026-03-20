@@ -200,13 +200,12 @@ export class StackedHorizontalBarChartComponent
         if (!groups.has(disp)) groups.set(disp, { cummins: 0, nonCummins: 0 });
         const g = groups.get(disp)!;
 
-        // Determine if this row maps to 'cummins' or 'nonCummins' using configured match values
+        
         const matchCummins = String(cumminsValue).trim().toLowerCase();
         const matchNonCummins = String(nonCumminsValue).trim().toLowerCase();
         const kindNorm = kind.trim().toLowerCase();
 
-        // Prefer exact normalized match first. Check nonCummins before Cummins to avoid
-        // 'Non Cummins' being mis-classified as 'Cummins' due to substring.
+       
         if (matchNonCummins && kindNorm === matchNonCummins) {
           g.nonCummins += qty;
         } else if (matchCummins && kindNorm === matchCummins) {
@@ -216,32 +215,29 @@ export class StackedHorizontalBarChartComponent
         } else if (matchCummins && kindNorm.includes(matchCummins)) {
           g.cummins += qty;
         } else {
-          // Fallback heuristic
+          
           if (kindNorm.includes('non')) g.nonCummins += qty;
           else if (kindNorm.includes('cummins')) g.cummins += qty;
           else g.nonCummins += qty;
         }
       }
 
-      // Build sorted categories (by numeric displacement when possible).
-      // Honor widget JSON `sortOrder` or `sort` values: 'asc'/'sc' for ascending, 'desc'/'dsc' for descending.
+      
       const sortOrderRaw = (this._data && (this._data.sortOrder || this._data.sort)) || (this.data && (this.data.sortOrder || this.data.sort)) || 'asc';
       const so = String(sortOrderRaw || '').toLowerCase();
       const descending = so === 'desc' || so === 'dsc';
 
-      // Sort categories. If widget requests descending/ascending by `sortOrder`,
-      // prefer sorting by the total value (cummins + nonCummins) so 'desc' shows
-      // the largest bars first. Fall back to numeric/category label ordering.
+    
       const categories = Array.from(groups.keys()).sort((a, b) => {
         const ga = groups.get(a) || { cummins: 0, nonCummins: 0 };
         const gb = groups.get(b) || { cummins: 0, nonCummins: 0 };
         const totalA = Number(ga.cummins || 0) + Number(ga.nonCummins || 0);
         const totalB = Number(gb.cummins || 0) + Number(gb.nonCummins || 0);
-        // If both totals are valid numbers and different, sort by total.
+       
         if (!isNaN(totalA) && !isNaN(totalB) && totalA !== totalB) {
           return descending ? totalB - totalA : totalA - totalB;
         }
-        // Fallback: attempt numeric compare of the category label
+      
         const aStr = a == null ? '' : String(a);
         const bStr = b == null ? '' : String(b);
         const na = parseFloat(aStr.replace(/[^0-9.\-\.]*/g, ''));
@@ -255,7 +251,7 @@ export class StackedHorizontalBarChartComponent
       const cumminsValues = categories.map(c => groups.get(c)!.cummins || 0);
       const nonCumminsValues = categories.map(c => groups.get(c)!.nonCummins || 0);
 
-      // Debug: show grouping results to help diagnose stacking issues
+     
       try {
         console.log('StackedHorizontalBarChartComponent: grouping debug', {
           displacementKey,
@@ -286,7 +282,7 @@ export class StackedHorizontalBarChartComponent
       this.resolveWidgetHeight();
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      // apply container height and render visible slice
+      
       try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch(e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
       return;
@@ -300,7 +296,7 @@ export class StackedHorizontalBarChartComponent
       this.sliderIndex = 0;
       this.visibleHeight = this.barHeight * Math.min(this.maxVisibleBars, this.allCategories.length);
       this.resolveWidgetHeight();
-      // collect series arrays (support itemStyle.color or color)
+      
       const s0 = data.series[0] || { data: [] };
       const s1 = data.series[1] || { data: [] };
       const cumminsValues = s0.data || [];

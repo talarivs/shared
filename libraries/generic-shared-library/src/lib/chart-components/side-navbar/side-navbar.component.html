@@ -65,62 +65,124 @@
           <mat-icon>menu</mat-icon>
         </button>
       </div>
-      <div>
-        <mat-nav-list>
-          <ng-container *ngFor="let item of menuItems">
-            <!-- Menu item without children -->
-            <a mat-list-item *ngIf="!hasChildren(item)"
-               class="menuItems flex items-center text-white block px-4"
-               [routerLink]="item.path"
+
+      <!-- MENU -->
+      <mat-nav-list>
+        <ng-container *ngFor="let item of menuItems">
+
+          <!-- NO CHILD -->
+          <a mat-list-item
+             *ngIf="!hasChildren(item)"
+             class="menuItems flex items-center px-4"
+             [routerLink]="item.path"
+             [ngClass]="{'active-item': isActive(item)}"
+             [ngClass]="{'justify-center': isCollapsed}"
+             [matTooltip]="item.name"
+             matTooltipPosition="right">
+
+            <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+              {{ item.icon }}
+            </mat-icon>
+
+            <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;"
+                  [ngClass]="{'hidden': isCollapsed}">
+              {{ item.name }}
+            </span>
+          </a>
+
+          <!-- WITH CHILD -->
+          <ng-container *ngIf="hasChildren(item)">
+            <a mat-list-item
+               class="menuItems flex items-center px-4"
+               (click)="toggleSubmenu(item.name, $event)"
                [ngClass]="{'justify-center': isCollapsed}"
                [matTooltip]="item.name"
-               [matTooltipPosition]="'right'">
-              <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
-              <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name }}</span>
+               matTooltipPosition="right">
+
+              <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                {{ item.icon }}
+              </mat-icon>
+
+              <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;"
+                    [ngClass]="{'hidden': isCollapsed}">
+                {{ item.name }}
+              </span>
+
+              <mat-icon *ngIf="!isCollapsed && item.name !== 'Quotes'" style="margin-left:auto;"
+                        [style.color]="useAltSidenav ? 'white' : 'black'">
+                {{ isMenuExpanded(item.name) ? 'expand_less' : 'expand_more' }}
+              </mat-icon>
             </a>
 
-            <!-- Menu item with children -->
-            <ng-container *ngIf="hasChildren(item)">
-              <a mat-list-item
-                 class="menuItems flex items-center text-white block px-4 parent-menu"
-                 [ngClass]="{'justify-center': isCollapsed}"
-                 [matTooltip]="item.name"
-                 [matTooltipPosition]="'right'"
-                 (click)="toggleSubmenu(item.name, $event)">
-                <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
-                <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name }}</span>
-                <mat-icon *ngIf="!isCollapsed" class="expand-icon" style="color: white; margin-left: auto;">
-                  {{ isMenuExpanded(item.name) ? 'expand_less' : 'expand_more' }}
-                </mat-icon>
-              </a>
+            <!-- CHILD LIST -->
+            <div *ngIf="isMenuExpanded(item.name) && !isCollapsed">
+              <ng-container *ngFor="let child of item.children">
 
-              <!-- Children submenu -->
-              <div class="submenu" *ngIf="isMenuExpanded(item.name) && !isCollapsed">
-                <a mat-list-item *ngFor="let child of item.children"
-                   class="menuItems child-menu flex items-center text-white block"
-                   [routerLink]="'/' + child.path"
+                <!-- Child without grandchildren -->
+                 <a mat-list-item
+                   *ngIf="!hasChildren(child)"
+                   class="menuItems child-menu px-4"
+                   [routerLink]="child.path"
+                   [ngClass]="{'active-item': isActive(child)}"
                    [matTooltip]="child.name"
-                   [matTooltipPosition]="'right'">
-                  <mat-icon style="color: white; font-size: 18px;" class="pt-2 child-icon">{{ child.icon }}</mat-icon>
-                  <span style="padding-left: 10px; font-weight: 400; color: white; font-size: 14px;">{{ child.name }}</span>
-                </a>
-              </div>
+                   matTooltipPosition="right">
 
-              <!-- Collapsed state: show children as tooltips on hover -->
-              <div class="submenu-collapsed" *ngIf="isMenuExpanded(item.name) && isCollapsed">
-                <a mat-list-item *ngFor="let child of item.children"
-                   class="menuItems child-menu flex items-center text-white justify-center"
-                   [routerLink]="'/' + child.path"
-                   [matTooltip]="child.name"
-                   [matTooltipPosition]="'right'">
-                  <mat-icon style="color: white; font-size: 16px;">{{ child.icon }}</mat-icon>
+                  <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                    {{ child.icon }}
+                  </mat-icon>
+
+                  <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;">
+                    {{ child.name }}
+                  </span>
                 </a>
-              </div>
-            </ng-container>
+
+                <!-- Child with grandchildren -->
+                <ng-container *ngIf="hasChildren(child)">
+                  <a mat-list-item
+                     class="menuItems child-menu px-4"
+                     (click)="toggleSubmenu(child.name, $event)"
+                     [matTooltip]="child.name"
+                     matTooltipPosition="right">
+
+                    <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                      {{ child.icon }}
+                    </mat-icon>
+
+                    <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;">
+                      {{ child.name }}
+                    </span>
+
+                    <mat-icon *ngIf="child.name !== 'Manage Quotes'" style="margin-left:auto;"
+                              [style.color]="useAltSidenav ? 'white' : 'black'">
+                      {{ isMenuExpanded(child.name) ? 'expand_less' : 'expand_more' }}
+                    </mat-icon>
+                  </a>
+
+                  <!-- Grandchild list -->
+                  <div *ngIf="isMenuExpanded(child.name)" class="grandchild-menu">
+                    <a mat-list-item
+                       *ngFor="let grandchild of child.children"
+                       class="menuItems grandchild-menu px-4"
+                       [routerLink]="grandchild.path"
+                       [ngClass]="{'active-item': isActive(grandchild)}"
+                       [matTooltip]="grandchild.name"
+                       matTooltipPosition="right">
+
+                      <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                        {{ grandchild.icon }}
+                      </mat-icon>
+
+                       <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:40px; font-weight:500;">
+                        {{ grandchild.name }}
+                      </span>
+                    </a>
+                  </div>
+                </ng-container>
+
+              </ng-container>
+            </div>
+
           </ng-container>
-        </mat-nav-list>
-      </div>
-    </mat-sidenav>
 
     <!-- Main Content -->
     <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
@@ -136,5 +198,6 @@
         </div>
       </div>
     </mat-sidenav-content>
+
   </mat-sidenav-container>
 </div>

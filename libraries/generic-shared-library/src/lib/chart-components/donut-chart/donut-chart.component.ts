@@ -16,6 +16,8 @@ import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-fil
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
+import { buildLegendSyncData, findIndicesByNames } from '../../utils/filter.utils';
+import { getColorsForIndices, findIndicesByColors, ColorConfig } from '../../utils/color.utils';
 
 interface DonutSegment {
   label: string;
@@ -50,6 +52,8 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   protected filterSub!: Subscription;
   protected selectedSegment: string | null = null;
   protected originalSeriesData: any[] = [];
+  protected allSliceNames: string[] = [];
+  protected currentlySelectedIndices: number[] = [];
 
   constructor(
     private configService: ConfigService,
@@ -65,11 +69,26 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
     this.filterSub = this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
-      .subscribe((filters) => {
+      .subscribe((filters: any) => {
         if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
           return;
         }
+
+        // Handle legendSync (visual dimming)
+        if (filters?.legendSync) {
+          this.handleExternalLegendSync(filters);
+          if (filters.isCategoryFilter) {
+            this.loadAndRenderChart(filters);
+          }
+          return;
+        }
+
         this.selectedSegment = null;
+        // Only clear selection on global dropdown change (no widgetId).
+        // Preserve selection when another chart triggers a filter update.
+        if (!filters?.widgetId) {
+          this.currentlySelectedIndices = [];
+        }
         this.loadAndRenderChart(filters);
       });
   }
@@ -98,6 +117,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         }
 
         this.chartData = chartData;
+        this.allSliceNames = chartData.map((seg) => seg.label);
         this.buildChart();
 
         setTimeout(() => this.updateArrowVisibility(), 0);
@@ -213,7 +233,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         })(),
       },
       legend: {
-        show: false, // ❗ disable default legend
+        show: false, // disable default legend (using custom HTML legend)
       },
       series: [
         {
@@ -242,6 +262,12 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.setOption(option);
     this.originalSeriesData = JSON.parse(JSON.stringify(seriesData));
+
+    // Re-apply active visual selection after data reload
+    if (this.currentlySelectedIndices.length > 0) {
+      this.dimNonSelectedSlices(this.currentlySelectedIndices);
+    }
+
     if (this.data?.filterKey) {
       this.setupChartClickEvent();
     }
@@ -255,8 +281,159 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       const clickedName = params.name;
       if (!clickedName) return;
 
-      this.chartFilterHandler.updateFilterSelection(this.data, clickedName);
+      if (this.data?.enableLegendClick || this.data?.enableLabelClick) {
+        // handleSliceClick already broadcasts legendSync + updates filter via updateFilterWithLegendKey
+        this.handleSliceClick(clickedName);
+      } else {
+        this.chartFilterHandler.updateFilterSelection(this.data, clickedName);
+      }
     });
+  }
+
+  // Legend item click handler (called from template)
+  onLegendItemClick(item: DonutSegment): void {
+    if (!this.data?.enableLegendClick) return;
+    this.handleSliceClick(item.label);
+  }
+
+  protected handleSliceClick(clickedName: string): void {
+    const clickedIndex = this.allSliceNames.indexOf(clickedName);
+    if (clickedIndex === -1) return;
+
+    if (this.data?.isMultiSelect) {
+      // Multiselect: toggle index in/out of selection
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      // Single-select: toggle same slice off, or replace selection
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    if (this.currentlySelectedIndices.length === 0) {
+      this.resetHighlight();
+      this.broadcastLegendSync([]);
+      this.updateFilterWithLegendKey([]);
+    } else {
+      this.dimNonSelectedSlices(this.currentlySelectedIndices);
+      this.broadcastLegendSync(this.currentlySelectedIndices);
+      this.updateFilterWithLegendKey(this.currentlySelectedIndices.map(i => this.allSliceNames[i]));
+    }
+  }
+
+  protected broadcastLegendSync(selectedIndices: number[]): void {
+    const listenerConfig =
+      this.data?.legendListener ||
+      this.data?.legendListner ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
+    const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+    const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+
+    const filterData = buildLegendSyncData(
+      selectedIndices,
+      this.allSliceNames,
+      this.data.widgetId,
+      listenerConfig,
+      { colorSyncEnabled, selectedColors, legendKey },
+    );
+
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  protected getColorsForSelectedIndices(indices: number[]): string[] {
+    const config = this.data?.chartConfig || {};
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    return getColorsForIndices(indices, this.allSliceNames, colorConfig);
+  }
+
+  protected updateFilterWithLegendKey(names: string[]): void {
+    try {
+      const legendListener = this.data?.legendListener || this.data?.legendListner;
+      const legendFilterKey = this.data?.legendKey || this.data?.filterKey;
+      const cloned = legendListener
+        ? {
+            ...this.data,
+            filterListener: legendListener,
+            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+          }
+        : this.data;
+      this.chartFilterHandler.updateFilterSelection(
+        cloned,
+        names.length === 0 ? [] : names.length === 1 ? names[0] : names,
+      );
+    } catch (e) {}
+  }
+
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart || !this.allSliceNames.length) return;
+
+    // Reset if empty selection — but only if source shares the same legendKey.
+    // Different legendKey = different filter dimension; preserve our own selection.
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const sourceLegendKey = filters.legendKey;
+      if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+        this.currentlySelectedIndices = [];
+        this.resetHighlight();
+      }
+      return;
+    }
+
+    const useColorSync = filters.colorSyncEnabled && filters.selectedColors?.length > 0;
+    const isNameBasedFilter =
+      !filters.isCategoryFilter &&
+      filters.selectedLegends?.length > 0 &&
+      (!filters.selectedIndices || filters.selectedIndices.length === 0);
+
+    if (useColorSync) {
+      const config = this.data?.chartConfig || {};
+      const colorConfig: ColorConfig = {
+        colorMap: config.colorMap || {},
+        topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+      };
+      const matchingIndices = findIndicesByColors(filters.selectedColors, this.allSliceNames, colorConfig);
+      // No match means different data domains — preserve current selection
+      if (matchingIndices.length === 0) return;
+      this.currentlySelectedIndices = matchingIndices;
+      this.dimNonSelectedSlices(matchingIndices);
+    } else if (isNameBasedFilter || filters.selectedLegends?.length > 0) {
+      const matchingIndices = findIndicesByNames(this.allSliceNames, filters.selectedLegends);
+      // No match means different data domains — preserve current selection
+      if (matchingIndices.length === 0) return;
+      this.currentlySelectedIndices = matchingIndices;
+      this.dimNonSelectedSlices(matchingIndices);
+    } else if (filters.selectedIndices?.length > 0) {
+      this.currentlySelectedIndices = filters.selectedIndices;
+      this.dimNonSelectedSlices(filters.selectedIndices);
+    }
+  }
+
+  protected dimNonSelectedSlices(selectedIndices: number[]): void {
+    if (!this.originalSeriesData.length) return;
+    if (selectedIndices.length === 0) {
+      this.resetHighlight();
+      return;
+    }
+
+    const updated = this.originalSeriesData.map((item: any, idx: number) => ({
+      ...item,
+      itemStyle: { ...item.itemStyle, opacity: selectedIndices.includes(idx) ? 1 : 0.3 },
+    }));
+    this.myChart.setOption({ series: [{ data: updated }] });
   }
 
   protected highlightSegment(name: string): void {
@@ -277,7 +454,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: [{ data: reset }] });
   }
 
-  // 🔹 LEGEND PAGINATION
+  // LEGEND PAGINATION
 
   scrollLegend(direction: 'left' | 'right'): void {
     const element = this.legendContainerRef?.nativeElement;

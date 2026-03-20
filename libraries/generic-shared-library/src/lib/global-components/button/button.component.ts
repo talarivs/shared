@@ -17,7 +17,9 @@ import { HttpClient } from '@angular/common/http';
 export class ButtonComponent implements OnInit {
   @Input() data!: any;
   @Input() selectedKey!: string;
+  @Input() showResetButton = false;
   @Output() selectionChange = new EventEmitter<string>();
+  @Output() resetClick = new EventEmitter<void>();
   tooltipText = 'Insights';
   private readonly defaultInsightUrl = 'assets/tooltip-hover/tooltip-hover.json';
 
@@ -32,6 +34,18 @@ export class ButtonComponent implements OnInit {
       return false;
     }
     return this.data?.enableInsight !== false;
+  }
+
+  get isResetVisible(): boolean {
+    if (this.data?.showReset === true) return true;
+    if (this.data?.showReset === false) return false;
+    return this.showResetButton;
+  }
+
+  get isInsightVisible(): boolean {
+    if (this.data?.showInsight === true) return true;
+    if (this.data?.showInsight === false) return false;
+    return this.showInsightButton;
   }
 
   get showMainButton(): boolean {
@@ -79,7 +93,7 @@ export class ButtonComponent implements OnInit {
 
     if (this.data && this.data?.key && !this.data?.disableFilter) {
       this.globalFilterService.updateFilterSelection(
-        this.data?.type,
+        filterKey,
         [value],
         this.data.isQueryParam
       );
@@ -88,6 +102,11 @@ export class ButtonComponent implements OnInit {
 
   isSelected(): boolean {
     return this.selectedKey === this.data.key;
+  }
+
+  onResetClick(event: MouseEvent): void {
+    event.stopPropagation();
+    this.resetClick.emit();
   }
 
   private buildTooltipText(response: any): string {

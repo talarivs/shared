@@ -4,9 +4,7 @@
       <h6 style="margin: 0; font-size: 16px; text-align: center;">{{data.title}}</h6>
     </div>
   </div>
-  <div class="card-body" style="padding: 4px;">
-
-
-    <div id="{{data.widgetId}}" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'" style="width: 100%"></div>
+  <div class="card-body">
+    <div id="{{data.widgetId}}" [style.height]="data?.height || 'var(--dvm-chart-height, 300px)'" style="width: 100%"></div>
   </div>
 </div>
