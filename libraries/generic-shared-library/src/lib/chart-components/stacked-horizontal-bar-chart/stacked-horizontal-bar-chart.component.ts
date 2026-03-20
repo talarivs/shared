@@ -6,17 +6,14 @@ import {
   OnChanges,
   SimpleChanges,
   AfterViewInit,
-  OnDestroy,
-  inject
+  OnDestroy
 } from '@angular/core';
 import * as echarts from 'echarts';
-import { Subject, Subscription, takeUntil, switchMap, of } from 'rxjs';
+import { Subject, takeUntil, switchMap } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
-import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { CommonModule } from '@angular/common';
-import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 @Component({
   selector: 'app-stacked-horizontal-bar-chart',
@@ -31,23 +28,27 @@ export class StackedHorizontalBarChartComponent
   @ViewChild('chartContainer', { static: true })
   chartContainer!: ElementRef;
 
-  @Input() chartData: any;
+  @Input() chartData: any; // API data will come here
+  // Support legacy renderer which sets `data` input on the component
   private _data: any;
   @Input('data')
   set data(v: any) {
     this._data = v;
+    // If the incoming `data` looks like an API response (has `series`), render it.
     if (v && v.series && Array.isArray(v.series)) {
       this.chartData = v;
+      console.log('StackedHorizontalBarChartComponent: received API chartData', v);
       if (this.chartInstance) this.initChart(this.chartData);
+    } else {
+      // it's the widget config passed by the renderer; keep in _data for later API calls
+      console.log('StackedHorizontalBarChartComponent: received widget config', v);
     }
   }
   get data(): any { return this._data; }
 
   chartInstance!: echarts.ECharts;
-  protected responsiveLayoutService = inject(ResponsiveLayoutService);
-  protected reflowSub?: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
-  // Scroll / slice support
+  // Scroll / slice support (copied from stacked-100 implementation)
   protected allCategories: string[] = [];
   protected visibleCategories: string[] = [];
   protected allSeriesData: { cumminsValues: number[]; nonCumminsValues: number[]; cumminsLabel: string; nonCumminsLabel: string; cumminsColor: string; nonCumminsColor: string } | null = null;
@@ -62,10 +63,6 @@ export class StackedHorizontalBarChartComponent
   protected dragHandler: ((e: MouseEvent) => void) | null = null;
   protected upHandler: (() => void) | null = null;
 
-  // Cross-filtering state
-  selectedCategories: string[] = [];
-  selectedLegends: string[] = [];
-
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
@@ -74,56 +71,29 @@ export class StackedHorizontalBarChartComponent
 
   ngAfterViewInit(): void {
     this.chartInstance = echarts.init(this.chartContainer.nativeElement);
+    // If data arrived before the chart instance was created, render now
     if (this.chartData) {
       this.initChart(this.chartData);
     }
 
-    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
-      this.chartInstance?.resize();
-    });
-
     // Listen to global filter changes and load data
     this.globalFilterService.filter$
-      .pipe(
-        takeUntil(this.unSubscribe$),
-        switchMap((filters: any) => {
-          if (!this.chartFilterHandler.shouldReload(filters, this._data?.widgetId)) {
-            // Handle legendSync (visual dimming from other charts)
-            if (filters?.legendSync) {
-              this.handleExternalLegendSync(filters);
-            }
-            return of(null);
-          }
-
-          // Handle legendSync + reload
-          if (filters?.legendSync) {
-            this.handleExternalLegendSync(filters);
-            if (!filters.isCategoryFilter) {
-              return this.loadAndRenderChart(filters);
-            }
-          }
-
-          // Only clear selection on global dropdown change (no widgetId)
-          if (!filters?.widgetId) {
-            this.selectedCategories = [];
-            this.selectedLegends = [];
-          }
-
-          return this.loadAndRenderChart(filters);
-        })
-      )
-      .subscribe({
-        next: (res: any) => {
-          if (!res) return;
-          const chartData = res?.data || res;
-          if (chartData) this.initChart(chartData);
-        },
-        error: () => { /* ignore */ }
+      .pipe(takeUntil(this.unSubscribe$))
+      .subscribe((filters) => {
+        if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+          return;
+        }
+        this.loadAndRenderChart(filters).subscribe({
+          next: (res: any) => {
+            const chartData = res?.data || res;
+            if (chartData) this.initChart(chartData);
+          },
+        });
       });
 
-    // Fetch initial data once
+    // Fetch initial data once using current filters (if any)
     try {
-      const initialFilters = this.globalFilterService.getCurrentFilters();
+      const initialFilters = (this.globalFilterService as any).getCurrentFilters ? (this.globalFilterService as any).getCurrentFilters() : undefined;
       this.loadAndRenderChart(initialFilters).pipe(takeUntil(this.unSubscribe$)).subscribe({
         next: (res: any) => {
           const chartData = res?.data || res;
@@ -132,15 +102,17 @@ export class StackedHorizontalBarChartComponent
         error: () => { /* ignore */ }
       });
     } catch (e) {
-      // ignore
+      // ignore if getCurrentFilters not available
     }
   }
 
   protected loadAndRenderChart(filters?: any) {
+    // Prefer dynamic filters.requestParams; if absent, use widget `requestData` from JSON
     const payloadFilters: any = { ...(filters || {}) };
     if ((!payloadFilters.requestParams || Object.keys(payloadFilters.requestParams || {}).length === 0) && this._data?.requestData) {
       payloadFilters.requestParams = { ...this._data.requestData };
     }
+    // preserve useQueryParams flag if present on widget
     payloadFilters.useQueryParams = this._data?.useQueryParams || payloadFilters.useQueryParams || false;
 
     const apiUrl = this._data?.apiUrl || this.data?.apiUrl;
@@ -155,6 +127,7 @@ export class StackedHorizontalBarChartComponent
     }
   }
 
+  // Resolve widget-provided height (supports numeric or 'NNNpx') and apply to visibleHeight when present
   protected resolveWidgetHeight(): void {
     const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
     if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
@@ -170,6 +143,7 @@ export class StackedHorizontalBarChartComponent
     }
   }
 
+  // Return a CSS height string for use in the template. Prefer original string (e.g. '290px') when provided.
   getContainerHeight(): string {
     const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
     if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
@@ -182,6 +156,8 @@ export class StackedHorizontalBarChartComponent
   initChart(data: any): void {
 
     if (!data) return;
+    // If the API returned a wrapped payload with responseList -> data -> bar, map it to the
+    // { categories: [], series: [{name, data[]}] } shape expected by the chart.
     let barArray: any[] | undefined;
     try {
       barArray = data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
@@ -190,6 +166,8 @@ export class StackedHorizontalBarChartComponent
     }
 
     if (Array.isArray(barArray) && barArray.length) {
+      // Read keys/labels from widget JSON if provided (no hardcoding)
+      // Require keys/labels from widget JSON — do not fall back to hardcoded defaults
       const displacementKey = (this._data && (this._data.displacementKey || this._data.displacement_key))
         || (this.data && (this.data.displacementKey || this.data.displacement_key));
       const kindKey = (this._data && (this._data.kindKey || this._data.kind_key))
@@ -203,11 +181,13 @@ export class StackedHorizontalBarChartComponent
       const cumminsLabel = (this._data && this._data.cumminsLabel) || (this.data && this.data.cumminsLabel) || cumminsValue;
       const nonCumminsLabel = (this._data && this._data.nonCumminsLabel) || (this.data && this.data.nonCumminsLabel) || nonCumminsValue;
 
+      // Validate required configuration
       if (!displacementKey || !kindKey || !quantityKey || !cumminsValue || !nonCumminsValue) {
-        console.error('StackedHorizontalBarChartComponent: missing required mapping keys in widget JSON.');
+        console.error('StackedHorizontalBarChartComponent: missing required mapping keys in widget JSON. Please provide `displacementKey`, `kindKey`, `quantityKey`, `cumminsValue`, and `nonCumminsValue`.');
         return;
       }
 
+      // Aggregate quantities per displacement and kind
       const groups = new Map<string, { cummins: number; nonCummins: number }>();
 
       for (const row of barArray) {
@@ -220,10 +200,12 @@ export class StackedHorizontalBarChartComponent
         if (!groups.has(disp)) groups.set(disp, { cummins: 0, nonCummins: 0 });
         const g = groups.get(disp)!;
 
+        
         const matchCummins = String(cumminsValue).trim().toLowerCase();
         const matchNonCummins = String(nonCumminsValue).trim().toLowerCase();
         const kindNorm = kind.trim().toLowerCase();
 
+       
         if (matchNonCummins && kindNorm === matchNonCummins) {
           g.nonCummins += qty;
         } else if (matchCummins && kindNorm === matchCummins) {
@@ -233,24 +215,29 @@ export class StackedHorizontalBarChartComponent
         } else if (matchCummins && kindNorm.includes(matchCummins)) {
           g.cummins += qty;
         } else {
+          
           if (kindNorm.includes('non')) g.nonCummins += qty;
           else if (kindNorm.includes('cummins')) g.cummins += qty;
           else g.nonCummins += qty;
         }
       }
 
+      
       const sortOrderRaw = (this._data && (this._data.sortOrder || this._data.sort)) || (this.data && (this.data.sortOrder || this.data.sort)) || 'asc';
       const so = String(sortOrderRaw || '').toLowerCase();
       const descending = so === 'desc' || so === 'dsc';
 
+    
       const categories = Array.from(groups.keys()).sort((a, b) => {
         const ga = groups.get(a) || { cummins: 0, nonCummins: 0 };
         const gb = groups.get(b) || { cummins: 0, nonCummins: 0 };
         const totalA = Number(ga.cummins || 0) + Number(ga.nonCummins || 0);
         const totalB = Number(gb.cummins || 0) + Number(gb.nonCummins || 0);
+       
         if (!isNaN(totalA) && !isNaN(totalB) && totalA !== totalB) {
           return descending ? totalB - totalA : totalA - totalB;
         }
+      
         const aStr = a == null ? '' : String(a);
         const bStr = b == null ? '' : String(b);
         const na = parseFloat(aStr.replace(/[^0-9.\-\.]*/g, ''));
@@ -264,22 +251,29 @@ export class StackedHorizontalBarChartComponent
       const cumminsValues = categories.map(c => groups.get(c)!.cummins || 0);
       const nonCumminsValues = categories.map(c => groups.get(c)!.nonCummins || 0);
 
-      const widgetChartConfig = (this._data && this._data.chartConfig) || (this.data && this.data.chartConfig) || {};
-      const cumminsColor = (this._data && this._data.cumminsColor) || (this.data && this.data.cumminsColor) || (widgetChartConfig.barColors && widgetChartConfig.barColors[0]);
-      const nonCumminsColor = (this._data && this._data.nonCumminsColor) || (this.data && this.data.nonCumminsColor) || (widgetChartConfig.barColors && widgetChartConfig.barColors[1]);
-
-      // Color consistency
-      if (this._data?.enableColorConsistency) {
-        const globalCummins = this.chartFilterHandler.getItemColor(cumminsLabel);
-        if (globalCummins) { /* use it */ } else if (cumminsColor) {
-          this.chartFilterHandler.registerItemColor(cumminsLabel, cumminsColor);
-        }
-        const globalNonCummins = this.chartFilterHandler.getItemColor(nonCumminsLabel);
-        if (globalNonCummins) { /* use it */ } else if (nonCumminsColor) {
-          this.chartFilterHandler.registerItemColor(nonCumminsLabel, nonCumminsColor);
-        }
+     
+      try {
+        console.log('StackedHorizontalBarChartComponent: grouping debug', {
+          displacementKey,
+          kindKey,
+          quantityKey,
+          cumminsValue,
+          nonCumminsValue,
+          groups: Array.from(groups.entries()),
+          categories,
+          cumminsValues,
+          nonCumminsValues
+        });
+      } catch (e) {
+        console.log('StackedHorizontalBarChartComponent: grouping debug failed', e);
       }
 
+      // Read colors from widget JSON. Prefer explicit keys, then chartConfig.barColors array, then sensible defaults.
+      const widgetChartConfig = (this._data && this._data.chartConfig) || (this.data && this.data.chartConfig) || {};
+      const cumminsColor = (this._data && this._data.cumminsColor) || (this.data && this.data.cumminsColor) || (widgetChartConfig.barColors && widgetChartConfig.barColors[0]) ;
+      const nonCumminsColor = (this._data && this._data.nonCumminsColor) || (this.data && this.data.nonCumminsColor) || (widgetChartConfig.barColors && widgetChartConfig.barColors[1]) ;
+
+      // store full dataset and prepare visible slice
       this.allCategories = categories;
       this.barHeight = this._data?.barHeight || 50;
       this.maxVisibleBars = this._data?.chartConfig?.maxVisibleBars || 5;
@@ -288,7 +282,8 @@ export class StackedHorizontalBarChartComponent
       this.resolveWidgetHeight();
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch (e) {}
+      
+      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch(e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
       return;
     }
@@ -301,6 +296,7 @@ export class StackedHorizontalBarChartComponent
       this.sliderIndex = 0;
       this.visibleHeight = this.barHeight * Math.min(this.maxVisibleBars, this.allCategories.length);
       this.resolveWidgetHeight();
+      
       const s0 = data.series[0] || { data: [] };
       const s1 = data.series[1] || { data: [] };
       const cumminsValues = s0.data || [];
@@ -312,7 +308,7 @@ export class StackedHorizontalBarChartComponent
       const nonCumminsColor = s1?.itemStyle?.color || s1?.color || (widgetChartConfig.barColors && widgetChartConfig.barColors[1]) || '';
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch (e) {}
+      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch(e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
     } else {
       this.chartInstance.setOption({});
@@ -322,7 +318,6 @@ export class StackedHorizontalBarChartComponent
   ngOnDestroy(): void {
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
-    this.reflowSub?.unsubscribe();
     if (this.chartInstance) {
       this.chartInstance.dispose();
     }
@@ -348,23 +343,28 @@ export class StackedHorizontalBarChartComponent
   }
 
   protected renderChartWithVisibleData(cumminsLabel: string, nonCumminsLabel: string, cumminsColor: string, nonCumminsColor: string): void {
+    // Prepare displayed arrays. When we reverse categories for visual order
+    // we must also reverse the corresponding series arrays so values align.
     const displayCategories = (this.visibleCategories || []).slice();
     const series0 = (this.visibleSeries[0]?.data || []).slice();
     const series1 = (this.visibleSeries[1]?.data || []).slice();
+    // Reverse for display (largest at top) — keep category/series alignment.
     const displayReversed = displayCategories.slice().reverse();
     const series0Reversed = series0.slice().reverse();
     const series1Reversed = series1.slice().reverse();
 
     const widgetChartConfig = (this._data && this._data.chartConfig) || (this.data && this.data.chartConfig) || {};
-    const labelThresholdPercent = (typeof widgetChartConfig.labelThresholdPercent === 'number') ? widgetChartConfig.labelThresholdPercent : 15;
-    const labelMinTotal = (typeof widgetChartConfig.labelMinTotal === 'number') ? widgetChartConfig.labelMinTotal : 1;
+    const labelThresholdPercent = (typeof widgetChartConfig.labelThresholdPercent === 'number') ? widgetChartConfig.labelThresholdPercent : 15; // percent
+    const labelMinTotal = (typeof widgetChartConfig.labelMinTotal === 'number') ? widgetChartConfig.labelMinTotal : 1; // absolute units
 
+    // compute totals and prepare right-side labels
     const totalsReversed = series0Reversed.map((v: any, i: number) => {
       const a = Number(v || 0);
       const b = Number(series1Reversed[i] || 0);
       return a + b;
     });
 
+    // compute axis bounds so we can show only first and last x-axis label
     const xMin = 0;
     const xMax = totalsReversed.length ? Math.max(...totalsReversed) : 0;
     const axisMax = xMax;
@@ -373,7 +373,7 @@ export class StackedHorizontalBarChartComponent
 
     const option = {
       grid: gridConfig,
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, appendToBody: true, extraCssText: 'z-index:10010' },
       legend: { data: [cumminsLabel, nonCumminsLabel] },
       xAxis: {
         type: 'value',
@@ -387,11 +387,7 @@ export class StackedHorizontalBarChartComponent
           }
         }
       },
-      yAxis: {
-        type: 'category',
-        data: displayReversed,
-        triggerEvent: true,
-      },
+      yAxis: { type: 'category', data: displayReversed },
       series: [
         {
           name: cumminsLabel,
@@ -432,8 +428,9 @@ export class StackedHorizontalBarChartComponent
           },
           data: series1Reversed,
           itemStyle: { color: nonCumminsColor }
-        },
-        // Invisible series for total labels
+        }
+        ,
+        // Invisible series used solely to render total labels to the right of bars
         {
           name: 'Total',
           type: 'bar',
@@ -453,357 +450,9 @@ export class StackedHorizontalBarChartComponent
         }
       ]
     };
-    this.chartInstance.setOption(option, true);
-
-    // Setup click events for cross-filtering
-    this.setupChartClickEvent();
-
-    // Re-apply active visual selection after re-render
-    if (this.selectedCategories.length > 0) {
-      this.highlightCategories(this.selectedCategories);
-    } else if (this.selectedLegends.length > 0) {
-      this.highlightSeriesByNames(this.selectedLegends);
-    }
+    this.chartInstance.setOption(option);
   }
 
-  // ==================== CLICK EVENT SETUP ====================
-
-  protected setupChartClickEvent(): void {
-    this.chartInstance.off('click');
-    this.chartInstance.on('click', (params: any) => {
-      // Handle y-axis label clicks (this is a horizontal chart, y-axis has categories)
-      if (params.componentType === 'yAxis') {
-        if (this._data?.enableLabelClick) {
-          this.handleLabelClick(params.value);
-        }
-        return;
-      }
-
-      // Skip the invisible Total series
-      if (params.seriesName === 'Total') return;
-
-      // Bar click → treat as label click (filter by category)
-      if (params.componentType === 'series' && this._data?.enableLabelClick) {
-        this.handleLabelClick(params.name);
-        return;
-      }
-    });
-
-    // Handle ECharts built-in legend click
-    this.chartInstance.off('legendselectchanged');
-    this.chartInstance.on('legendselectchanged', (params: any) => {
-      if (!this._data?.enableLegendClick) return;
-      // Prevent ECharts default legend toggle (we handle it ourselves)
-      this.chartInstance.setOption({
-        legend: { selected: { [params.name]: true } }
-      });
-      this.onLegendItemClick(params.name);
-    });
-  }
-
-  // ==================== CROSS-FILTERING METHODS ====================
-
-  /**
-   * Called when user clicks a legend item.
-   * Supports multi-select toggle when isMultiSelect is true.
-   */
-  onLegendItemClick(legendName: string): void {
-    if (!this._data?.enableLegendClick) return;
-
-    if (this._data?.isMultiSelect) {
-      const idx = this.selectedLegends.indexOf(legendName);
-      if (idx === -1) {
-        this.selectedLegends = [...this.selectedLegends, legendName];
-      } else {
-        this.selectedLegends = this.selectedLegends.filter(l => l !== legendName);
-      }
-    } else {
-      if (this.selectedLegends.length === 1 && this.selectedLegends[0] === legendName) {
-        this.selectedLegends = [];
-      } else {
-        this.selectedLegends = [legendName];
-      }
-    }
-
-    if (this.selectedLegends.length === 0) {
-      this.broadcastLegendFilter([]);
-    } else {
-      this.broadcastLegendFilter(this.selectedLegends);
-    }
-
-    // Reload self with updated filters
-    this.reloadSelf();
-  }
-
-  /**
-   * Called when user clicks a y-axis label (category) or bar.
-   * Supports multi-select toggle when isMultiSelect is true.
-   */
-  protected handleLabelClick(clickedCategory: string): void {
-    if (!clickedCategory || !this._data?.enableLabelClick) return;
-    const clickedStr = String(clickedCategory);
-
-    if (this._data?.isMultiSelect) {
-      const idx = this.selectedCategories.findIndex(c => String(c) === clickedStr);
-      if (idx === -1) {
-        this.selectedCategories = [...this.selectedCategories, clickedStr];
-      } else {
-        this.selectedCategories = this.selectedCategories.filter(c => String(c) !== clickedStr);
-      }
-    } else {
-      if (this.selectedCategories.length === 1 && String(this.selectedCategories[0]) === clickedStr) {
-        this.selectedCategories = [];
-      } else {
-        this.selectedCategories = [clickedStr];
-      }
-    }
-
-    if (this.selectedCategories.length === 0) {
-      this.broadcastCategoryFilter([]);
-    } else {
-      this.broadcastCategoryFilter(this.selectedCategories);
-    }
-
-    // Reload self with updated filters
-    this.reloadSelf();
-  }
-
-  /**
-   * Reload self with current filters so API call goes out.
-   */
-  protected reloadSelf(): void {
-    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters())
-      .pipe(takeUntil(this.unSubscribe$))
-      .subscribe({
-        next: (res: any) => {
-          if (!res) return;
-          const chartData = res?.data || res;
-          if (chartData) this.initChart(chartData);
-        },
-        error: () => { /* ignore */ }
-      });
-  }
-
-  /**
-   * Broadcast legend selection to listener charts.
-   * 1) Emits legendSync for visual dimming
-   * 2) Emits regular filter update for API calls
-   */
-  protected broadcastLegendFilter(legends: string[]): void {
-    const listenerConfig =
-      this._data?.legendListener ||
-      this._data?.legendListner ||
-      this._data?.filterListener ||
-      this._data?.filterListner;
-
-    const legendKey = this._data?.legendKey || this._data?.filterKey;
-
-    // Step 1: Emit legendSync for visual dimming
-    const allSeriesNames = [
-      this.allSeriesData?.cumminsLabel || '',
-      this.allSeriesData?.nonCumminsLabel || ''
-    ].filter(Boolean);
-    const selectedIndices = legends.map(l => allSeriesNames.indexOf(l)).filter(i => i !== -1);
-    const selectedColors = legends.map(l => {
-      if (l === this.allSeriesData?.cumminsLabel) return this.allSeriesData?.cumminsColor || '';
-      if (l === this.allSeriesData?.nonCumminsLabel) return this.allSeriesData?.nonCumminsColor || '';
-      return '';
-    }).filter(Boolean);
-    const colorSyncEnabled = this._data?.chartConfig?.colorSyncEnabled === true;
-
-    const legendSyncData = buildLegendSyncData(
-      selectedIndices,
-      allSeriesNames,
-      this._data.widgetId,
-      listenerConfig,
-      { colorSyncEnabled, selectedColors, legendKey },
-    );
-    (this.globalFilterService as any).filterSubject.next(legendSyncData);
-
-    // Step 2: Emit regular filter update for API calls on listener charts
-    if (legendKey) {
-      if (legends.length > 0) {
-        this.globalFilterService.updateFilterSelection(
-          legendKey, legends, false, this._data.widgetId, true, listenerConfig,
-        );
-      } else {
-        this.globalFilterService.resetFilterSelection(legendKey, false, listenerConfig);
-      }
-    }
-  }
-
-  /**
-   * Broadcast category (label) selection to listener charts.
-   * 1) Emits legendSync for visual dimming
-   * 2) Emits regular filter update for API calls
-   */
-  protected broadcastCategoryFilter(categories: string[]): void {
-    const listenerConfig =
-      this._data?.labelListener ||
-      this._data?.legendListener ||
-      this._data?.filterListener ||
-      this._data?.filterListner;
-
-    const labelKey = this._data?.labelKey || this._data?.filterKey;
-
-    // Step 1: Emit legendSync for visual dimming
-    const legendSyncData = {
-      ...this.globalFilterService.getCurrentFilters(),
-      ...buildCategoryFilterData(categories, this._data.widgetId, listenerConfig, labelKey),
-    };
-    (this.globalFilterService as any).filterSubject.next(legendSyncData);
-
-    // Step 2: Emit regular filter update for API calls
-    if (labelKey) {
-      if (categories.length > 0) {
-        this.globalFilterService.updateFilterSelection(
-          labelKey, categories, false, this._data.widgetId, true, listenerConfig,
-        );
-      } else {
-        this.globalFilterService.resetFilterSelection(labelKey, false, listenerConfig);
-      }
-    }
-  }
-
-  /**
-   * Handle incoming legendSync from another chart (visual dimming).
-   */
-  protected handleExternalLegendSync(filters: any): void {
-    if (filters.sourceWidgetId === this._data?.widgetId) return;
-    if (!this.chartInstance) return;
-
-    // Reset if empty selection
-    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      if (this.selectedCategories.length > 0) {
-        this.highlightCategories(this.selectedCategories);
-      } else if (this.selectedLegends.length > 0) {
-        this.highlightSeriesByNames(this.selectedLegends);
-      } else {
-        this.resetHighlight();
-      }
-      return;
-    }
-
-    if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
-      const matchMode = (this._data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
-      const matchingCategories = this.allCategories.filter((cat: string) =>
-        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
-      );
-      if (matchingCategories.length > 0) {
-        this.selectedCategories = matchingCategories;
-        this.highlightCategories(matchingCategories);
-      }
-    } else if (filters.selectedLegends?.length > 0) {
-      // Try matching against series names (Cummins / Non Cummins)
-      const seriesNames = [
-        this.allSeriesData?.cumminsLabel || '',
-        this.allSeriesData?.nonCumminsLabel || ''
-      ].filter(Boolean);
-      const matchMode = (this._data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
-      const matchingSeries = seriesNames.filter((name: string) =>
-        filters.selectedLegends.some((legend: string) => matchValue(name, legend, matchMode))
-      );
-      if (matchingSeries.length > 0) {
-        this.highlightSeriesByNames(matchingSeries);
-      } else {
-        // Try matching categories
-        const matchingCategories = this.allCategories.filter((cat: string) =>
-          filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
-        );
-        if (matchingCategories.length > 0) {
-          this.highlightCategories(matchingCategories);
-        }
-      }
-    }
-  }
-
-  // ==================== VISUAL HIGHLIGHTING ====================
-
-  /**
-   * Dim all categories except the selected ones.
-   * In this horizontal chart, categories are on the y-axis (reversed for display).
-   */
-  protected highlightCategories(categories: string[]): void {
-    if (!this.chartInstance) return;
-    const option = this.chartInstance.getOption() as any;
-    if (!option?.series) return;
-
-    // The displayed categories are reversed, so find indices in the reversed display array
-    const displayReversed = (this.visibleCategories || []).slice().reverse();
-    const matchIndices = categories
-      .map((cat: string) => displayReversed.findIndex(c => String(c) === String(cat)))
-      .filter((i: number) => i !== -1);
-
-    const updatedSeries = option.series.map((s: any) => {
-      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
-      if (seriesName === 'Total') return s;
-      if (!s.data) return s;
-      const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
-      const newData = dataArr.map((val: any, idx: number) => {
-        const isMatch = matchIndices.includes(idx);
-        const opacity = isMatch ? 1 : 0.2;
-        if (typeof val === 'object' && val !== null) {
-          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity } };
-        }
-        return { value: val, itemStyle: { opacity } };
-      });
-      return { ...s, data: newData };
-    });
-
-    this.chartInstance.setOption({ series: updatedSeries });
-  }
-
-  /**
-   * Dim all series except those whose names are in the given list.
-   */
-  protected highlightSeriesByNames(names: string[]): void {
-    if (!this.chartInstance) return;
-    const option = this.chartInstance.getOption() as any;
-    if (!option?.series) return;
-
-    const updatedSeries = option.series.map((s: any) => {
-      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
-      if (seriesName === 'Total') return s;
-      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
-      if (seriesType === 'bar') {
-        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: names.includes(seriesName) ? 1 : 0.2 } };
-      }
-      return s;
-    });
-
-    this.chartInstance.setOption({ series: updatedSeries });
-  }
-
-  /**
-   * Reset all visual highlighting.
-   */
-  protected resetHighlight(): void {
-    if (!this.chartInstance) return;
-    const option = this.chartInstance.getOption() as any;
-    if (!option?.series) return;
-
-    const updatedSeries = option.series.map((s: any) => {
-      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
-      if (seriesName === 'Total') return s;
-      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
-      if (seriesType === 'bar') {
-        if (!s.data) return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 } };
-        const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
-        const newData = dataArr.map((val: any) => {
-          if (typeof val === 'object' && val !== null) {
-            return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity: 1 } };
-          }
-          return { value: val, itemStyle: { opacity: 1 } };
-        });
-        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 }, data: newData };
-      }
-      return s;
-    });
-
-    this.chartInstance.setOption({ series: updatedSeries });
-  }
-
-  // --- Scrollbar / Navigation ---
   previousSlide(): void {
     if (this.sliderIndex > 0) {
       this.sliderIndex--;
@@ -877,7 +526,7 @@ export class StackedHorizontalBarChartComponent
     }
   }
 
-  // Format numeric values for labels
+  // Format numeric values for labels: round and use 'k'/'m' suffixes when appropriate.
   private formatLabelValue(v: any): string {
     const n = Number(v) || 0;
     const abs = Math.abs(n);

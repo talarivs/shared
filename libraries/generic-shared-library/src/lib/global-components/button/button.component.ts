@@ -1,4 +1,5 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
+import { Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
@@ -9,7 +10,7 @@ import { HttpClient } from '@angular/common/http';
 @Component({
   selector: 'app-button',
   standalone: true,
-  imports: [MatButtonModule, CommonModule, MatIconModule, MatTooltipModule],
+  imports: [MatButtonModule, CommonModule, MatIconModule, MatTooltipModule, RouterModule],
   templateUrl: './button.component.html',
   styleUrl: './button.component.scss'
 })
@@ -25,6 +26,7 @@ export class ButtonComponent implements OnInit {
   constructor(
     private globalFilterService: GlobalFilterService,
     private http: HttpClient,
+    private router: Router
   ) {}
 
   get showInsightButton(): boolean {
@@ -85,13 +87,11 @@ export class ButtonComponent implements OnInit {
 
     this.selectionChange.emit(value); // Notify parent
 
-    // Insights button is informational only and should not mutate global filters.
-    if (this.data?.key === 'insights') {
-      return;
+    if (this.data?.routerLink) {
+      this.router.navigate([this.data.routerLink]);
     }
 
-    const filterKey = this.data?.filterKey || this.data?.key || this.data?.type;
-    if (this.data && filterKey) {
+    if (this.data && this.data?.key && !this.data?.disableFilter) {
       this.globalFilterService.updateFilterSelection(
         filterKey,
         [value],
