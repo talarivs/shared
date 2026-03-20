@@ -184,10 +184,7 @@ export class ChartRendererService {
                 break; 
              case 'donut-chart':
                 component = DonutChartComponent;
-                break;  
-            case 'mixed-stackbar-chart':
-                component = MixedStackbarChartComponent;
-                break; 
+                break;   
             case 'stacked-horizontal-bar-chart':
                 component = StackedHorizontalBarChartComponent;
                 break;                   

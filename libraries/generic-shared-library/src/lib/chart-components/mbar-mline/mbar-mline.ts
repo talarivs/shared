@@ -7,6 +7,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildCategoryFilterData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 type SeriesMode = 'bar' | 'line';
 
@@ -48,6 +49,9 @@ export class MbarMline implements AfterViewInit, OnDestroy {
   private resizeObserver: ResizeObserver | null = null;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
+  private selectedCategories: string[] = [];
+  private selectedLegends: string[] = [];
+  private allCategories: string[] = [];
 
   constructor(
     protected configService: ConfigService,
@@ -56,10 +60,24 @@ export class MbarMline implements AfterViewInit, OnDestroy {
   ) {
     this.filterSubscription = this.globalFilterService.filter$.subscribe((filters) => {
       if (!this.data?.widgetId) return;
-      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
-        if (!filters?.legendSync) {
-          this.loadAndRenderChart(filters);
+
+      if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (filters?.legendSync) {
+          this.handleExternalLegendSync(filters);
         }
+        return;
+      }
+
+      if (filters?.legendSync) {
+        this.handleExternalLegendSync(filters);
+      }
+
+      if (!filters?.widgetId) {
+        this.selectedCategories = [];
+      }
+
+      if (!filters?.legendSync) {
+        this.loadAndRenderChart(filters);
       }
     });
   }
@@ -222,6 +240,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
     const seriesConfig: MixedSeriesConfig[] = [...finalBars, ...finalLines];
     const categories = normalized.categories;
+    this.allCategories = categories;
     const enableQuarterYearAxis = config.enableQuarterYearAxis === true;
     const quarterAxisValues = categories.map(
       (category) => normalized.categoryMetaByCategory?.[category]?.quarter || category,
@@ -359,6 +378,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
             {
               type: 'category',
               data: quarterAxisValues,
+              triggerEvent: true,
               axisTick: { alignWithLabel: true },
               axisLabel: {
                 interval: 0,
@@ -371,6 +391,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
               position: 'bottom',
               offset: sc(config.yearAxisOffset ?? 22),
               data: yearAxisValues,
+              triggerEvent: true,
               axisTick: { show: false },
               axisLine: { show: false },
               axisLabel: {
@@ -385,6 +406,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
         : {
             type: 'category',
             data: categories,
+            triggerEvent: true,
             axisLabel: {
               interval: 0,
               rotate: config.xAxisRotate ?? 45,
@@ -396,6 +418,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
           type: 'value',
           name: config.leftAxisName || `Sales ($${barSuffix})`,
           nameTextStyle: { fontSize: sc(12) },
+          triggerEvent: true,
           min: 0,
           axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}` },
           splitLine: { show: false },
@@ -404,6 +427,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
           type: 'value',
           name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
           nameTextStyle: { fontSize: sc(12) },
+          triggerEvent: true,
           min: config.rightAxisMin ?? 0,
           max: config.rightAxisMax ?? 100,
           axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}` },
@@ -417,6 +441,13 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();
     this.setupChartClickEvent();
+
+    // Re-apply active visual selection after re-render
+    if (this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    } else if (this.selectedLegends.length > 0) {
+      this.highlightSeriesByNames(this.selectedLegends);
+    }
   }
 
   private hasRenderableData(normalized: NormalizedInputResult): boolean {
@@ -469,6 +500,40 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     if (!this.myChart) return;
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      // Handle x-axis label clicks
+      if (params?.componentType === 'xAxis') {
+        if (this.data?.enableLabelClick) {
+          const clickedCategory = params?.value || this.allCategories[params?.dataIndex] || '';
+          if (clickedCategory) {
+            this.handleLabelClick(String(clickedCategory));
+          }
+        }
+        return;
+      }
+
+      // Handle y-axis label clicks
+      if (params?.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
+          this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+        } else if (axisIndex === 0 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+          this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+        }
+        return;
+      }
+
+      // Bar/line click → treat as label click
+      if (this.data?.enableLabelClick) {
+        const clickedCategory = params?.data?.category ?? params?.name;
+        if (clickedCategory) {
+          this.handleLabelClick(String(clickedCategory));
+        }
+        return;
+      }
+
+      // Fallback: original filter selection behavior
       if (!this.data?.filterKey) return;
 
       const filterKeys: string[] = Array.isArray(this.data.filterKey)
@@ -489,22 +554,18 @@ export class MbarMline implements AfterViewInit, OnDestroy {
           payload[key] = params.data[key];
           return;
         }
-
         if (key === categoryKey || key === 'category') {
           payload[key] = params?.data?.category ?? params?.name;
           return;
         }
-
         if (qtrKeys.has(String(key).toLowerCase())) {
           payload[key] = params?.data?.quarter;
           return;
         }
-
         if (key === dimensionField || key === 'year') {
           payload[key] = params?.data?.year ?? params?.data?.[dimensionField] ?? this.extractYear(params?.seriesName);
           return;
         }
-
         if (key === seriesKey || key === 'series') {
           payload[key] = params?.seriesName;
         }
@@ -512,7 +573,265 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
       if (!Object.keys(payload).length) return;
       this.chartFilterHandler.updateFilterSelection(this.data, payload);
+      this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
     });
+
+    // Handle ECharts built-in legend click
+    this.myChart.off('legendselectchanged');
+    this.myChart.on('legendselectchanged', (params: any) => {
+      if (!this.data?.enableLegendClick) return;
+      // Prevent ECharts default legend toggle
+      const selected: any = {};
+      Object.keys(params.selected).forEach(k => selected[k] = true);
+      this.myChart.setOption({ legend: { selected } });
+
+      const clickedName = params.name;
+
+      // Multi-select toggle for legend
+      if (this.data?.isMultiSelect) {
+        const idx = this.selectedLegends.indexOf(clickedName);
+        if (idx === -1) {
+          this.selectedLegends = [...this.selectedLegends, clickedName];
+        } else {
+          this.selectedLegends = this.selectedLegends.filter(l => l !== clickedName);
+        }
+      } else {
+        if (this.selectedLegends.length === 1 && this.selectedLegends[0] === clickedName) {
+          this.selectedLegends = [];
+        } else {
+          this.selectedLegends = [clickedName];
+        }
+      }
+
+      // Visual highlighting
+      if (this.selectedLegends.length === 0) {
+        this.resetSeriesHighlight();
+      } else {
+        this.highlightSeriesByNames(this.selectedLegends);
+      }
+
+      // Broadcast filter to other charts
+      const legendKey = this.data?.legendKey || this.data?.filterKey;
+      const listenerConfig =
+        this.data?.legendListener ||
+        this.data?.filterListener ||
+        this.data?.filterListner;
+
+      if (legendKey) {
+        if (this.selectedLegends.length > 0) {
+          this.globalFilterService.updateFilterSelection(
+            legendKey, this.selectedLegends, false, this.data.widgetId, true, listenerConfig,
+          );
+        } else {
+          this.globalFilterService.resetFilterSelection(legendKey, false, listenerConfig);
+        }
+        this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+      }
+    });
+  }
+
+  // ==================== CROSS-FILTERING METHODS ====================
+
+  private handleLabelClick(clickedCategory: string): void {
+    if (!clickedCategory || !this.data?.enableLabelClick) return;
+    const clickedStr = String(clickedCategory);
+    const isMultiSelect = this.data?.isMultiSelect === true;
+
+    if (isMultiSelect) {
+      const idx = this.selectedCategories.findIndex(c => String(c) === clickedStr);
+      if (idx === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedStr];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => String(c) !== clickedStr);
+      }
+    } else {
+      if (this.selectedCategories.length === 1 && String(this.selectedCategories[0]) === clickedStr) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedStr];
+      }
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.highlightCategories(this.selectedCategories);
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+  }
+
+  private broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener ||
+      this.data?.legendListener ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+
+    // Step 1: legendSync for visual dimming on other charts
+    const legendSyncData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, labelKey),
+    };
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: regular filter update for API calls
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(labelKey, false, listenerConfig);
+      }
+    }
+
+    // Step 3: reload self
+    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+  }
+
+  private handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else {
+        this.resetCategoryHighlight();
+      }
+      return;
+    }
+
+    if (filters.selectedLegends?.length > 0) {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingCategories = this.allCategories.filter((cat: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+      );
+      if (matchingCategories.length > 0) {
+        this.selectedCategories = matchingCategories;
+        this.highlightCategories(matchingCategories);
+      }
+    }
+  }
+
+  private highlightCategories(categories: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const categoryIndices = categories
+      .map((cat: string) => this.allCategories.findIndex(c => String(c) === String(cat)))
+      .filter((i: number) => i !== -1);
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) return s;
+      const updatedData = s.data.map((val: any, i: number) => {
+        const isSelected = categoryIndices.includes(i);
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity: isSelected ? 1 : 0.08 },
+          label: { ...(val?.label || {}), opacity: isSelected ? 1 : 0 },
+        };
+      });
+      return { ...s, data: updatedData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
+
+  private resetCategoryHighlight(): void {
+    this.selectedCategories = [];
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) return s;
+      const updatedData = s.data.map((val: any) => {
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity: 1 },
+          label: { ...(val?.label || {}), opacity: 1 },
+        };
+      });
+      return { ...s, data: updatedData };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
+
+  private highlightSeriesByNames(names: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      const isMatch = names.includes(seriesName);
+      const opacity = isMatch ? 1 : 0.1;
+
+      if (!Array.isArray(s.data)) {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity } };
+      }
+
+      const updatedData = s.data.map((val: any) => {
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity },
+          label: { ...(val?.label || {}), opacity: isMatch ? 1 : 0 },
+        };
+      });
+
+      return {
+        ...s,
+        itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity },
+        lineStyle: seriesType === 'line' ? { ...(Array.isArray(s.lineStyle) ? s.lineStyle[0] : s.lineStyle), opacity } : s.lineStyle,
+        data: updatedData,
+      };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
+
+  private resetSeriesHighlight(): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 } };
+      }
+
+      const updatedData = s.data.map((val: any) => {
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity: 1 },
+          label: { ...(val?.label || {}), opacity: 1 },
+        };
+      });
+
+      return {
+        ...s,
+        itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 },
+        lineStyle: { ...(Array.isArray(s.lineStyle) ? s.lineStyle[0] : s.lineStyle), opacity: 1 },
+        data: updatedData,
+      };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
   }
 
   private extractYear(input: any): string {

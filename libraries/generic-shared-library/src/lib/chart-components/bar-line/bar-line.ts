@@ -7,6 +7,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildCategoryFilterData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 type SeriesMode = 'bar' | 'line';
 
@@ -52,6 +53,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
   private readonly maxRenderRetries = 12;
   private isCtrlPressed = false;
   private selectedCategories: string[] = [];
+  private selectedLegends: string[] = [];
   private allCategories: string[] = [];
   private xAxisYearsRaw: string[] = [];
   private categoryMetaByCategory: Record<string, { quarter: string; year: string }> = {};
@@ -64,10 +66,24 @@ export class BarLine implements AfterViewInit, OnDestroy {
   ) {
     this.filterSubscription = this.globalFilterService.filter$.subscribe((filters) => {
       if (!this.data?.widgetId) return;
-      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
-        if (!filters?.legendSync) {
-          this.loadAndRenderChart(filters);
+
+      if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        if (filters?.legendSync) {
+          this.handleExternalLegendSync(filters);
         }
+        return;
+      }
+
+      if (filters?.legendSync) {
+        this.handleExternalLegendSync(filters);
+      }
+
+      if (!filters?.widgetId) {
+        this.selectedCategories = [];
+      }
+
+      if (!filters?.legendSync) {
+        this.loadAndRenderChart(filters);
       }
     });
   }
@@ -424,6 +440,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
           type: 'value',
           name: config.leftAxisName || `Sales ($${barSuffix})`,
           nameTextStyle: { fontSize: sc(12) },
+          triggerEvent: true,
           min: 0,
           axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}` },
           splitLine: { show: false },
@@ -432,6 +449,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
           type: 'value',
           name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
           nameTextStyle: { fontSize: sc(12) },
+          triggerEvent: true,
           min: config.rightAxisMin ?? 40,
           max: config.rightAxisMax ?? 100,
           axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}` },
@@ -445,12 +463,20 @@ export class BarLine implements AfterViewInit, OnDestroy {
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();
     this.setupChartClickEvent();
+
+    // Re-apply active visual selection after re-render
+    if (this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    } else if (this.selectedLegends.length > 0) {
+      this.highlightSeriesByNames(this.selectedLegends);
+    }
   }
 
   private setupChartClickEvent(): void {
     if (!this.myChart) return;
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
+      // Handle x-axis label clicks
       if (
         params?.componentType === 'xAxis' &&
         (this.data?.chartConfig?.syncXaxisLabels ?? true)
@@ -459,6 +485,29 @@ export class BarLine implements AfterViewInit, OnDestroy {
         return;
       }
 
+      // Handle y-axis label clicks
+      if (params?.componentType === 'yAxis') {
+        const axisIndex = params.yAxisIndex ?? 0;
+        if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+          this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
+          this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+        } else if (axisIndex === 0 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+          this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+          this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+        }
+        return;
+      }
+
+      // Bar/line click → treat as label click (same as Sales by Application)
+      if (this.data?.enableLabelClick) {
+        const clickedCategory = params?.data?.category ?? params?.name;
+        if (clickedCategory) {
+          this.applyCategorySelectionWithoutLegendReset(clickedCategory, params);
+        }
+        return;
+      }
+
+      // Fallback: original filter selection behavior
       if (!this.data?.filterKey) return;
 
       const filterKeys: string[] = Array.isArray(this.data.filterKey)
@@ -502,6 +551,60 @@ export class BarLine implements AfterViewInit, OnDestroy {
 
       if (!Object.keys(payload).length) return;
       this.chartFilterHandler.updateFilterSelection(this.data, payload);
+      this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+    });
+
+    // Handle ECharts built-in legend click for cross-filtering
+    this.myChart.off('legendselectchanged');
+    this.myChart.on('legendselectchanged', (params: any) => {
+      if (!this.data?.enableLegendClick) return;
+      // Prevent ECharts default legend toggle
+      const selected: any = {};
+      Object.keys(params.selected).forEach(k => selected[k] = true);
+      this.myChart.setOption({ legend: { selected } });
+
+      const clickedName = params.name;
+
+      // Multi-select toggle for legend
+      if (this.data?.isMultiSelect) {
+        const idx = this.selectedLegends.indexOf(clickedName);
+        if (idx === -1) {
+          this.selectedLegends = [...this.selectedLegends, clickedName];
+        } else {
+          this.selectedLegends = this.selectedLegends.filter(l => l !== clickedName);
+        }
+      } else {
+        if (this.selectedLegends.length === 1 && this.selectedLegends[0] === clickedName) {
+          this.selectedLegends = [];
+        } else {
+          this.selectedLegends = [clickedName];
+        }
+      }
+
+      // Visual highlighting
+      if (this.selectedLegends.length === 0) {
+        this.resetSeriesHighlight();
+      } else {
+        this.highlightSeriesByNames(this.selectedLegends);
+      }
+
+      // Broadcast filter to other charts
+      const legendKey = this.data?.legendKey || this.data?.filterKey;
+      const listenerConfig =
+        this.data?.legendListener ||
+        this.data?.filterListener ||
+        this.data?.filterListner;
+
+      if (legendKey) {
+        if (this.selectedLegends.length > 0) {
+          this.globalFilterService.updateFilterSelection(
+            legendKey, this.selectedLegends, false, this.data.widgetId, true, listenerConfig,
+          );
+        } else {
+          this.globalFilterService.resetFilterSelection(legendKey, false, listenerConfig);
+        }
+        this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+      }
     });
   }
 
@@ -535,6 +638,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
 
       const nativeEvent = params.event?.event || params.event;
       const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+      const isMultiSelect = ctrlPressed || this.data?.isMultiSelect === true;
 
       const selectedYears = Array.from(
         new Set(
@@ -544,7 +648,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
         ),
       );
 
-      const nextYears = ctrlPressed
+      const nextYears = isMultiSelect
         ? selectedYears.includes(clickedYear)
           ? selectedYears.filter((y) => y !== clickedYear)
           : [...selectedYears, clickedYear]
@@ -562,11 +666,11 @@ export class BarLine implements AfterViewInit, OnDestroy {
       if (nextCategories.length === 0) {
         this.selectedCategories = [];
         this.resetCategoryHighlight();
-        this.updateXAxisFiltersFromSelectedCategories();
+        this.broadcastCategoryFilterWithLegendSync([]);
       } else {
         this.selectedCategories = nextCategories;
         this.highlightCategories(nextCategories);
-        this.updateXAxisFiltersFromSelectedCategories();
+        this.broadcastCategoryFilterWithLegendSync(nextCategories);
       }
       return;
     }
@@ -575,6 +679,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
       const clickedYear = rawValue;
       const nativeEvent = params.event?.event || params.event;
       const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+      const isMultiSelect = ctrlPressed || this.data?.isMultiSelect === true;
 
       const selectedYears = Array.from(
         new Set(
@@ -584,7 +689,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
         ),
       );
 
-      const nextYears = ctrlPressed
+      const nextYears = isMultiSelect
         ? selectedYears.includes(clickedYear)
           ? selectedYears.filter((y) => y !== clickedYear)
           : [...selectedYears, clickedYear]
@@ -602,11 +707,11 @@ export class BarLine implements AfterViewInit, OnDestroy {
       if (nextCategories.length === 0) {
         this.selectedCategories = [];
         this.resetCategoryHighlight();
-        this.updateXAxisFiltersFromSelectedCategories();
+        this.broadcastCategoryFilterWithLegendSync([]);
       } else {
         this.selectedCategories = nextCategories;
         this.highlightCategories(nextCategories);
-        this.updateXAxisFiltersFromSelectedCategories();
+        this.broadcastCategoryFilterWithLegendSync(nextCategories);
       }
     }
   }
@@ -681,8 +786,9 @@ export class BarLine implements AfterViewInit, OnDestroy {
 
     const nativeEvent = params.event?.event || params.event;
     const ctrlPressed = this.isCtrlPressed || nativeEvent?.ctrlKey || nativeEvent?.metaKey;
+    const isMultiSelect = ctrlPressed || this.data?.isMultiSelect === true;
 
-    if (ctrlPressed) {
+    if (isMultiSelect) {
       const pos = this.selectedCategories.indexOf(clickedCategory);
       this.selectedCategories =
         pos === -1
@@ -697,11 +803,136 @@ export class BarLine implements AfterViewInit, OnDestroy {
 
     if (this.selectedCategories.length === 0) {
       this.resetCategoryHighlight();
-      this.updateXAxisFiltersFromSelectedCategories();
+      this.broadcastCategoryFilterWithLegendSync([]);
     } else {
       this.highlightCategories(this.selectedCategories);
-      this.updateXAxisFiltersFromSelectedCategories();
+      this.broadcastCategoryFilterWithLegendSync(this.selectedCategories);
     }
+  }
+
+  // ==================== SERIES HIGHLIGHTING ====================
+
+  private highlightSeriesByNames(names: string[]): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      const isMatch = names.includes(seriesName);
+      const opacity = isMatch ? 1 : 0.1;
+
+      if (!Array.isArray(s.data)) {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity } };
+      }
+
+      const updatedData = s.data.map((val: any) => {
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity },
+          label: { ...(val?.label || {}), opacity: isMatch ? 1 : 0 },
+        };
+      });
+
+      return {
+        ...s,
+        itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity },
+        lineStyle: seriesType === 'line' ? { ...(Array.isArray(s.lineStyle) ? s.lineStyle[0] : s.lineStyle), opacity } : s.lineStyle,
+        data: updatedData,
+      };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
+
+  private resetSeriesHighlight(): void {
+    if (!this.myChart) return;
+    const option = this.myChart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      if (!Array.isArray(s.data)) {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 } };
+      }
+
+      const updatedData = s.data.map((val: any) => {
+        const rawValue = typeof val === 'object' ? (val?.value ?? val) : val;
+        return {
+          ...(typeof val === 'object' ? val : {}),
+          value: rawValue,
+          itemStyle: { ...(val?.itemStyle || {}), opacity: 1 },
+          label: { ...(val?.label || {}), opacity: 1 },
+        };
+      });
+
+      return {
+        ...s,
+        itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 },
+        lineStyle: { ...(Array.isArray(s.lineStyle) ? s.lineStyle[0] : s.lineStyle), opacity: 1 },
+        data: updatedData,
+      };
+    });
+
+    this.myChart.setOption({ series: updatedSeries }, false);
+  }
+
+  // ==================== CROSS-FILTERING ADDITIONS ====================
+
+  /**
+   * Handle incoming legendSync from another chart (visual dimming).
+   */
+  private handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.myChart) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else {
+        this.resetCategoryHighlight();
+      }
+      return;
+    }
+
+    if (filters.selectedLegends?.length > 0) {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingCategories = this.allCategories.filter((cat: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+      );
+      if (matchingCategories.length > 0) {
+        this.selectedCategories = matchingCategories;
+        this.highlightCategories(matchingCategories);
+      }
+    }
+  }
+
+  /**
+   * Broadcast category selection with legendSync for visual dimming + filter update for API calls.
+   */
+  private broadcastCategoryFilterWithLegendSync(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener ||
+      this.data?.legendListener ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+
+    // Step 1: legendSync for visual dimming on other charts
+    const legendSyncData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, labelKey),
+    };
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: regular filter update for API calls
+    this.updateXAxisFiltersFromSelectedCategories();
+
+    // Step 3: reload self
+    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
   }
 
   private handleKeyDown = (event: KeyboardEvent): void => {
