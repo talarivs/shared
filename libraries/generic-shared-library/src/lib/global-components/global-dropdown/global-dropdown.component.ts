@@ -136,15 +136,16 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data.key;
-      if (!this.selected || this.selected.length === 0) {
-        this.globalFilterService.resetFilterSelection(this.data.key, this.data?.isQueryParam);
-      } else {
-        this.globalFilterService.updateFilterSelection(
-          this.data.key,
-          valueToEmit,
-          this.data?.isQueryParam,
-        );
-      }
+      // Pass filterListener if available
+      const filterListener = this.data?.filterListener || null;
+      this.globalFilterService.updateFilterSelection(
+        this.data.key,
+        valueToEmit,
+        this.data?.isQueryParam,
+        undefined,
+        true,
+        filterListener,
+      );
     }
 
     this.filterChanged.emit(valueToEmit);
@@ -163,15 +164,16 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data?.key;
-      if (!this.selected || this.selected.length === 0) {
-        this.globalFilterService.resetFilterSelection(this.data.key, this.data?.isQueryParam);
-      } else {
-        this.globalFilterService.updateFilterSelection(
-          this.data?.key,
-          valueToEmit,
-          this.data?.isQueryParam,
-        );
-      }
+      // Pass filterListener if available in data.filterListener or parent config
+      const filterListener = this.data?.filterListener || null;
+      this.globalFilterService.updateFilterSelection(
+        this.data?.key,
+        valueToEmit,
+        this.data?.isQueryParam,
+        undefined,
+        true,
+        filterListener,
+      );
     }
 
     this.filterChanged.emit(valueToEmit);
@@ -189,15 +191,16 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
         if (this.data?.key) {
           this.globalFilterService.activeFilter = this.data?.key;
-          if (!this.selected || this.selected.length === 0) {
-            this.globalFilterService.resetFilterSelection(this.data.key, this.data?.isQueryParam);
-          } else {
-            this.globalFilterService.updateFilterSelection(
-              this.data.key,
-              valueToEmit,
-              this.data?.isQueryParam,
-            );
-          }
+          // Pass filterListener if available
+          const filterListener = this.data?.filterListener || null;
+          this.globalFilterService.updateFilterSelection(
+            this.data.key,
+            valueToEmit,
+            this.data?.isQueryParam,
+            undefined,
+            true,
+            filterListener,
+          );
         }
 
         this.filterChanged.emit(valueToEmit);
