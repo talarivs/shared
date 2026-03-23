@@ -54,6 +54,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
   private isCtrlPressed = false;
   private selectedCategories: string[] = [];
   private selectedLegends: string[] = [];
+  private selectedYAxisValue: { axisIndex: number; value: number } | null = null;
   private allCategories: string[] = [];
   private xAxisYearsRaw: string[] = [];
   private categoryMetaByCategory: Record<string, { quarter: string; year: string }> = {};
@@ -161,7 +162,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
     this.metaInfo = normalized.metaInfo;
 
     const barMetric = this.data?.barValueField || config.barValueField || 'gross_value';
-    const rawLineMetric = this.data?.lineValueField ?? config.lineValueField ?? 'percentage';
+    const rawLineMetric = this.data?.lineValueField ?? config.lineValueField ?? this.data?.doubleyAxisKey ?? config.doubleyAxisKey ?? 'percentage';
     const lineMetric = String(rawLineMetric || '').trim();
     const dimensionField = this.data?.dimensionField || config.dimensionField || 'year';
     const lineSeriesExplicitlyDisabled =
@@ -250,7 +251,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
       return Boolean(meta?.quarter) && Boolean(meta?.year);
     });
     const enableQuarterYearAxis =
-      config.enableQuarterYearAxis ?? this.data?.enableQuarterYearAxis ?? hasQuarterYearMeta;
+      config.enableQuarterYearAxis ?? this.data?.enableQuarterYearAxis ?? this.data?.enableDoubleXAxis ?? hasQuarterYearMeta;
     const quarterAxisValues = categories.map(
       (category) => normalized.categoryMetaByCategory?.[category]?.quarter || category,
     );
@@ -488,6 +489,12 @@ export class BarLine implements AfterViewInit, OnDestroy {
       // Handle y-axis label clicks
       if (params?.componentType === 'yAxis') {
         const axisIndex = params.yAxisIndex ?? 0;
+        // Visual highlighting on y-axis click
+        if (this.data?.enableYAxisClick || this.data?.chartConfig?.enableYAxisClick) {
+          this.handleYAxisLabelClick(params);
+          return;
+        }
+        // Legacy double-axis click filtering to other charts
         if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
           this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
           this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
@@ -714,6 +721,96 @@ export class BarLine implements AfterViewInit, OnDestroy {
         this.broadcastCategoryFilterWithLegendSync(nextCategories);
       }
     }
+  }
+
+  private handleYAxisLabelClick(params: any): void {
+    const axisIndex = params.yAxisIndex ?? 0;
+    const clickedValue = Number(params.value);
+    if (isNaN(clickedValue)) return;
+
+    // Toggle: if same axis & value clicked again, deselect
+    if (
+      this.selectedYAxisValue &&
+      this.selectedYAxisValue.axisIndex === axisIndex &&
+      this.selectedYAxisValue.value === clickedValue
+    ) {
+      this.selectedYAxisValue = null;
+      this.selectedCategories = [];
+      this.resetCategoryHighlight();
+      this.broadcastCategoryFilterWithLegendSync([]);
+      return;
+    }
+
+    // Determine which series type to match: left axis (0) → bar, right axis (1) → line
+    const targetType = axisIndex === 0 ? 'bar' : 'line';
+    const option = this.myChart.getOption() as any;
+    const seriesList: any[] = option?.series || [];
+
+    // Compute tick interval from the y-axis to determine match range
+    const yAxisOpt = Array.isArray(option?.yAxis) ? option.yAxis[axisIndex] : option?.yAxis;
+    const tickInterval = this.getYAxisTickInterval(yAxisOpt, seriesList, targetType);
+    const halfInterval = tickInterval / 2;
+
+    // Collect categories whose value falls within [clicked - half, clicked + half)
+    const matchingCategories = new Set<string>();
+    seriesList.forEach((s: any) => {
+      const sType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (sType !== targetType || !Array.isArray(s.data)) return;
+
+      s.data.forEach((d: any) => {
+        const val = Number(typeof d === 'object' ? (d?.value ?? d) : d);
+        if (!isNaN(val) && val >= clickedValue - halfInterval && val < clickedValue + halfInterval) {
+          const category = d?.category;
+          if (category) matchingCategories.add(category);
+        }
+      });
+    });
+
+    const matched = Array.from(matchingCategories);
+    if (matched.length > 0) {
+      this.selectedYAxisValue = { axisIndex, value: clickedValue };
+      this.selectedCategories = matched;
+      this.highlightCategories(matched);
+      this.broadcastCategoryFilterWithLegendSync(matched);
+    }
+  }
+
+  private getYAxisTickInterval(yAxisOpt: any, seriesList: any[], targetType: string): number {
+    // Use explicit interval if set
+    const explicit = Array.isArray(yAxisOpt?.interval) ? yAxisOpt.interval[0] : yAxisOpt?.interval;
+    if (explicit && Number(explicit) > 0) return Number(explicit);
+
+    // Derive from min/max/splitNumber
+    const min = Number(Array.isArray(yAxisOpt?.min) ? yAxisOpt.min[0] : (yAxisOpt?.min ?? 0));
+    const max = Number(Array.isArray(yAxisOpt?.max) ? yAxisOpt.max[0] : (yAxisOpt?.max ?? 0));
+    if (max > min) {
+      const splits = Number(yAxisOpt?.splitNumber ?? 5);
+      return (max - min) / splits;
+    }
+
+    // Fallback: compute from actual data range
+    let dataMin = Infinity;
+    let dataMax = -Infinity;
+    seriesList.forEach((s: any) => {
+      const sType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (sType !== targetType || !Array.isArray(s.data)) return;
+      s.data.forEach((d: any) => {
+        const val = Number(typeof d === 'object' ? (d?.value ?? d) : d);
+        if (!isNaN(val) && isFinite(val)) {
+          dataMin = Math.min(dataMin, val);
+          dataMax = Math.max(dataMax, val);
+        }
+      });
+    });
+
+    if (isFinite(dataMin) && isFinite(dataMax) && dataMax > dataMin) {
+      const splits = Number(yAxisOpt?.splitNumber ?? 5);
+      // ECharts expands the range to nice round numbers, approximate by adding ~20%
+      const niceRange = (dataMax - Math.min(min || 0, dataMin)) * 1.2;
+      return niceRange / splits;
+    }
+
+    return 50;
   }
 
   private updateXAxisFiltersFromSelectedCategories(): void {
@@ -984,7 +1081,8 @@ export class BarLine implements AfterViewInit, OnDestroy {
     const categoryFields: string[] = this.data?.categoryFields || config.categoryFields || ['quarter', 'year'];
     const categoryDelimiter: string = this.data?.categoryDelimiter ?? config.categoryDelimiter ?? ' ';
     const quarterField = this.data?.quarterField || config.quarterField || 'quarter';
-    const yearField = this.data?.yearField || config.yearField || 'year';
+    const doublexKey = this.data?.doublexAxisKey || config.doublexAxisKey || '';
+    const yearField = this.data?.yearField || config.yearField || (doublexKey ? doublexKey.toLowerCase() : 'year');
 
     const data = raw?.data || raw;
     const metaInfo = {
