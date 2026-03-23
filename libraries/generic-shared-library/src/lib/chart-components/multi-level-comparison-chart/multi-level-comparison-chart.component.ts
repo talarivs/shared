@@ -7,13 +7,17 @@ import {
   SimpleChanges,
   ElementRef,
   ViewChild,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 
 import * as echarts from 'echarts';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 @Component({
   selector: 'app-multi-level-comparison-chart',
@@ -27,9 +31,18 @@ export class MultiLevelComparisonChartComponent
 
   private destroy$ = new Subject<void>();
   private lastFilters: any = null;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
+
+  // Cross-filtering state
+  selectedCategories: string[] = [];
+  selectedLegends: string[] = [];
+  private legendSelectedState: Record<string, boolean> = {};
+  // Store engine labels and boundaries for click handling
+  private visEngineLabels: string[] = [];
+  private visYearLabels: string[] = [];
 
   @ViewChild('chartRef', { static: false }) chartRef!: ElementRef;
-  @ViewChild('chartContainer') chartContainerRef!: ElementRef<HTMLDivElement>;
 
   chart!: echarts.ECharts;
 
@@ -86,12 +99,33 @@ export class MultiLevelComparisonChartComponent
 
   constructor(
     private configService: ConfigService,
-    private globalFilterService: GlobalFilterService
+    private globalFilterService: GlobalFilterService,
+    private chartFilterHandler: ChartFilterHandlerService
   ) {
     this.globalFilterService.filter$
       .pipe(takeUntil(this.destroy$))
       .subscribe((filters) => {
         this.lastFilters = filters;
+
+        if (!this.chartFilterHandler.shouldReload(filters, this._data?.widgetId)) {
+          // Handle legendSync (visual dimming from other charts)
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
+          }
+          return;
+        }
+
+        // Handle legendSync + reload
+        if (filters?.legendSync) {
+          this.handleExternalLegendSync(filters);
+        }
+
+        // Only clear selection on global dropdown change (no widgetId)
+        if (!filters?.widgetId) {
+          this.selectedCategories = [];
+          this.selectedLegends = [];
+        }
+
         if (Object.keys(filters || {}).length !== 0) {
           this.loadChartData(filters);
         }
@@ -101,11 +135,16 @@ export class MultiLevelComparisonChartComponent
   ngAfterViewInit(): void {
     this.chart = echarts.init(this.chartRef.nativeElement);
     this.renderChart();
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chart?.resize();
+    });
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+    this.reflowSub?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -386,6 +425,10 @@ export class MultiLevelComparisonChartComponent
 
     // ── echarts option ───────────────────────────────────────────────
 
+    // Font scale factor for large / TV screens
+    const fs = this.responsiveLayoutService.getFontScale();
+    const s = (px: number) => Math.round(px * fs); // scale helper
+
     const seriesField = this.key('seriesKey');
     const engineFieldLabel = this.key('engineKey');
 const barSeriesName =
@@ -400,14 +443,15 @@ const barSeriesName =
 
       legend: {
         show: true,
-        top: 8,
+        top: s(8),
         left: 'center',
         data: [barSeriesName, comparisonSeriesName],
-        textStyle: { fontSize: 12 }
+        textStyle: { fontSize: s(12) }
       },
 
       tooltip: {
         trigger: 'axis',
+        textStyle: { fontSize: s(12) },
         formatter: (params: any) => {
           if (!Array.isArray(params) || !params.length) return '';
           const idx = params[0].dataIndex;
@@ -420,11 +464,11 @@ const barSeriesName =
       },
 
       grid: {
-        left: 80,
-        right: 30,
-        top: 50,
-        bottom: 80,
-        containLabel: false
+        left: '5%',
+        right: '3%',
+        top: s(50),
+        bottom: s(80),
+        containLabel: true
       },
 
       xAxis: [
@@ -432,10 +476,11 @@ const barSeriesName =
         {
           type: 'category',
           data: visYearLabels,
+          triggerEvent: true,
           axisTick: { alignWithLabel: true, interval: 0 },
           axisLabel: {
             interval: 0,
-            fontSize: 10,
+            fontSize: s(10),
             rotate: 0
           },
           axisLine: { show: true }
@@ -444,21 +489,25 @@ const barSeriesName =
         {
           type: 'category',
           data: engineAxisLabels,
+          triggerEvent: true,
           position: 'bottom',
-          offset: 30,
+          offset: s(30),
           axisLine: { show: false },
           axisTick: { show: false },
           axisLabel: {
             interval: 0,
             fontWeight: 'bold',
-            fontSize: 11
+            fontSize: s(11)
           }
         }
       ],
 
       yAxis: {
         type: 'value',
-        axisLabel: { formatter: (v: number) => v >= 1000 ? (v / 1000).toFixed(0) + 'k' : String(v) },
+        axisLabel: {
+          fontSize: s(10),
+          formatter: (v: number) => v >= 1000 ? (v / 1000).toFixed(0) + 'k' : String(v)
+        },
         splitLine: { show: false }
       },
 
@@ -468,7 +517,7 @@ const barSeriesName =
         {
           name: barSeriesName,
           type: 'bar',
-          barWidth: 20,
+          barWidth: s(20),
           barCategoryGap: '20%',
           data: visBarValues.map((v, i) => ({
             value: v,
@@ -477,7 +526,7 @@ const barSeriesName =
           label: {
               show: true,
               position: 'inside',
-              fontSize: 9,
+              fontSize: s(9),
               color: '#fff',
               formatter: (p: any) => {
                 const v = p.value;
@@ -508,8 +557,8 @@ const barSeriesName =
 
             // Use the tallest bar in the full span to position the line
             const tallestBarTop = api.coord([x1, maxValInSpan])[1];
-            // Place line well above tallest bar + value labels (~45px clearance)
-            const lineY = tallestBarTop - 45;
+            // Place line well above tallest bar + value labels
+            const lineY = tallestBarTop - s(45);
 
             const midX = (start[0] + end[0]) / 2;
 
@@ -517,9 +566,12 @@ const barSeriesName =
               ? (pct > 0 ? '+' : '') + Math.round(pct) + '%'
               : '';
 
-            // Measure bubble size based on text length
-            const bubbleRadiusX = Math.max(22, pctText.length * 5 + 8);
-            const bubbleRadiusY = 12;
+            // Measure bubble size based on text length — scaled
+            const bubbleRadiusX = Math.max(s(22), pctText.length * s(5) + s(8));
+            const bubbleRadiusY = s(12);
+            const arrowSize = s(4);
+            const stemGap = s(4);
+            const lw = Math.max(1, s(2));
 
             return {
               type: 'group',
@@ -528,22 +580,22 @@ const barSeriesName =
                 {
                   type: 'line',
                   shape: { x1: start[0], y1: lineY, x2: end[0], y2: lineY },
-                  style: { stroke: '#555', lineWidth: 2 }
+                  style: { stroke: '#555', lineWidth: lw }
                 },
                 // Left vertical stem (down-arrow from line to bar top)
                 {
                   type: 'line',
-                  shape: { x1: start[0], y1: lineY, x2: start[0], y2: start[1] - 4 },
-                  style: { stroke: '#555', lineWidth: 2 }
+                  shape: { x1: start[0], y1: lineY, x2: start[0], y2: start[1] - stemGap },
+                  style: { stroke: '#555', lineWidth: lw }
                 },
                 // Left arrow head
                 {
                   type: 'polygon',
                   shape: {
                     points: [
-                      [start[0], start[1] - 2],
-                      [start[0] - 4, start[1] - 8],
-                      [start[0] + 4, start[1] - 8]
+                      [start[0], start[1] - s(2)],
+                      [start[0] - arrowSize, start[1] - arrowSize * 2],
+                      [start[0] + arrowSize, start[1] - arrowSize * 2]
                     ]
                   },
                   style: { fill: '#555' }
@@ -551,17 +603,17 @@ const barSeriesName =
                 // Right vertical stem (down-arrow from line to bar top)
                 {
                   type: 'line',
-                  shape: { x1: end[0], y1: lineY, x2: end[0], y2: end[1] - 4 },
-                  style: { stroke: '#555', lineWidth: 2 }
+                  shape: { x1: end[0], y1: lineY, x2: end[0], y2: end[1] - stemGap },
+                  style: { stroke: '#555', lineWidth: lw }
                 },
                 // Right arrow head
                 {
                   type: 'polygon',
                   shape: {
                     points: [
-                      [end[0], end[1] - 2],
-                      [end[0] - 4, end[1] - 8],
-                      [end[0] + 4, end[1] - 8]
+                      [end[0], end[1] - s(2)],
+                      [end[0] - arrowSize, end[1] - arrowSize * 2],
+                      [end[0] + arrowSize, end[1] - arrowSize * 2]
                     ]
                   },
                   style: { fill: '#555' }
@@ -586,7 +638,7 @@ const barSeriesName =
                     x: midX,
                     y: lineY,
                     fill: '#fff',
-                    fontSize: 11,
+                    fontSize: s(11),
                     fontWeight: 'bold' as any,
                     align: 'center' as any,
                     verticalAlign: 'middle' as any
@@ -603,7 +655,307 @@ const barSeriesName =
       ]
     };
 
+    // Store labels for click handling
+    this.visEngineLabels = visEngineLabels;
+    this.visYearLabels = visYearLabels;
+
     this.chart.setOption(option, true);
+
+    // Setup click events for cross-filtering
+    this.setupChartClickEvent();
+
+    // Re-apply legend selection state after re-render (show/hide)
+    if (Object.keys(this.legendSelectedState).length > 0) {
+      this.chart.setOption({ legend: { selected: this.legendSelectedState } });
+    }
+
+    // Re-apply active visual selection after re-render
+    if (this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    }
+  }
+
+  // ==================== CROSS-FILTERING ====================
+
+  protected setupChartClickEvent(): void {
+    this.chart.off('click');
+    this.chart.on('click', (params: any) => {
+      if (params.componentType === 'xAxis') {
+        const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+        if (axisIndex === 1) {
+          // Outer x-axis (engine names) → filter by labelKey ("engine_c")
+          if (params.value && this._data?.enableLabelClick) {
+            this.handleLabelClick(params.value);
+          }
+        } else if (axisIndex === 0) {
+          // Inner x-axis (year labels like "18") → filter by doublexAxisKey ("year") + labelKey ("engine_c")
+          if (params.value && this._data?.enableDoubleXAxis && this._data?.enableXAxis2Click) {
+            const clickedYear = `20${params.value}`;
+            const dataIndex = params.dataIndex ?? 0;
+            const engineName = this.visEngineLabels[dataIndex] || '';
+
+            // Append engine name to engine_c using multi-select logic
+            const labelKey = this._data?.labelKey;
+            const listener = this._data?.labelListener || this._data?.filterListener || this._data?.filterListner;
+            if (labelKey && engineName) {
+              // Get current engine_c values and append (multi-select)
+              const currentFilters = this.globalFilterService.getCurrentFilters();
+              const existingValues: string[] = currentFilters?.requestParams?.[labelKey] || [];
+              let updatedValues: string[];
+              if (this._data?.isMultiSelect) {
+                // Toggle: add if not present, remove if already there
+                if (existingValues.includes(engineName)) {
+                  updatedValues = existingValues.filter((v: string) => v !== engineName);
+                } else {
+                  updatedValues = [...existingValues, engineName];
+                }
+              } else {
+                updatedValues = [engineName];
+              }
+              if (updatedValues.length > 0) {
+                this.globalFilterService.updateFilterSelection(
+                  labelKey, updatedValues, false, this._data.widgetId, false, listener,
+                );
+              } else {
+                this.globalFilterService.deleteKey(labelKey, false);
+              }
+            }
+
+            // Then set year filter (with emit so listeners reload)
+            this.chartFilterHandler.handleDoubleXAxisClick(this._data, clickedYear);
+            this.loadChartData(this.globalFilterService.getCurrentFilters());
+          }
+        }
+        return;
+      }
+
+      // Bar click → filter by engine name using labelKey ("engine_c")
+      if (params.componentType === 'series' && params.dataIndex !== undefined) {
+        const engineName = this.visEngineLabels[params.dataIndex];
+        if (engineName && this._data?.enableLabelClick) {
+          this.handleLabelClick(engineName);
+        }
+        return;
+      }
+    });
+
+    // Legend click → let ECharts handle show/hide, just trigger API call
+    this.chart.off('legendselectchanged');
+    this.chart.on('legendselectchanged', (params: any) => {
+      if (!this._data?.enableLegendClick) return;
+
+      // Save legend selection state so it persists after re-render
+      this.legendSelectedState = { ...params.selected };
+
+      const legendKey = this._data?.legendKey || this._data?.filterKey;
+      const listenerConfig =
+        this._data?.legendListener ||
+        this._data?.filterListener ||
+        this._data?.filterListner;
+
+      if (!legendKey) return;
+
+      // Check which series are still selected (visible)
+      const visibleSeries = Object.entries(params.selected)
+        .filter(([_, v]) => v)
+        .map(([k]) => k);
+      const hiddenSeries = Object.entries(params.selected)
+        .filter(([_, v]) => !v)
+        .map(([k]) => k);
+
+      if (hiddenSeries.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          legendKey, visibleSeries, false, this._data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(legendKey, false, listenerConfig);
+      }
+      this.loadChartData(this.globalFilterService.getCurrentFilters());
+    });
+  }
+
+  /**
+   * Handle label click with multi-select toggle.
+   */
+  protected handleLabelClick(clickedValue: string): void {
+    if (!clickedValue || !this._data?.enableLabelClick) return;
+    const clickedStr = String(clickedValue);
+
+    if (this._data?.isMultiSelect) {
+      const idx = this.selectedCategories.findIndex(c => String(c) === clickedStr);
+      if (idx === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedStr];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => String(c) !== clickedStr);
+      }
+    } else {
+      if (this.selectedCategories.length === 1 && String(this.selectedCategories[0]) === clickedStr) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedStr];
+      }
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+
+    // Reload self
+    this.loadChartData(this.globalFilterService.getCurrentFilters());
+  }
+
+  /**
+   * Broadcast category selection: legendSync + filter update.
+   */
+  protected broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this._data?.labelListener ||
+      this._data?.legendListener ||
+      this._data?.filterListener ||
+      this._data?.filterListner;
+
+    const labelKey = this._data?.labelKey || this._data?.filterKey;
+
+    // Step 1: legendSync for visual dimming
+    const legendSyncData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this._data.widgetId, listenerConfig, labelKey),
+    };
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: regular filter update for API calls
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this._data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(labelKey, false, listenerConfig);
+      }
+    }
+  }
+
+  /**
+   * Handle incoming legendSync from another chart.
+   */
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this._data?.widgetId) return;
+    if (!this.chart) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else {
+        this.resetHighlight();
+      }
+      return;
+    }
+
+    if (filters.selectedLegends?.length > 0) {
+      const matchMode = (this._data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      // Try matching against engine labels
+      const uniqueEngines = [...new Set(this.visEngineLabels)];
+      const matchingEngines = uniqueEngines.filter((eng: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(eng, legend, matchMode))
+      );
+      if (matchingEngines.length > 0) {
+        this.highlightCategories(matchingEngines);
+        return;
+      }
+      // Try matching year labels
+      const uniqueYears = [...new Set(this.visYearLabels)];
+      const matchingYears = uniqueYears.filter((yr: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(yr, legend, matchMode) || matchValue(`20${yr}`, legend, matchMode))
+      );
+      if (matchingYears.length > 0) {
+        this.highlightByYears(matchingYears);
+      }
+    }
+  }
+
+  // ==================== VISUAL HIGHLIGHTING ====================
+
+  /**
+   * Dim all bars except those whose engine name matches.
+   */
+  protected highlightCategories(engineNames: string[]): void {
+    if (!this.chart) return;
+    const option = this.chart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType !== 'bar') return s;
+      if (!s.data) return s;
+      const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
+      const newData = dataArr.map((val: any, idx: number) => {
+        const engineName = this.visEngineLabels[idx] || '';
+        const isMatch = engineNames.some(name => String(name) === String(engineName));
+        const opacity = isMatch ? 1 : 0.2;
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity } };
+        }
+        return { value: val, itemStyle: { opacity } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.chart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Dim all bars except those whose year label matches.
+   */
+  protected highlightByYears(years: string[]): void {
+    if (!this.chart) return;
+    const option = this.chart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType !== 'bar') return s;
+      if (!s.data) return s;
+      const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
+      const newData = dataArr.map((val: any, idx: number) => {
+        const yearLabel = this.visYearLabels[idx] || '';
+        const isMatch = years.some(yr => String(yr) === String(yearLabel));
+        const opacity = isMatch ? 1 : 0.2;
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity } };
+        }
+        return { value: val, itemStyle: { opacity } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.chart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Reset all visual highlighting.
+   */
+  protected resetHighlight(): void {
+    if (!this.chart) return;
+    const option = this.chart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType !== 'bar') return s;
+      if (!s.data) return s;
+      const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
+      const newData = dataArr.map((val: any) => {
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity: 1 } };
+        }
+        return { value: val, itemStyle: { opacity: 1 } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.chart.setOption({ series: updatedSeries });
   }
 
   // Toggle between original functionName and configured alternate(s)
@@ -657,13 +1009,13 @@ const barSeriesName =
 
   getScrollbarThumbWidth(): number {
     if (this.totalEngineCount <= 0) return 0;
-    const containerWidth = this.chartContainerRef?.nativeElement?.clientWidth || 600;
+    const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const ratio = Math.min(1, this.maxVisibleEngines / this.totalEngineCount);
     return Math.max(30, Math.round(containerWidth * ratio));
   }
 
   getScrollbarThumbLeft(): number {
-    const containerWidth = this.chartContainerRef?.nativeElement?.clientWidth || 600;
+    const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const maxScroll = Math.max(0, this.totalEngineCount - this.maxVisibleEngines);
     if (maxScroll <= 0) return 0;
     const thumbWidth = this.getScrollbarThumbWidth();
@@ -687,7 +1039,7 @@ const barSeriesName =
 
   private onScrollbarDrag(event: MouseEvent): void {
     if (!this.isScrollbarDragging) return;
-    const containerWidth = this.chartContainerRef?.nativeElement?.clientWidth || 600;
+    const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const maxScroll = Math.max(0, this.totalEngineCount - this.maxVisibleEngines);
     const thumbWidth = this.getScrollbarThumbWidth();
     const maxThumbTravel = containerWidth - thumbWidth;

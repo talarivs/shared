@@ -51,7 +51,6 @@ import { MatIcon } from '@angular/material/icon';
     FormsModule,
     NgOptionTemplateDirective,
     NgSelectModule,
-    MatIcon,
   ],
   providers: [
     {

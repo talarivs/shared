@@ -39,6 +39,10 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   private initialGroups: ToggleGroup[] = [];
   private unSubscribe$ = new Subject<void>();
   private selectedByGroup = new Map<string, Set<string>>();
+  private readonly regionExpandMap: Record<string, string[]> = {
+    AME: ['AFRICA', 'MIDDLE EAST'],
+    CIS: ['CIS - AME', 'CIS - Europe'],
+  };
 
   constructor(
     private http: HttpClient,
@@ -54,9 +58,11 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   ngOnInit(): void {
     if (Array.isArray(this.data?.groups) && this.data?.groups.length > 0) {
       this.groups = this.data.groups;
+      this.normalizeSubRegionTitle();
       this.initialGroups = JSON.parse(JSON.stringify(this.groups));
       this.applyDynamicOptions();
       this.subscribeToFilterReset();
+      this.syncSelectionFromFilters(this.globalFilterService.getCurrentFilters());
       return;
     }
 
@@ -65,11 +71,11 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
       next: (response) => {
         if (Array.isArray(response?.groups) && response.groups.length > 0) {
           this.groups = response.groups;
+          this.normalizeSubRegionTitle();
           this.initialGroups = JSON.parse(JSON.stringify(this.groups));
           this.applyDynamicOptions();
+          this.syncSelectionFromFilters(this.globalFilterService.getCurrentFilters());
         }
-      },
-      error: () => {
       },
     });
 
@@ -80,10 +86,9 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
     this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe((filters) => {
-        if (filters &&
-          Object.keys(filters.queryParams || {}).length === 0 &&
-          Object.keys(filters.requestParams || {}).length === 0) {
-          // Clear internal selection state on reset
+        this.syncSelectionFromFilters(filters);
+
+        if (this.shouldClearSelectionState(filters)) {
           this.selectedByGroup.clear();
         }
       });
@@ -97,7 +102,6 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
       selected.add(option);
     }
     this.selectedByGroup.set(groupTitle, selected);
-
     const group = this.groups.find((item) => item.title === groupTitle);
     const filterKey = this.resolveFilterKey(group);
     if (!filterKey) {
@@ -114,11 +118,22 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
 
     // Uppercase only specific region labels for the payload, keep UI labels unchanged
     const TARGET_UPPER_KEYS = ['latin america', 'north america', 'south pacific'];
-    const payloadValues = selectedValues.map(v => {
+    let payloadValues = selectedValues.map(v => {
       if (typeof v !== 'string') return v;
       const norm = v.trim().toLowerCase();
       return TARGET_UPPER_KEYS.includes(norm) ? v.toUpperCase() : v;
     });
+
+
+    if (filterKey === 'sub_region') {
+      // Expand + dedupe
+      const expanded = payloadValues.flatMap(v => {
+        if (typeof v !== 'string') return [String(v)];
+        return this.regionExpandMap[v] ?? [v];
+      });
+
+      payloadValues = Array.from(new Set(expanded));
+    }
 
     this.globalFilterService.updateFilterSelection(
       filterKey,
@@ -128,7 +143,12 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   }
 
   isSelected(groupTitle: string, option: string): boolean {
-    return this.selectedByGroup.get(groupTitle)?.has(option) ?? false;
+    const localSelected = this.selectedByGroup.get(groupTitle);
+    if (localSelected?.has(option)) {
+      return true;
+    }
+
+    return this.isSelectedFromCurrentFilters(groupTitle, option);
   }
 
   private applyDynamicOptions(): void {
@@ -137,12 +157,11 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
     }
 
     this.groups = this.groups.map((group) => {
-      const key = this.resolveFilterKey(group);
-      const dynamicOptions = this.optionsMap[key];
+      const dynamicOptions = this.optionsMap[this.resolveOptionsMapKey(group)];
 
       if (Array.isArray(dynamicOptions) && dynamicOptions.length > 0) {
-        // Find the matching initial group to preserve original casing
-        const initialGroup = this.initialGroups.find(ig => this.resolveFilterKey(ig) === key);
+        const initialGroup = this.initialGroups.find(ig => this.resolveOptionsMapKey(ig) === this.resolveOptionsMapKey(group));
+
         const processedOptions = dynamicOptions.map(opt => {
           if (initialGroup) {
             // Find a match in the original options, ignoring case
@@ -154,6 +173,28 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
           return opt;
         });
 
+        const selectedValues = this.getSelectedValuesForGroup(group);
+        const normalizedProcessed = new Set(
+          processedOptions.map((opt) => this.normalizeValue(opt)),
+        );
+
+        selectedValues.forEach((selectedValue) => {
+          const normalizedSelected = this.normalizeValue(selectedValue);
+          if (normalizedProcessed.has(normalizedSelected)) {
+            return;
+          }
+
+          const fromInitial = initialGroup?.options.find(
+            (opt) => this.normalizeValue(opt) === normalizedSelected,
+          );
+          const fromCurrent = group.options.find(
+            (opt) => this.normalizeValue(opt) === normalizedSelected,
+          );
+
+          processedOptions.push(fromInitial || fromCurrent || selectedValue);
+          normalizedProcessed.add(normalizedSelected);
+        });
+
         return {
           ...group,
           options: processedOptions,
@@ -161,6 +202,23 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
       }
 
       return group;
+    });
+
+    this.remapSelectionsToCurrentOptions();
+  }
+
+  private resolveOptionsMapKey(group?: ToggleGroup): string {
+    const filterKey = this.resolveFilterKey(group);
+    return filterKey === 'sub_region' ? 'region' : filterKey;
+  }
+
+  private normalizeSubRegionTitle(): void {
+    this.groups = this.groups.map(g => {
+      const normalizedTitle = (g.title || '').trim().toLowerCase();
+      if (normalizedTitle === 'sub region' || normalizedTitle === 'sub_region') {
+        return { ...g, title: 'Region', key: 'sub_region' }; // UI shows Region, payload stays sub_region
+      }
+      return g;
     });
   }
 
@@ -173,17 +231,216 @@ export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
       return group.key;
     }
 
-    const normalizedTitle = group.title.toLowerCase().replace(/\s+/g, '_');
-    if (normalizedTitle === 'engine_family') {
-      return 'engine_family';
-    }
-
-    return normalizedTitle;
+    return group.title.toLowerCase().replace(/\s+/g, '_');
   }
 
   ngOnDestroy(): void {
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
+  }
+
+  private syncSelectionFromFilters(filters: any): void {
+    if (!filters) {
+      return;
+    }
+
+    const queryParams = filters.queryParams || {};
+    const requestParams = filters.requestParams || {};
+    const hasFilters =
+      Object.keys(queryParams).length > 0 || Object.keys(requestParams).length > 0;
+
+    if (!hasFilters) {
+      return;
+    }
+
+    this.groups.forEach((group) => {
+      const filterKeys = this.getFilterKeyCandidates(group);
+      const rawFilterValue = this.getFirstFilterValue(filterKeys, requestParams, queryParams);
+
+      if (rawFilterValue === undefined || rawFilterValue === null) {
+        this.selectedByGroup.delete(group.title);
+        return;
+      }
+
+      const values = this.normalizeIncomingValues(group, this.toStringArray(rawFilterValue));
+      if (!values.length) {
+        return;
+      }
+
+      const optionsByNormalized = new Map<string, string>(
+        group.options.map((opt) => [this.normalizeValue(opt), opt]),
+      );
+
+      const selectedUiValues = values
+        .map((value) => optionsByNormalized.get(this.normalizeValue(value)))
+        .filter((value): value is string => !!value);
+
+      if (selectedUiValues.length > 0) {
+        this.selectedByGroup.set(group.title, new Set(selectedUiValues));
+      }
+    });
+  }
+
+  private normalizeIncomingValues(group: ToggleGroup, rawValues: string[]): string[] {
+    const isSubRegionGroup = this.getFilterKeyCandidates(group).includes('sub_region');
+    if (!isSubRegionGroup) {
+      return rawValues;
+    }
+
+    const normalizedSet = new Set(rawValues.map((value) => this.normalizeValue(value)));
+    const collapsedValues: string[] = [];
+
+    const ameExpanded = this.regionExpandMap['AME'].map((value) => this.normalizeValue(value));
+    const cisExpanded = this.regionExpandMap['CIS'].map((value) => this.normalizeValue(value));
+
+    const hasAmeExpanded = ameExpanded.every((value) => normalizedSet.has(value));
+    if (hasAmeExpanded) {
+      collapsedValues.push('AME');
+      ameExpanded.forEach((value) => normalizedSet.delete(value));
+    }
+
+    const hasCisExpanded = cisExpanded.every((value) => normalizedSet.has(value));
+    if (hasCisExpanded) {
+      collapsedValues.push('CIS');
+      cisExpanded.forEach((value) => normalizedSet.delete(value));
+    }
+
+    collapsedValues.push(...Array.from(normalizedSet));
+    return collapsedValues;
+  }
+
+  private remapSelectionsToCurrentOptions(): void {
+    this.groups.forEach((group) => {
+      const selected = this.selectedByGroup.get(group.title);
+      if (!selected || selected.size === 0) {
+        return;
+      }
+
+      const optionsByNormalized = new Map<string, string>(
+        group.options.map((opt) => [this.normalizeValue(opt), opt]),
+      );
+
+      const remapped = Array.from(selected)
+        .map((value) => optionsByNormalized.get(this.normalizeValue(value)))
+        .filter((value): value is string => !!value);
+
+      this.selectedByGroup.set(group.title, new Set(remapped));
+    });
+  }
+
+  private toStringArray(value: any): string[] {
+    if (Array.isArray(value)) {
+      return value.map((item) => String(item));
+    }
+    return [String(value)];
+  }
+
+  private normalizeValue(value: string): string {
+    return String(value || '').trim().toLowerCase();
+  }
+
+  private isSelectedFromCurrentFilters(groupTitle: string, option: string): boolean {
+    const group = this.groups.find(
+      (item) => this.normalizeValue(item.title) === this.normalizeValue(groupTitle),
+    );
+    if (!group) {
+      return false;
+    }
+
+    const currentFilters = this.globalFilterService.getCurrentFilters?.();
+    if (!currentFilters) {
+      return false;
+    }
+
+    const queryParams = currentFilters.queryParams || {};
+    const requestParams = currentFilters.requestParams || {};
+    const filterKeys = this.getFilterKeyCandidates(group);
+    const rawFilterValue = this.getFirstFilterValue(filterKeys, requestParams, queryParams);
+
+    if (rawFilterValue === undefined || rawFilterValue === null) {
+      return false;
+    }
+
+    const values = this.normalizeIncomingValues(group, this.toStringArray(rawFilterValue));
+    const normalizedOption = this.normalizeValue(option);
+
+    return values.some((value) => this.normalizeValue(value) === normalizedOption);
+  }
+
+  private shouldClearSelectionState(filters: any): boolean {
+    if (!filters || filters.legendSync === true) {
+      return false;
+    }
+
+    const isExplicitResetEvent =
+      (filters.changedFilterKey === null || filters.changedFilterKey === undefined) &&
+      (filters.widgetId === null || filters.widgetId === undefined) &&
+      !filters.filterListener &&
+      !filters.skipReload;
+    if (!isExplicitResetEvent) {
+      return false;
+    }
+
+    const hasQueryParams = Object.prototype.hasOwnProperty.call(filters, 'queryParams');
+    const hasRequestParams = Object.prototype.hasOwnProperty.call(filters, 'requestParams');
+    if (!hasQueryParams || !hasRequestParams) {
+      return false;
+    }
+
+    return (
+      Object.keys(filters.queryParams || {}).length === 0 &&
+      Object.keys(filters.requestParams || {}).length === 0
+    );
+  }
+
+  private getFilterKeyCandidates(group: ToggleGroup): string[] {
+    const resolved = this.resolveFilterKey(group);
+    const optionsMapKey = this.resolveOptionsMapKey(group);
+    const keys = new Set<string>([resolved, optionsMapKey].filter(Boolean));
+
+    if (resolved === 'sub_region' || optionsMapKey === 'sub_region') {
+      keys.add('region');
+    }
+    if (resolved === 'region' || optionsMapKey === 'region') {
+      keys.add('sub_region');
+    }
+
+    return Array.from(keys);
+  }
+
+  private getFirstFilterValue(keys: string[], requestParams: any, queryParams: any): any {
+    for (const key of keys) {
+      if (requestParams?.[key] !== undefined && requestParams?.[key] !== null) {
+        return requestParams[key];
+      }
+      if (queryParams?.[key] !== undefined && queryParams?.[key] !== null) {
+        return queryParams[key];
+      }
+    }
+    return undefined;
+  }
+
+  private getSelectedValuesForGroup(group: ToggleGroup): string[] {
+    const selected = new Set<string>();
+    const localSelected = this.selectedByGroup.get(group.title);
+    localSelected?.forEach((value) => selected.add(value));
+
+    const currentFilters = this.globalFilterService.getCurrentFilters?.();
+    if (!currentFilters) {
+      return Array.from(selected);
+    }
+
+    const queryParams = currentFilters.queryParams || {};
+    const requestParams = currentFilters.requestParams || {};
+    const filterKeys = this.getFilterKeyCandidates(group);
+    const rawFilterValue = this.getFirstFilterValue(filterKeys, requestParams, queryParams);
+
+    if (rawFilterValue !== undefined && rawFilterValue !== null) {
+      const values = this.normalizeIncomingValues(group, this.toStringArray(rawFilterValue));
+      values.forEach((value) => selected.add(value));
+    }
+
+    return Array.from(selected);
   }
 
 }

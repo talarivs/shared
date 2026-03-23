@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, Input, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, Input, OnDestroy, ViewChild, HostListener } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 // Use relative imports within the same library (libs/shared-lib-platform)
 import { ConfigService } from '../../shared-services/config.service';
@@ -32,8 +32,22 @@ import { paginate } from './../../utils/data-transform.utils';
   styleUrl: './generic-table.scss',
 })
 export class GenericTableComponent implements AfterViewInit, OnDestroy {
+  private readonly documentMouseMoveHandler = (event: MouseEvent): void => {
+    this.onMouseMove(event);
+  };
+
+  private readonly documentMouseUpHandler = (): void => {
+    this.onMouseUp();
+  };
+
   @Input() data!: any;
   displayedColumns: string[] = [];
+  columnWidths: { [col: string]: number } = {};
+  protected readonly DEFAULT_COL_WIDTH: number = 100;
+  protected resizingCol: string | null = null;
+  protected resizeStartX = 0;
+  protected resizeStartWidth = 0;
+  protected suppressNextHeaderClick = false;
   filter: any;
   isLoading = true;
   columnLabels: { [key: string]: string } = {};
@@ -87,6 +101,37 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
+  public isQuarterlyIdentifierColumn(column: string): boolean {
+    return (
+      this.data?.enableQuarterlyPivot === true &&
+      (column === 'customer_name' || column === 'channel_type')
+    );
+  }
+
+  public isQuarterlyIdentifierGroup(group: { columns?: string[] } | null | undefined): boolean {
+    if (this.data?.enableQuarterlyPivot !== true) return false;
+    const cols = group?.columns || [];
+    return cols.length === 1 && this.isQuarterlyIdentifierColumn(cols[0]);
+  }
+
+  public isSingleQuarterYearGroup(
+    group: { label?: string; columns?: string[] } | null | undefined,
+  ): boolean {
+    if (this.data?.enableQuarterlyPivot !== true) return false;
+    const label = String(group?.label || '');
+    const cols = group?.columns || [];
+    return /^\d{4}$/.test(label) && cols.length === 1;
+  }
+
+  public getGroupWidthPx(group: { columns?: string[] } | null | undefined): number {
+    const cols = group?.columns || [];
+    if (!cols.length) return this.DEFAULT_COL_WIDTH;
+    return cols.reduce(
+      (sum, col) => sum + (this.columnWidths[col] ?? this.DEFAULT_COL_WIDTH),
+      0,
+    );
+  }
+
   constructor(
     private configService: ConfigService,
     private globalFilterService: GlobalFilterService,
@@ -106,12 +151,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
             this.loadAndRenderChart(filters);
           }
         } else {
-          // Only clear cross-filter state on global filter changes (dropdowns, reset)
-          // where widgetId is null. Chart-originated filter events (with widgetId)
-          // may follow a legendSync that already set the correct filter state.
-          if (!filters?.widgetId) {
-            this.activeLegendSyncFilter = null;
-          }
+          console.log('filters 22', filters);
           this.loadAndRenderChart(filters);
         }
       }
@@ -171,6 +211,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
     );
 
+    this.initColumnWidths();
+
     // Initialize grouped headers if configured
     this.initGroupedHeaders();
 
@@ -194,9 +236,22 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         columns: group.columns || [],
       }));
       this.groupHeaderDisplayedColumns = this.headerGroups.map((g) => g.key);
+      console.log(
+        '[Base GenericTableComponent] initGroupedHeaders - widgetId:',
+        this.widgetId,
+        'headerGroups:',
+        this.headerGroups,
+        'hasGroupedHeaders:',
+        this.hasGroupedHeaders,
+      );
     } else {
       this.hasGroupedHeaders = false;
       this.groupHeaderDisplayedColumns = [];
+      console.log(
+        '[Base GenericTableComponent] initGroupedHeaders - widgetId:',
+        this.widgetId,
+        'NO headerGroups configured. hasGroupedHeaders set to false.',
+      );
     }
   }
 
@@ -273,7 +328,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     const columnFilterKeyMap: { [col: string]: string } = this.data?.columnFilterKeyMap || {};
     const listener = this.data?.filterListener || this.data?.filterListner;
-    const listenerStr = Array.isArray(listener) ? listener.join(',') : (listener || '');
+    const listenerStr = Array.isArray(listener) ? listener.join(',') : listener || '';
     const widgetId = this.data?.widgetId;
 
     // All possible API keys this table manages (for cleanup)
@@ -301,7 +356,6 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       : [this.data.filterKey];
     // Respect configured total key (defaults to 'TOTAL') - do not include it as a filter attribute
     const totalKey = (this.data && this.data.totalKey) || 'TOTAL';
-
 
     for (const cell of this.selectedCells) {
       const apiKey = columnFilterKeyMap[cell.column] || cell.column;
@@ -342,7 +396,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     // Clear keys no longer active
-    allFilterKeys.forEach(key => {
+    allFilterKeys.forEach((key) => {
       if (!filterMap.has(key)) {
         this.globalFilterService.deleteKey(key, false);
       }
@@ -398,7 +452,6 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
           filterValues.push(idVal);
         }
       });
-
     });
 
     this.emitLegendFilter(filterValues);
@@ -448,6 +501,11 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Column header click handler (e.g., Q4, Q1, Q2)
   onColumnHeaderClick(column: string, event: MouseEvent): void {
+    if (this.suppressNextHeaderClick) {
+      this.suppressNextHeaderClick = false;
+      return;
+    }
+
     if (event.ctrlKey || event.metaKey) {
       // Ctrl+click: toggle selection
       if (this.selectedColumnHeaders.has(column)) {
@@ -739,9 +797,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Load table data from mock JSON file (for POC - uses GET request)
   protected loadAndRenderChart(filters?: any): void {
-
-
-    console.log("filters", filters);
+    console.log('filters', filters);
     this.isLoading = true;
 
     // Clear highlight selections on global reset so highlighted cells don't linger
@@ -792,11 +848,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.pageSize = this.data.pageSize;
     }
 
-    // New platform format: res[dataKey] is the table rows array
-    const dataKey = this.data?.dataKey;
-    if (dataKey && Array.isArray(res?.[dataKey])) {
-      tableData = res[dataKey];
-    }
+    console.log(
+      '[Base GenericTableComponent] processApiResponse - widgetId:',
+      this.widgetId,
+      'raw response keys:',
+      res ? Object.keys(res) : null,
+    );
+
     // Handle new nested structure with pivoting
     else if (res?.customer) {
       const map = new Map<string, any>();
@@ -851,6 +909,19 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
     );
 
+    this.initColumnWidths();
+
+    console.log(
+      '[Base GenericTableComponent] processApiResponse - widgetId:',
+      this.widgetId,
+      'displayedColumns:',
+      this.displayedColumns,
+      'headerColumns:',
+      this.data?.headerColumns,
+      'headerGroups:',
+      this.data?.headerGroups,
+    );
+
     this.initGroupedHeaders();
 
     // Re-apply active legendSync filter if data was reloaded while a filter was active
@@ -888,6 +959,72 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     this.pagedData = paginate(this.dataSource, this.pageIndex + 1, this.pageSize);
   }
 
+  // ─── Column Resize ────────────────────────────────────────────────────────
+
+  protected initColumnWidths(): void {
+    const configured: { [key: string]: number } = this.data?.columnWidths || {};
+    for (const col of this.displayedColumns || []) {
+      if (this.columnWidths[col] === undefined) {
+        this.columnWidths[col] = configured[col] ?? this.DEFAULT_COL_WIDTH;
+      }
+    }
+  }
+
+  onResizeStart(event: MouseEvent, column: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.suppressNextHeaderClick = true;
+    this.resizingCol = column;
+    this.resizeStartX = event.clientX;
+    this.resizeStartWidth = this.columnWidths[column] ?? this.DEFAULT_COL_WIDTH;
+    this.attachResizeListeners();
+  }
+
+  onHeaderMouseDown(event: MouseEvent, column: string): void {
+    const target = event.currentTarget as HTMLElement | null;
+    if (!target) return;
+
+    const rect = target.getBoundingClientRect();
+    const distanceFromRightEdge = rect.right - event.clientX;
+
+    if (distanceFromRightEdge <= 16) {
+      this.onResizeStart(event, column);
+    }
+  }
+
+  private attachResizeListeners(): void {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('mousemove', this.documentMouseMoveHandler);
+    document.addEventListener('mouseup', this.documentMouseUpHandler);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }
+
+  private detachResizeListeners(): void {
+    if (typeof document === 'undefined') return;
+    document.removeEventListener('mousemove', this.documentMouseMoveHandler);
+    document.removeEventListener('mouseup', this.documentMouseUpHandler);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onMouseMove(event: MouseEvent): void {
+    if (!this.resizingCol) return;
+    const delta = event.clientX - this.resizeStartX;
+    const newWidth = Math.max(50, this.resizeStartWidth + delta);
+    this.columnWidths[this.resizingCol] = newWidth;
+  }
+
+  @HostListener('document:mouseup')
+  onMouseUp(): void {
+    this.resizingCol = null;
+    this.detachResizeListeners();
+    setTimeout(() => {
+      this.suppressNextHeaderClick = false;
+    }, 0);
+  }
+
   filterByLegend(legendType: string | null): void {
     console.log('Clicked legendType:', legendType);
     console.log('Active legend before click:', this.activeLegend);
@@ -921,6 +1058,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.detachResizeListeners();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.legendFilterSub?.unsubscribe();

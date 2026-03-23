@@ -435,7 +435,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       if (this.selectedCategory === clickedCategory && this.selectedSeriesName === clickedSeriesName) {
         this.selectedSeriesName = null;
         this.selectedCategory = null;
-       
+        // this.chartFilterHandler.resetFilterSelection(this.data);
         // Reload self with current filters (chart-click filters removed)
         this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
         return;

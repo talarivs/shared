@@ -1,7 +1,9 @@
 .mat-toolbar-row,
 .mat-toolbar-single-row {
+
   height: calc(40px * var(--dvm-font-scale, 1));
   font-size: calc(14px * var(--dvm-font-scale, 1));
+
 
   mat-icon, .mat-icon {
     font-size: calc(24px * var(--dvm-font-scale, 1)) !important;

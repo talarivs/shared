@@ -33,12 +33,50 @@ export class SideNavbarComponent {
   showSubSubMenu: boolean = false;
   isCollapsed = true;
   username!: string;
-  logo = environment.COMPANY_LOGO_SRC;
+  logo!: string;
   companyText = environment.COMPANY_LOGO_TEXT;
+  secondaryColor!: string;
+  secondaryColor2!: string;
+  secondaryLogo!: string;
+  toolbarBackgroundImage!: string;
+  sidenavBackgroundImage!: string;
+  useAltSidenav: boolean = false;
+
+  ngOnInit_initLogosAndColors(): void {
+    // If USE_ALT_SIDENAV is true, use alt logos and red color; else use default logos and default color
+    const env = environment as any;
+    const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
+    this.useAltSidenav = useAlt;
+
+    console.log('USE_ALT_SIDENAV:', env.USE_ALT_SIDENAV, 'useAlt:', useAlt);
+
+    if (useAlt) {
+      this.logo = env.ALT_COMPANY_LOGO_SRC;
+      this.secondaryLogo = env.ALT_SECONDARY_LOGO_SRC;
+      // use requested red gradient
+      this.toolbarBackgroundImage = 'linear-gradient(to right, rgb(216, 45, 45), #8b0000)';
+      this.sidenavBackgroundImage = this.toolbarBackgroundImage;
+      this.secondaryColor = '#ff0000'; // keep a color fallback
+      this.secondaryColor2 = '#ff0000';
+    } else {
+      this.logo = environment.COMPANY_LOGO_SRC;
+      this.secondaryLogo = environment.SECONDARY_LOGO_SRC;
+      this.secondaryColor = environment.SECONDARY_COLOR ;
+      this.secondaryColor2 = env.SECONDARY_COLOR_2 || this.secondaryColor;
+      this.toolbarBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor + ', ' + this.secondaryColor + ')';
+      this.sidenavBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor2 + ', ' + this.secondaryColor2 + ')';
+    }
+  }
 
   menuItems: any[] = [];
   expandedMenus: Set<string> = new Set();
   isChatRoute: boolean = false;
+  // Macro panel state
+  isMacroPanelOpen = false;
+  isLoadingMacros = false;
+  isLoadingMacroContent = false;
+  macros: string[] = [];
+  macroErrorMessage: string | null = null;
 
   constructor(
     private http: HttpClient,
@@ -55,6 +93,7 @@ export class SideNavbarComponent {
 
 
   async ngOnInit(): Promise<void> {
+    this.ngOnInit_initLogosAndColors();
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();
@@ -120,6 +159,38 @@ export class SideNavbarComponent {
 
   isMenuExpanded(menuName: string): boolean {
     return this.expandedMenus.has(menuName);
+  }
+
+  isActive(item: any): boolean {
+    try {
+      if (!item || !item.path) return false;
+      return this.router.url.includes(item.path);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  canShowMacroShortcut(): boolean {
+    return true;
+  }
+
+  toggleMacroPanel(event?: Event): void {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    this.isMacroPanelOpen = !this.isMacroPanelOpen;
+  }
+
+  selectMacro(macro: string): void {
+    // Minimal selection handler — close panel and store selection
+    this.isMacroPanelOpen = false;
+    try {
+      localStorage.setItem('selectedMacro', macro);
+    } catch (e) {
+      // ignore
+    }
+    console.log('Macro selected:', macro);
   }
 
   hasChildren(item: any): boolean {

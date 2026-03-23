@@ -1,10 +1,10 @@
 .notes-container {
 	width: 100%;
-	padding: 6px 10px;
+	padding: calc(6px * var(--dvm-font-scale, 1)) calc(10px * var(--dvm-font-scale, 1));
 }
 
 .note-line {
-	margin: 0 0 2px 0;
+	margin: 0 0 calc(2px * var(--dvm-font-scale, 1)) 0;
 	font-family: inherit;
 	font-size: calc(13px * var(--dvm-font-scale, 1));
 	font-weight: 700;

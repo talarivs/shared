@@ -7,14 +7,17 @@ import {
   AfterViewInit,
   ViewChild,
   ElementRef,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 export interface ClusteredBarSeries {
   name: string;
@@ -45,10 +48,14 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   protected unSubscribe$ = new Subject<void>();
   protected selectedSeriesName: string | null = null;
   protected selectedCategory: string | null = null;
+  selectedCategories: string[] = [];
+  selectedLegends: string[] = [];
 
   protected chart!: echarts.ECharts;
   protected lastRawBar: any[] = [];
   private resizeObserver!: ResizeObserver;
+  protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  protected reflowSub?: Subscription;
   // Scroll offset for visible window
   scrollOffset = 0;
   maxVisibleCategories = 5;
@@ -124,27 +131,34 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.chart = echarts.init(this.chartContainer.nativeElement);
     this.resizeObserver.observe(this.chartContainer.nativeElement);
     console.log('ClusteredBar: Chart instance initialized:', this.chart);
-    // Ensure container and its parents have the fixed height so ECharts measures correctly
-    try {
-      const chartEl = this.chartContainer.nativeElement as HTMLDivElement;
-      const areaEl = chartEl.parentElement as HTMLDivElement | null;
-      const wrapperEl = areaEl?.parentElement as HTMLDivElement | null;
-      const h = this.visibleHeight + 'px';
-      chartEl.style.height = h;
-      if (areaEl) areaEl.style.height = h;
-      if (wrapperEl) wrapperEl.style.height = h;
-      // force resize after DOM changes
-      setTimeout(() => this.chart.resize(), 0);
-    } catch (e) {
-      // ignore
-    }
+    setTimeout(() => this.chart?.resize(), 0);
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.chart?.resize();
+    });
+
     this.filterSub = this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe((filters: any) => {
         if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+          // Handle legendSync (visual dimming from other charts)
+          if (filters?.legendSync) {
+            this.handleExternalLegendSync(filters);
+          }
           return;
         }
-        console.log('ClusteredBar: Filter changed:', filters);
+
+        // Handle legendSync + reload
+        if (filters?.legendSync) {
+          this.handleExternalLegendSync(filters);
+        }
+
+        // Only clear selection on global dropdown change (no widgetId)
+        if (!filters?.widgetId) {
+          this.selectedCategories = [];
+          this.selectedLegends = [];
+        }
+
         this.loadAndRenderChart(filters);
       });
     this.loadAndRenderChart();
@@ -164,26 +178,23 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
+    this.reflowSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }
 
   protected loadAndRenderChart(filters?: any): void {
-    // Ensure visibleHeight respects the configured fixed height every time data is (re)loaded
-    const heightStr = this.data?.height || this.visibleHeight + 'px';
-    this.visibleHeight = parseInt(heightStr as string, 10);
     // Read showLegend configuration from JSON (chartConfig.showLegend or top-level showLegend)
     this.showLegend = (this.data?.chartConfig && typeof this.data.chartConfig.showLegend !== 'undefined')
       ? Boolean(this.data.chartConfig.showLegend)
       : (typeof this.data?.showLegend !== 'undefined' ? Boolean(this.data.showLegend) : this.showLegend);
-    // Apply height to container element immediately so ECharts measures correctly
+    // Update visibleHeight from actual container for scrollbar calculations
     try {
-      if (this.chartContainer && this.chartContainer.nativeElement) {
-        this.chartContainer.nativeElement.style.height = this.visibleHeight + 'px';
+      const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
+      if (actualHeight && actualHeight > 0) {
+        this.visibleHeight = actualHeight;
       }
-      if (this.chart) {
-        this.chart.resize();
-      }
+      this.chart?.resize();
     } catch (e) {
       // ignore if DOM not ready
     }
@@ -291,6 +302,10 @@ const startIdx = page * this.maxVisibleCategories;
 
     console.log('ClusteredBar: Rendering with visible categories:', this.visibleCategories.length, 'offset:', startIdx);
 
+    // Font scale factor for large / TV screens
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.round(px * fs);
+
     const showPercentage = this.showPercentage;
     // compute legend layout: center when all legend items fit inside chart width
     const chartWidth = (this.chart && (this.chart.getWidth ? this.chart.getWidth() : 0)) || (this.chartContainer?.nativeElement?.clientWidth) || 400;
@@ -306,10 +321,10 @@ const startIdx = page * this.maxVisibleCategories;
       type: 'scroll',
       orient: 'horizontal',
       top: '5%',
-      textStyle: { fontSize: 11 },
-      itemGap: itemGap,
-      itemWidth: itemWidthPx,
-      itemHeight: itemWidthPx
+      textStyle: { fontSize: sc(11) },
+      itemGap: sc(itemGap),
+      itemWidth: sc(itemWidthPx),
+      itemHeight: sc(itemWidthPx)
     };
     // preserve user legend selection state across renders if available
     try {
@@ -436,7 +451,7 @@ const startIdx = page * this.maxVisibleCategories;
         axisLabel: {
           show: true,
           color: '#333',
-          fontSize: 10,
+          fontSize: sc(10),
           align: 'right',
           interval: 0,
           formatter: (value: string, index: number) => {
@@ -452,7 +467,7 @@ const startIdx = page * this.maxVisibleCategories;
         label: {
           show: true,
           position: 'right',
-          fontSize: 10,
+          fontSize: sc(10),
           color: '#333',
           formatter: (params: any) => {
             const val = params?.value;
@@ -478,6 +493,12 @@ const startIdx = page * this.maxVisibleCategories;
     // Ensure chart is resized to current container size
     setTimeout(() => this.chart?.resize(), 0);
     this.setupChartClickEvent();
+    // Re-apply active visual selection after re-render
+    if (this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    } else if (this.selectedLegends.length > 0) {
+      this.highlightSeriesByNames(this.selectedLegends);
+    }
     // ensure ECharts resizes to actual container after option applied
     setTimeout(() => {
       try { this.chart.resize(); } catch (e) { /* ignore */ }
@@ -488,16 +509,30 @@ const startIdx = page * this.maxVisibleCategories;
   protected setupChartClickEvent(): void {
     this.chart.off('click');
     this.chart.on('click', (params: any) => {
+      // Handle y-axis label clicks (categories)
+      if (params.componentType === 'yAxis') {
+        if (this.data?.enableLabelClick) {
+          this.handleLabelClick(params.value);
+        }
+        return;
+      }
+
       if (!params.name) return;
 
+      // Bar click → treat as label click if enableLabelClick
+      if (this.data?.enableLabelClick) {
+        this.handleLabelClick(params.name);
+        return;
+      }
+
+      // Fallback: original filter selection behavior
       const clickedCategory = params.name;
       const clickedSeriesName = params.seriesName;
 
-      // Toggle: click same data again → reset
       if (this.selectedCategory === clickedCategory && this.selectedSeriesName === clickedSeriesName) {
         this.selectedSeriesName = null;
         this.selectedCategory = null;
-       
+        // this.chartFilterHandler.resetFilterSelection(this.data);
         // Reload self with current filters (chart-click filters removed)
         this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
         return;
@@ -506,35 +541,305 @@ const startIdx = page * this.maxVisibleCategories;
       this.selectedCategory = clickedCategory;
       this.selectedSeriesName = clickedSeriesName;
 
-      // Build values array matching filterKey order
       const filterKeys = (this.data.filterKey || '').split(',').map((k: string) => k.trim());
       const values: string[] = [];
       
       // For each filter key, try to find the corresponding value
       filterKeys.forEach((key: string) => {
-        // First try to match against the clicked category (the y-axis label)
         if (key === this.data.categoryKey) {
           values.push(clickedCategory);
         } 
         // If there's a seriesKey and it matches, use the clicked series name
         else if (this.data.seriesKey && key === this.data.seriesKey) {
           values.push(clickedSeriesName || '');
-        }
-        // Otherwise, check if there's a secondary label key that matches
-        else if (key === this.data.secondaryLabelKey) {
+        } else if (key === this.data.secondaryLabelKey) {
           values.push(clickedCategory);
-        }
-        else {
-          // For keys we don't have direct mapping, push empty string
-          // The backend might handle this, or we need additional data
+        } else {
           values.push('');
         }
       });
 
       this.chartFilterHandler.updateFilterSelection(this.data, values);
-      // Reload self with updated filters to show only clicked data
       this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
     });
+
+    // Handle ECharts built-in legend click
+    this.chart.off('legendselectchanged');
+    this.chart.on('legendselectchanged', (params: any) => {
+      if (!this.data?.enableLegendClick) return;
+      // Prevent ECharts default legend toggle
+      const selected: any = {};
+      Object.keys(params.selected).forEach(k => selected[k] = true);
+      this.chart.setOption({ legend: { selected } });
+      this.onLegendItemClick(params.name);
+    });
+  }
+
+  // ==================== CROSS-FILTERING METHODS ====================
+
+  /**
+   * Called when user clicks a legend item.
+   */
+  onLegendItemClick(legendName: string): void {
+    if (!this.data?.enableLegendClick) return;
+
+    if (this.data?.isMultiSelect) {
+      const idx = this.selectedLegends.indexOf(legendName);
+      if (idx === -1) {
+        this.selectedLegends = [...this.selectedLegends, legendName];
+      } else {
+        this.selectedLegends = this.selectedLegends.filter(l => l !== legendName);
+      }
+    } else {
+      if (this.selectedLegends.length === 1 && this.selectedLegends[0] === legendName) {
+        this.selectedLegends = [];
+      } else {
+        this.selectedLegends = [legendName];
+      }
+    }
+
+    if (this.selectedLegends.length === 0) {
+      this.broadcastLegendFilter([]);
+    } else {
+      this.broadcastLegendFilter(this.selectedLegends);
+    }
+
+    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+  }
+
+  /**
+   * Called when user clicks a y-axis label (category) or bar.
+   */
+  protected handleLabelClick(clickedCategory: string): void {
+    if (!clickedCategory || !this.data?.enableLabelClick) return;
+    const clickedStr = String(clickedCategory);
+
+    if (this.data?.isMultiSelect) {
+      const idx = this.selectedCategories.findIndex(c => String(c) === clickedStr);
+      if (idx === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedStr];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => String(c) !== clickedStr);
+      }
+    } else {
+      if (this.selectedCategories.length === 1 && String(this.selectedCategories[0]) === clickedStr) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedStr];
+      }
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+
+    this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+  }
+
+  /**
+   * Broadcast legend selection: legendSync for dimming + filter update for API calls.
+   */
+  protected broadcastLegendFilter(legends: string[]): void {
+    const listenerConfig =
+      this.data?.legendListener ||
+      this.data?.legendListner ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const legendKey = this.data?.legendKey || this.data?.filterKey;
+
+    // Step 1: legendSync for visual dimming
+    const allSeriesNames = this.series.map(s => s.name);
+    const selectedIndices = legends.map(l => allSeriesNames.indexOf(l)).filter(i => i !== -1);
+    const selectedColors = legends
+      .map(l => this.series.find(s => s.name === l)?.color || '')
+      .filter(Boolean);
+    const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+
+    const legendSyncData = buildLegendSyncData(
+      selectedIndices,
+      allSeriesNames,
+      this.data.widgetId,
+      listenerConfig,
+      { colorSyncEnabled, selectedColors, legendKey },
+    );
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: regular filter update for API calls
+    if (legendKey) {
+      if (legends.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          legendKey, legends, false, this.data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(legendKey, false, listenerConfig);
+      }
+    }
+  }
+
+  /**
+   * Broadcast category (label) selection: legendSync for dimming + filter update for API calls.
+   */
+  protected broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig =
+      this.data?.labelListener ||
+      this.data?.legendListener ||
+      this.data?.filterListener ||
+      this.data?.filterListner;
+
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+
+    // Step 1: legendSync for visual dimming
+    const legendSyncData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(categories, this.data.widgetId, listenerConfig, labelKey),
+    };
+    (this.globalFilterService as any).filterSubject.next(legendSyncData);
+
+    // Step 2: regular filter update for API calls
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, true, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.resetFilterSelection(labelKey, false, listenerConfig);
+      }
+    }
+  }
+
+  /**
+   * Handle incoming legendSync from another chart.
+   */
+  protected handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    if (!this.chart) return;
+
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      if (this.selectedCategories.length > 0) {
+        this.highlightCategories(this.selectedCategories);
+      } else if (this.selectedLegends.length > 0) {
+        this.highlightSeriesByNames(this.selectedLegends);
+      } else {
+        this.resetHighlight();
+      }
+      return;
+    }
+
+    if (filters.isCategoryFilter && filters.selectedLegends?.length > 0) {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingCategories = this.categories.filter((cat: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+      );
+      if (matchingCategories.length > 0) {
+        this.selectedCategories = matchingCategories;
+        this.highlightCategories(matchingCategories);
+      }
+    } else if (filters.selectedLegends?.length > 0) {
+      const seriesNames = this.series.map(s => s.name);
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingSeries = seriesNames.filter((name: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(name, legend, matchMode))
+      );
+      if (matchingSeries.length > 0) {
+        this.highlightSeriesByNames(matchingSeries);
+      } else {
+        const matchingCategories = this.categories.filter((cat: string) =>
+          filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode))
+        );
+        if (matchingCategories.length > 0) {
+          this.highlightCategories(matchingCategories);
+        }
+      }
+    }
+  }
+
+  // ==================== VISUAL HIGHLIGHTING ====================
+
+  /**
+   * Dim all categories except the selected ones.
+   * This is a horizontal chart with inverse yAxis, so categories are reversed for display.
+   */
+  protected highlightCategories(categories: string[]): void {
+    if (!this.chart) return;
+    const option = this.chart.getOption() as any;
+    if (!option?.series) return;
+
+    // visibleCategories are NOT reversed here, but the chart displays them with inverse:true
+    // So data index 0 = last visible category visually, but data arrays match visibleCategories order
+    const matchIndices = categories
+      .map((cat: string) => this.visibleCategories.findIndex(c => String(c) === String(cat)))
+      .filter((i: number) => i !== -1);
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
+      if (seriesName === 'Total') return s;
+      if (!s.data) return s;
+      const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
+      const newData = dataArr.map((val: any, idx: number) => {
+        const isMatch = matchIndices.includes(idx);
+        const opacity = isMatch ? 1 : 0.2;
+        if (typeof val === 'object' && val !== null) {
+          return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity } };
+        }
+        return { value: val, itemStyle: { opacity } };
+      });
+      return { ...s, data: newData };
+    });
+
+    this.chart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Dim all series except those whose names are in the given list.
+   */
+  protected highlightSeriesByNames(names: string[]): void {
+    if (!this.chart) return;
+    const option = this.chart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
+      if (seriesName === 'Total') return s;
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType === 'bar') {
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: names.includes(seriesName) ? 1 : 0.2 } };
+      }
+      return s;
+    });
+
+    this.chart.setOption({ series: updatedSeries });
+  }
+
+  /**
+   * Reset all visual highlighting.
+   */
+  protected resetHighlight(): void {
+    if (!this.chart) return;
+    const option = this.chart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = option.series.map((s: any) => {
+      const seriesName = Array.isArray(s.name) ? s.name[0] : s.name;
+      if (seriesName === 'Total') return s;
+      const seriesType = Array.isArray(s.type) ? s.type[0] : s.type;
+      if (seriesType === 'bar') {
+        if (!s.data) return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 } };
+        const dataArr = Array.isArray(s.data[0]) ? s.data[0] : s.data;
+        const newData = dataArr.map((val: any) => {
+          if (typeof val === 'object' && val !== null) {
+            return { ...val, itemStyle: { ...(val.itemStyle || {}), opacity: 1 } };
+          }
+          return { value: val, itemStyle: { opacity: 1 } };
+        });
+        return { ...s, itemStyle: { ...(Array.isArray(s.itemStyle) ? s.itemStyle[0] : s.itemStyle), opacity: 1 }, data: newData };
+      }
+      return s;
+    });
+
+    this.chart.setOption({ series: updatedSeries });
   }
 
   onLabelsScroll(event: Event): void {
