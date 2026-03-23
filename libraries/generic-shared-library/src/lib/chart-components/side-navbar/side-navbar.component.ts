@@ -1,13 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ViewChild, ViewChildren, QueryList, OnInit } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { MatButtonModule } from '@angular/material/button';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
@@ -16,7 +14,6 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 
 @Component({
   selector: 'app-side-navbar',
-  standalone: true,
   imports: [
     CommonModule,
     MatIconModule,
@@ -24,16 +21,12 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
     MatToolbarModule,
     MatListModule,
     MatTooltipModule,
-    MatMenuModule,
-    MatButtonModule,
     RouterModule,
   ],
   templateUrl: './side-navbar.component.html',
   styleUrl: './side-navbar.component.scss',
 })
-export class SideNavbarComponent implements OnInit {
-  @ViewChildren(MatMenuTrigger) menuTriggers!: QueryList<MatMenuTrigger>;
-
+export class SideNavbarComponent {
   isExpanded = true;
   showSubmenu: boolean = false;
   isShowing = false;
@@ -76,34 +69,14 @@ export class SideNavbarComponent implements OnInit {
   }
 
   menuItems: any[] = [];
-  topMenuItems: any[] = [
-    {
-      name: 'Insights',
-      children: [
-        { name: 'Market Insights', path: '/market-insights', icon: 'insights' },
-        { name: 'Salesforce Insights', path: '/salesforce-insights', icon: 'insights' },
-        { name: 'Data Analytics', path: '/omni', icon: 'analytics' }
-      ]
-    },
-    {
-      name: 'Planning',
-      children: [
-        { name: 'Product Configurator', path: '/detailed_view', icon: 'settings' },
-        { name: 'Scenario Simulation', path: '/detailed_view', icon: 'model_training' }
-      ]
-    },
-    {
-      name: 'Execution',
-      children: [
-        { name: 'Raise SSA', path: '/pat', icon: 'add_task' },
-        { name: 'Raise Quote', path: '/pat', icon: 'request_quote' }
-      ]
-    }
-  ];
   expandedMenus: Set<string> = new Set();
   isChatRoute: boolean = false;
-  isLandingPageRoute: boolean = false;
-  private closeTimer: any;
+  // Macro panel state
+  isMacroPanelOpen = false;
+  isLoadingMacros = false;
+  isLoadingMacroContent = false;
+  macros: string[] = [];
+  macroErrorMessage: string | null = null;
 
   constructor(
     private http: HttpClient,
@@ -115,9 +88,6 @@ export class SideNavbarComponent implements OnInit {
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event: any) => {
         this.isChatRoute = event.urlAfterRedirects.includes('/chat');
-        this.isLandingPageRoute = event.urlAfterRedirects === '/landing' ||
-          event.urlAfterRedirects === '/landing-page-three' ||
-          event.urlAfterRedirects === '/';
       });
   }
 
@@ -131,20 +101,6 @@ export class SideNavbarComponent implements OnInit {
         `${userDetails?.firstName} ${userDetails?.lastName}`.trim() || 'user';
     }
     this.loadSidenavConfig();
-  }
-
-  openMenu(index: number) {
-    if (this.closeTimer) clearTimeout(this.closeTimer);
-    this.menuTriggers.toArray().forEach((trigger, i) => {
-      if (i !== index) trigger.closeMenu();
-    });
-    this.menuTriggers.toArray()[index].openMenu();
-  }
-
-  closeMenu(index: number) {
-    this.closeTimer = setTimeout(() => {
-      this.menuTriggers.toArray()[index].closeMenu();
-    }, 200);
   }
   async logout(): Promise<void> {
     await this.keycloakService.logout(window.location.origin);

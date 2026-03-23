@@ -25,7 +25,6 @@ export class VerticalFilterComponent implements OnInit, OnChanges, OnDestroy {
   selectedAccount: string = '';
   selectedAccounts: string[] = [];
   isLoading = false;
-  private isInitialLoadDone = false;
 
   protected filterSub?: Subscription;
 
@@ -58,12 +57,13 @@ export class VerticalFilterComponent implements OnInit, OnChanges, OnDestroy {
     console.log('VerticalFilterComponent: ngOnInit, data=', this.data);
     // If data is already set (e.g. via direct assignment), load immediately
     if (this.data?.apiUrl) {
-      this.isInitialLoadDone = true;
       this.loadFromApi();
     }
     // Subscribe to global filter changes so this widget reloads when global filters refresh.
     this.filterSub = this.globalFilterService.filter$.subscribe((filters: any) => {
-      if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
+      // Reload on global filter changes. Only skip if the event was triggered by this widget itself
+      if (filters?.widgetId != null && String(filters.widgetId) === String(this.data?.widgetId)) {
+        // skip self-triggered emissions
         return;
       }
       console.log('VerticalFilterComponent: global filters changed (external), clearing selection and reloading', filters);
@@ -77,10 +77,6 @@ export class VerticalFilterComponent implements OnInit, OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     console.log('VerticalFilterComponent: ngOnChanges, data=', changes['data']?.currentValue);
     if (changes['data'] && this.data) {
-      if (this.isInitialLoadDone) {
-        this.isInitialLoadDone = false; // reset for future changes if any
-        return;
-      }
       this.loadFromApi();
     }
   }

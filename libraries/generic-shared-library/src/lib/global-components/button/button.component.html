@@ -1,14 +1,5 @@
-<div class="button-wrap" [ngClass]="{ 'icon-only': !showMainButton }" [style]="data?.containerStyle">
-  <button
-    *ngIf="showMainButton"
-    class="btn"
-    [ngClass]="{ 'btn-selected': isSelected() }"
-    [style.background-color]="data?.backgroundColor"
-    [style.color]="data?.textColor"
-    [style.width]="data?.width"
-    [style.min-width]="data?.minWidth"
-    [style]="data?.buttonStyle"
-    (click)="onClick(data.key)">
+<div class="button-wrap" [ngClass]="{ 'icon-only': !showMainButton }">
+  <button *ngIf="showMainButton" class="btn" [ngClass]="{ 'btn-selected': isSelected() }" (click)="onClick(data.key)">
     {{ data.label }}
   </button>
 

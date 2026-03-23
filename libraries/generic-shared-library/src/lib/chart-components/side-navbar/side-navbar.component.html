@@ -1,67 +1,53 @@
-<div class="nav-bar" style="height: 100vh; overflow: hidden;">
-  <!-- Make Top Toolbar Fixed -->
-  <mat-toolbar class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
-    style="background-image: linear-gradient(to right,  rgba(89, 162, 240, 0.803), #00172d); position: fixed; top: 0; left: 0; right: 0; z-index: 1001; color: white; padding: 0.5rem;">
-    
-    <div class="d-flex align-items-center" [routerLink]="'/landing'" style="cursor: pointer;">
-        <img [src]="logo" alt="Logo" style="height: 40px; margin-right: 0.8rem;">
-        <span class="fw-bold fs-4"> {{ companyText }}</span>
+
+<div class="nav-bar" style="height: var(--dvh, 100vh); overflow: hidden;">
+
+  <!-- TOP TOOLBAR -->
+      <mat-toolbar
+      class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
+      [style.background-image]="toolbarBackgroundImage"
+      [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'"
+      style="position: fixed; top: 0; left: 0; right: 0; z-index: 1001; padding: 0.5rem;">
+
+    <div class="d-flex align-items-center">
+      <img [src]="logo" alt="Logo"
+           [style.height.px]="useAltSidenav ? 30 : 40"
+           [style.width.px]="useAltSidenav ? 40 : 100"
+           style="margin-right: 6px;">
+      <span class="fw-bold fs-5">{{ companyText }}</span>
     </div>
 
-    <!-- Dynamic Top Navigation Modules -->
-    <div class="d-flex align-items-center gap-2 top-nav-modules">
-      <ng-container *ngFor="let module of topMenuItems; let i = index">
-        <button mat-button 
-                [matMenuTriggerFor]="moduleMenu" 
-                class="top-nav-btn"
-                (mouseenter)="openMenu(i)"
-                (mouseleave)="closeMenu(i)"
-                [matMenuTriggerRestoreFocus]="false">
-          {{ module.name }}
-          <mat-icon iconPositionEnd>expand_more</mat-icon>
-        </button>
-        <mat-menu #moduleMenu="matMenu" class="custom-top-menu" [overlapTrigger]="false">
-          <div (mouseenter)="openMenu(i)" (mouseleave)="closeMenu(i)">
-            <button mat-menu-item *ngFor="let child of module.children" [routerLink]="child.path">
-              <mat-icon>{{ child.icon }}</mat-icon>
-              <span>{{ child.name }}</span>
-            </button>
-          </div>
-        </mat-menu>
-      </ng-container>
-    </div>
-   
+
     <div class="d-flex align-items-center gap-3">
-       <div style="font-weight: 500;">Welcome, {{ username }} </div>
+      <img *ngIf="!useAltSidenav" [src]="secondaryLogo" alt="Secondary Logo"
+           style="height: 60px; width: 150px; margin-right: 6px;">
+      <div [style.color]="useAltSidenav ? 'white' : 'inherit'" style="font-weight: 500;">Welcome {{ username }}</div>
 
-      <button mat-icon-button style="color: white;" title="Feedback" (click)="goToFeedback()">
-        <mat-icon class="material-symbols-outlined">feedback</mat-icon>
-      </button>
-      
-      <button mat-icon-button style="color: white;" title="Notifications" (click)="showNotifications()">
-        <mat-icon class="material-symbols-outlined">notifications</mat-icon>
-      </button>
-      
-      <div class="vl hidden lg:block"></div>
-
-      <button mat-icon-button style="color: white;" title="Help" (click)="goToHelp()">
-        <mat-icon class="icon-size_home">help_outline</mat-icon>
-      </button>
-
-      <button mat-icon-button (click)="logout()" title="Logout"  style="color: white;">
+      <button mat-icon-button (click)="logout()" title="Logout"
+              [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'">
         <mat-icon>logout</mat-icon>
       </button>
     </div>
   </mat-toolbar>
 
-  <!-- Main Layout -->
+  <!-- MAIN LAYOUT -->
   <mat-sidenav-container class="flex-1 h-full">
-    <!-- Sidebar -->
-    <mat-sidenav #sidenav [mode]="'side'" [opened]="true"
-      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 60px; height: calc(100vh - 60px); background-color: #000000ec;
-         box-shadow: 4px 0 10px rgba(0, 0, 0, 0.2); z-index: 1000;" [style.width.%]="isCollapsed ? 5 : 16">
-      <div class="flex items-center justify-between px-3 pt-3">
-        <button mat-icon-button (click)="toggleSidebar()" style="color: white;" class="">
+
+    <!-- SIDENAV -->
+                    <mat-sidenav
+                      [mode]="'side'"
+                      [opened]="true"
+                      class="sidenav position-fixed transition-all duration-300 ease-in-out"
+                      [style.background-color]="useAltSidenav ? '#000' : (secondaryColor2 || secondaryColor || '#97c6f9')"
+                      [style.overflow]="'hidden'"
+                      style="top: 60px;
+                        height: calc(var(--dvh, 100vh) - 60px);
+                        box-shadow: 4px 0 10px rgba(1,12,60,0.2);
+                        z-index: 1000;"
+                      [style.width.%]="isCollapsed ? 5 : 16">
+
+      <div class="flex items-center justify-between px-3" style="padding-top: 24px; padding-bottom: 8px;">
+        <button mat-icon-button (click)="toggleSidebar()"
+          [style.color]="useAltSidenav ? 'white' : 'rgb(18,17,17)'">
           <mat-icon>menu</mat-icon>
         </button>
       </div>
@@ -184,18 +170,29 @@
 
           </ng-container>
 
-    <!-- Main Content -->
-    <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
-      [style.marginLeft.%]="isCollapsed ? 5 : 16" 
-      [style.width.%]="isCollapsed ? 95 : 84"
-      [style.margin-top]="'60px'" 
-      [style.height]="'calc(100vh - 60px)'" 
-      style="overflow-y: auto;">
+        </ng-container>
+      </mat-nav-list>
 
-      <div [style.margin]="(isChatRoute || isLandingPageRoute) ? '0' : '1.5rem'" style="height: 100%;">
-        <div class="fullpage-scroll" style="height: 100%;">
-          <router-outlet></router-outlet>
-        </div>
+      <!-- Alternate secondary logo pinned to bottom-left when alt sidenav is enabled -->
+      <img *ngIf="useAltSidenav"
+           [src]="secondaryLogo"
+           alt="Secondary Logo"
+           [style.position]="'absolute'"
+           style="left: 2px; object-fit: contain; z-index: 1002; pointer-events: none;"
+           [style.bottom.px]="isCollapsed ? 20 : 12"
+           [style.width]="isCollapsed ? '90px' : '180px'"
+           />
+
+    </mat-sidenav>
+
+    <!-- CONTENT -->
+    <mat-sidenav-content
+      class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
+      [style.marginLeft.%]="isCollapsed ? 5 : 16"
+      style="margin-top: 60px; height: calc(var(--dvh, 100vh) - 60px);">
+
+      <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height:100%;">
+        <router-outlet></router-outlet>
       </div>
     </mat-sidenav-content>
 

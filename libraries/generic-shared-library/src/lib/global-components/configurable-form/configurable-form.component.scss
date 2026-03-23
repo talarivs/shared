@@ -193,28 +193,3 @@ select.field-control {
     grid-column: span 1 !important;
   }
 }
-
-::ng-deep .large-snackbar {
-  /* Generic MDC classes for newer Angular Material */
-  .mdc-snackbar__label, 
-  .mat-simple-snackbar-action,
-  .mat-mdc-snack-bar-label,
-  .mat-mdc-button.mat-mdc-snack-bar-action {
-    font-size: 18px !important;
-  }
-  
-  .mdc-snackbar__surface,
-  .mat-mdc-snack-bar-container {
-    min-width: 350px !important;
-    min-height: 60px !important;
-    padding: 10px !important;
-  }
-
-  /* Older Angular Material classes (< v15) */
-  .mat-simple-snackbar {
-    font-size: 18px !important;
-  }
-  .mat-snack-bar-container {
-    min-width: 350px !important;
-  }
-}

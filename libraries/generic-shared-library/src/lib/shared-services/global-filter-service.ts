@@ -136,14 +136,6 @@ export class GlobalFilterService {
       delete this.filters.requestParams[key];
     }
   }
-  emitFilterReset(widgetId: string, filterListener?: string): void {
-    this.widgetId = widgetId;
-    this.filterSubject.next({
-      ...this.filters,
-      widgetId: this.widgetId,
-      filterListener,
-    });
-  }
 
   getCurrentFilters(): any {
     console.log('inside getcurrentFilters', this.filters);
@@ -198,19 +190,10 @@ export class GlobalFilterService {
       return config?.customPayload === true ? {} : config?.customPayload || {};
     }
 
-    const flatFilters: Record<string, any> = {};
-    if (filters && filters.length > 0) {
-      filters.forEach((f: any) => {
-        if (f && f.attributeName && f.attributeValues) {
-          flatFilters[f.attributeName] = f.attributeValues;
-        }
-      });
-    }
-
-    const hasDynamicFilters = Object.keys(flatFilters).length > 0;
-
     return {
-      requestData: hasDynamicFilters ? flatFilters : (config?.requestData || {}),
+      requestData: {
+        filters: filters,
+      },
       responseList: [],
       entity: config?.entity || 'default_entity',
       workflowId: config?.workflowId || 'default_workflow',
