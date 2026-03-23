@@ -1,8 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ConfigService } from '../../shared-services/config.service';
 
 type FormFieldOption = string | { label: string; value: string };
@@ -39,20 +37,12 @@ interface ConfigurableFormConfig {
     columns?: number;
     gap?: string;
   };
-  // Submit-specific
-  submitFunctionName?: string;
-  submitNavigateTo?: string;    // Angular route to navigate to after successful submit
-  entity?: string;
-  workflowId?: string;
-  batchId?: string;
-  version?: string;
-  functionName?: string;
 }
 
 @Component({
   selector: 'app-configurable-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatSnackBarModule],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './configurable-form.component.html',
   styleUrl: './configurable-form.component.scss',
 })
@@ -70,15 +60,8 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
   alignment: 'left' | 'center' | 'right' = 'left';
   submitLabel = 'Submit';
   isLoading = false;
-  isSubmitting = false;
-  submitSuccess = false;
-  submitError = false;
 
-  constructor(
-    private configService: ConfigService,
-    private router: Router,
-    private snackBar: MatSnackBar
-  ) { }
+  constructor(private configService: ConfigService) {}
 
   ngOnInit(): void {
     this.initializeForm();
@@ -124,53 +107,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
       this.form.markAllAsTouched();
       return;
     }
-
-    const formValues = this.form.getRawValue();
-
-    // If an apiUrl is configured, POST form values through the standard payload pipeline
-    if (this.data?.apiUrl) {
-      this.isSubmitting = true;
-      this.submitSuccess = false;
-      this.submitError = false;
-
-      // Build a data context that swaps in submitFunctionName as the endpoint.
-      // requestData is nulled out so the fetch-time default (e.g. {name:"All"})
-      // is NOT included — only the user's form values go into requestData.
-      const submitData: any = {
-        ...this.data,
-        functionName: (this.data as any).submitFunctionName || (this.data as any).functionName,
-        requestData: null,          // suppress fetch-time requestData on submit
-        customPayload: formValues,  // form values become the requestData content
-      };
-
-      this.configService.getConfig(this.data.apiUrl, submitData, undefined, 'post').subscribe({
-        next: (response: any) => {
-          this.isSubmitting = false;
-          this.submitSuccess = true;
-          this.submitted.emit(formValues);
-
-          this.snackBar.open('New Customer Onboarded successfully!', 'Close', {
-            duration: 4000,
-            horizontalPosition: 'right',
-            verticalPosition: 'bottom',
-            panelClass: ['large-snackbar']
-          });
-
-          // Navigate to the configured route after a successful submit
-          const navigateTo = (this.data as any)?.submitNavigateTo;
-          if (navigateTo) {
-            this.router.navigate([navigateTo]);
-          }
-        },
-        error: () => {
-          this.isSubmitting = false;
-          this.submitError = true;
-        },
-      });
-    } else {
-      // Fallback: just emit if no API is configured
-      this.submitted.emit(formValues);
-    }
+    this.submitted.emit(this.form.getRawValue());
   }
 
   private initializeForm(): void {
@@ -182,9 +119,8 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
       this.isLoading = true;
       const method = this.data?.method || 'get';
       this.configService.getConfig(this.data.apiUrl, this.data, undefined, method).subscribe({
-        next: (apiResponse: any) => {
-          this.applyConfig(this.mergeConfig(apiResponse as ConfigurableFormConfig));
-          this.mapApiResponseToFieldOptions(apiResponse);
+        next: (config: any) => {
+          this.applyConfig(this.mergeConfig(config as ConfigurableFormConfig));
           this.isLoading = false;
         },
         error: () => {
@@ -231,27 +167,6 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
     });
 
     this.form = new FormGroup(group);
-  }
-
-  /**
-   * Maps keys from the API response directly to matching select field options.
-   * If the response contains a key that matches a field's `key` and that field
-   * has no static options, the response value (array) is used as the options.
-   */
-  private mapApiResponseToFieldOptions(apiResponse: any): void {
-    if (!apiResponse || typeof apiResponse !== 'object' || Array.isArray(apiResponse)) {
-      return;
-    }
-    this.fields.forEach((field) => {
-      if (field.type === 'select' && (!field.options || field.options.length === 0)) {
-        const raw = apiResponse[field.key];
-        if (raw !== undefined && raw !== null) {
-          const rawArr = Array.isArray(raw) ? raw : [raw];
-          // Coerce numbers/booleans to strings so getOptionLabel/getOptionValue work correctly
-          field.options = rawArr.map((v: any) => (typeof v === 'string' ? v : String(v)));
-        }
-      }
-    });
   }
 
   private loadFieldOptions(): void {

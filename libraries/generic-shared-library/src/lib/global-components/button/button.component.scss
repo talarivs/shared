@@ -2,17 +2,19 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    margin-top: 0;
+    margin-left: 0;
 }
 
 .btn {
     background: #b4061b;
     color: white;
     border: none;
-    padding: 10px 20px;
+    padding: 6px;
     cursor: pointer;
     border-radius: 4px;
     transition: background-color 0.3s;
-    font-weight: 600;
+    width: 230px;
 }
 
 .btn-selected {

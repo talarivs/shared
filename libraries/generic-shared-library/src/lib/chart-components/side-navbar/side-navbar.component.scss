@@ -1,6 +1,5 @@
 .mat-toolbar-row,
 .mat-toolbar-single-row {
-  height: 60px;
 
   height: calc(40px * var(--dvm-font-scale, 1));
   font-size: calc(14px * var(--dvm-font-scale, 1));
@@ -14,27 +13,22 @@
 }
 
 .custom-toolbar-shadow {
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); 
 }
-
 .sidenav {
   border-radius: 0;
 }
-
-::ng-deep .mdc-list {
-  padding: 0 !important;
+::ng-deep  .mdc-list {
+    padding:0 !important;
 }
-
 .menu-button {
   transition: 300ms ease-in-out;
   transform: rotate(0deg);
 }
-
 .vl {
   border-left: 2px solid white;
   height: 2rem;
 }
-
 .menu-button.rotated {
   transform: rotate(180deg);
 }
@@ -43,9 +37,8 @@ button {
   background: transparent;
   border: none;
 }
-
-.mdc-list-item:hover::before {
-  background-color: transparent;
+.mdc-list-item:hover::before  {
+  background-color: transparent ;
   color: white;
 }
 
@@ -100,68 +93,4 @@ button {
 
 .menuItems.child-menu:hover {
   background-color: rgba(255, 255, 255, 0.1);
-}
-
-// Top Nav Modules Styling
-.top-nav-modules {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.top-nav-btn {
-  color: white !important;
-  font-weight: 500 !important;
-  font-size: 16px !important; // Slightly larger font
-  padding: 0 1.25rem !important;
-  height: 40px !important; // Larger button
-  line-height: 40px !important;
-  border-radius: 6px !important;
-  transition: all 0.2s ease !important;
-  text-transform: capitalize !important;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.15) !important;
-  }
-
-  mat-icon {
-    font-size: 20px !important; // Slightly larger icon
-    width: 20px !important;
-    height: 20px !important;
-    margin-left: 6px !important;
-    vertical-align: middle;
-  }
-}
-
-::ng-deep .custom-top-menu {
-  background: rgba(0, 23, 45, 0.95) !important;
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4) !important;
-  margin-top: 8px !important;
-  padding: 8px 0 !important;
-
-  .mat-mdc-menu-item {
-    color: #eee !important;
-    min-height: 40px !important;
-    padding: 0 16px !important;
-
-    mat-icon {
-      color: #f36f21 !important;
-      margin-right: 12px !important;
-      font-size: 20px !important;
-      width: 20px !important;
-      height: 20px !important;
-    }
-
-    span {
-      font-size: 14px !important;
-      font-weight: 400 !important;
-    }
-
-    &:hover {
-      background: rgba(243, 111, 33, 0.1) !important;
-      color: white !important;
-    }
-  }
 }

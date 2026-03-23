@@ -193,7 +193,7 @@ export class ConfigService {
     const hasRequestParams =
       filters?.requestParams && Object.keys(filters.requestParams).length > 0;
     const defaultRequestData =
-      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || data?.requestData || {};
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
 
     if (data?.skipDefaultPayload) {
       // When skipDefaultPayload is true, still merge filters into customPayload
@@ -208,9 +208,11 @@ export class ConfigService {
       }
     } else {
       payload = {
-        requestData: hasRequestParams 
-          ? { ...(filters?.requestParams || {}), ...(data?.customPayload || {}) }
-          : { ...defaultRequestData, ...(data?.customPayload || {}) },
+        requestData: {
+          ...(!hasRequestParams ? defaultRequestData : {}),
+          ...(filters?.requestParams || {}),
+          ...(data?.customPayload || {}),
+        },
         responseList: [],
         entity: data?.entity || 'default_entity',
         workflowId: data?.workflowId || 'default_workflow',
@@ -368,7 +370,7 @@ export class ConfigService {
     const hasRequestParams =
       filters?.requestParams && Object.keys(filters.requestParams).length > 0;
     const defaultRequestData =
-      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || data?.requestData || {};
+      data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
 
     if (data?.skipDefaultPayload) {
       //  Do NOT use base payload
