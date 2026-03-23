@@ -1,0 +1,769 @@
+import { Injectable } from '@angular/core';
+import { Subscription } from 'rxjs';
+import * as echarts from 'echarts';
+import { GlobalFilterService } from './global-filter-service';
+import { ChartFilterHandlerService } from './chart-filter-handler.service';
+import {
+  buildLegendSelectedState,
+  applyOpacityToSeries,
+  resetSeriesOpacity,
+} from '../utils/chart.utils';
+import {
+  buildLegendSyncData,
+  buildCategoryFilterData,
+  findIndicesByNames,
+  matchValue,
+  MatchMode,
+} from '../utils/filter.utils';
+import {
+  getColorsForIndices,
+  findIndicesByColors,
+  ColorConfig,
+} from '../utils/color.utils';
+import { extractGroupFromCategory } from '../utils/axis.utils';
+
+/**
+ * Callback interface for the component to provide chart-specific behavior.
+ * The wrapper calls these when it needs the component to do something.
+ */
+export interface ChartWrapperCallbacks {
+  /** Called when the wrapper determines a data reload is needed. Component should fetch + re-render. */
+  onReload: (filters: any) => void;
+  /** Called to get the current ECharts instance (may be null before init). */
+  getChart: () => echarts.ECharts | null;
+  /** Called to get all series/slice names for legend sync. */
+  getSeriesNames: () => string[];
+  /** Called to get all category names (x-axis labels) for category filtering. */
+  getCategories: () => string[];
+
+  // --- Optional custom highlight overrides ---
+  // If provided, the wrapper uses these instead of its built-in opacity-based highlight.
+  // This lets components with custom visual behavior (color-based, donut dim, etc.) still use the wrapper.
+
+  /** Custom category highlight (e.g., waterfall uses 0.3 opacity, horizontal-bar uses color swap). */
+  onHighlightCategories?: (categories: string[]) => void;
+  /** Custom category reset. */
+  onResetCategoryHighlight?: () => void;
+  /** Custom legend/slice selection (e.g., donut dims non-selected slices). */
+  onSelectLegendsByIndices?: (indices: number[]) => void;
+}
+
+/**
+ * Chart type hint — determines which click/sync behaviors are used.
+ * - 'category': Charts with x-axis categories (bar, line, stacked-bar, area, etc.)
+ * - 'legend-only': Charts without x-axis categories (pie, donut, treemap, etc.)
+ */
+export type ChartType = 'category' | 'legend-only';
+
+/**
+ * Centralized Wrapper Service for all ECharts components.
+ *
+ * Handles:
+ *  1. Filter listener subscription (shouldReload, legendSync, category filter)
+ *  2. Chart click events (label, legend, double-axis, data point)
+ *  3. Legend click events (select/deselect, multi-select)
+ *  4. Category selection & highlight (single/multi-select, toggle)
+ *  5. Legend sync broadcasting & receiving (index, color, name based)
+ *  6. Color consistency (register/retrieve from global color map)
+ *  7. Double x-axis / y-axis click handling
+ *
+ * Usage in a component:
+ * ```
+ *   wrapper = inject(ChartWrapperService).createInstance();
+ *
+ *   ngAfterViewInit() {
+ *     this.wrapper.attach(this.data, {
+ *       onReload: (f) => this.loadAndRenderChart(f),
+ *       getChart: () => this.myChart,
+ *       getSeriesNames: () => this.allSeriesNames,
+ *       getCategories: () => this.allCategories,
+ *     });
+ *   }
+ *
+ *   // After calling setOption in your render method:
+ *   this.wrapper.afterRender();
+ *
+ *   ngOnDestroy() {
+ *     this.wrapper.detach();
+ *   }
+ * ```
+ */
+@Injectable({
+  providedIn: 'root',
+})
+export class ChartWrapperService {
+  constructor(
+    private globalFilterService: GlobalFilterService,
+    private chartFilterHandler: ChartFilterHandlerService,
+  ) {}
+
+  /**
+   * Create a new wrapper instance for a chart component.
+   * Each component gets its own instance to track its own state.
+   */
+  createInstance(): ChartWrapperInstance {
+    return new ChartWrapperInstance(this.globalFilterService, this.chartFilterHandler);
+  }
+}
+
+/**
+ * Per-component wrapper instance. Holds all state and event wiring for one chart.
+ */
+export class ChartWrapperInstance {
+  // --- State ---
+  selectedCategories: string[] = [];
+  currentlySelectedIndices: number[] = [];
+  private isInternalLegendChange = false;
+  private filterSub?: Subscription;
+  private data: any = null;
+  private callbacks: ChartWrapperCallbacks | null = null;
+  private chartType: ChartType = 'category';
+
+  constructor(
+    private globalFilterService: GlobalFilterService,
+    private chartFilterHandler: ChartFilterHandlerService,
+  ) {}
+
+  // ========================
+  // LIFECYCLE
+  // ========================
+
+  /**
+   * Attach the wrapper to a chart component.
+   * Sets up the filter$ subscription and stores config + callbacks.
+   *
+   * @param data - The widget config (from @Input() data)
+   * @param callbacks - Component callbacks for reload, getChart, etc.
+   * @param chartType - 'category' for axis charts, 'legend-only' for pie/donut/treemap
+   */
+  attach(data: any, callbacks: ChartWrapperCallbacks, chartType: ChartType = 'category'): void {
+    this.data = data;
+    this.callbacks = callbacks;
+    this.chartType = chartType;
+    this.subscribeToFilters();
+  }
+
+  /**
+   * Call after each render (after setOption) to re-apply visual state and wire events.
+   */
+  afterRender(): void {
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    // Re-apply active visual selection after data reload
+    if (this.chartType === 'category' && this.selectedCategories.length > 0) {
+      this.highlightCategories(this.selectedCategories);
+    } else if (this.currentlySelectedIndices.length > 0) {
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+    }
+
+    this.setupChartClickEvent();
+    this.setupLegendClickEvent();
+  }
+
+  /**
+   * Detach: clean up subscription and event listeners.
+   */
+  detach(): void {
+    this.filterSub?.unsubscribe();
+    this.filterSub = undefined;
+    this.callbacks = null;
+    this.data = null;
+    this.selectedCategories = [];
+    this.currentlySelectedIndices = [];
+  }
+
+  /**
+   * Update widget config (e.g. if @Input() data changes).
+   */
+  updateData(data: any): void {
+    this.data = data;
+  }
+
+  // ========================
+  // COLOR CONSISTENCY
+  // ========================
+
+  /**
+   * Apply color consistency for a series item.
+   * Returns the resolved color (global or provided).
+   */
+  applyColorConsistency(seriesName: string, currentColor: string | null | undefined): string | null | undefined {
+    if (!this.data?.enableColorConsistency) return currentColor;
+
+    const globalColor = this.chartFilterHandler.getItemColor(seriesName);
+    if (globalColor) {
+      return globalColor;
+    } else if (currentColor) {
+      this.chartFilterHandler.registerItemColor(seriesName, currentColor);
+    }
+    return currentColor;
+  }
+
+  // ========================
+  // FILTER SUBSCRIPTION
+  // ========================
+
+  private subscribeToFilters(): void {
+    this.filterSub?.unsubscribe();
+
+    this.filterSub = this.globalFilterService.filter$.subscribe((filters) => {
+      if (!this.data?.widgetId || !this.callbacks) return;
+
+      if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
+        return;
+      }
+
+      // Handle legendSync (visual dimming from other charts)
+      if (filters?.legendSync) {
+        this.handleExternalLegendSync(filters);
+        // For category filters, also trigger data reload
+        if (filters.isCategoryFilter) {
+          this.callbacks.onReload(filters);
+        }
+        return;
+      }
+
+      // Clear local selection state on global dropdown change only
+      if (!filters?.widgetId) {
+        this.selectedCategories = [];
+        this.currentlySelectedIndices = [];
+        const chart = this.callbacks.getChart();
+        if (chart) {
+          this.selectLegendsByIndices([]); // reset legend visual state
+        }
+      }
+
+      this.callbacks.onReload(filters);
+    });
+  }
+
+  // ========================
+  // CHART CLICK EVENT
+  // ========================
+
+  private setupChartClickEvent(): void {
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    chart.off('click');
+    chart.on('click', (params: any) => {
+      if (this.chartType === 'legend-only') {
+        this.handleLegendOnlyChartClick(params);
+        return;
+      }
+      this.handleCategoryChartClick(params);
+    });
+  }
+
+  /** Click handler for category-based charts (bar, line, stacked-bar, etc.) */
+  private handleCategoryChartClick(params: any): void {
+    // Ignore legend clicks — handled by legendselectchanged
+    if (params?.componentType === 'legend') {
+      params?.event?.event?.preventDefault?.();
+      params?.event?.event?.stopPropagation?.();
+      return;
+    }
+
+    // X-axis click
+    if (params.componentType === 'xAxis') {
+      const axisIndex = params.xAxisIndex ?? params.axisIndex ?? 0;
+      if (axisIndex === 1 && this.data?.enableDoubleXAxis && this.data?.enableXAxis2Click) {
+        this.chartFilterHandler.handleDoubleXAxisClick(this.data, params.value);
+        this.highlightByGroup(params.value);
+      } else if (this.data?.enableLabelClick) {
+        this.handleLabelClick(params.value);
+      }
+      return;
+    }
+
+    // Y-axis click
+    if (params.componentType === 'yAxis') {
+      const axisIndex = params.yAxisIndex ?? 0;
+      if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
+        this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
+      }
+      return;
+    }
+
+    // Data point / series click
+    if (params.componentType === 'series') {
+      if (this.data?.enableLabelClick) {
+        this.handleLabelClick(params.name);
+      } else if (this.data?.enableLegendClick) {
+        // Series click when legendClick is enabled — treat as legend selection
+        this.handleSeriesAsLegendClick(params);
+      } else {
+        this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+      }
+    }
+  }
+
+  /** Click handler for legend-only charts (pie, donut, treemap) */
+  private handleLegendOnlyChartClick(params: any): void {
+    if (this.data?.enableLabelClick || this.data?.enableLegendClick) {
+      this.handleSliceClick(params.name);
+    } else {
+      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+    }
+  }
+
+  // ========================
+  // LEGEND CLICK EVENT
+  // ========================
+
+  private setupLegendClickEvent(): void {
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    chart.off('legendselectchanged');
+    chart.on('legendselectchanged', (params: any) => {
+      if (this.isInternalLegendChange) return;
+
+      params?.event?.event?.preventDefault?.();
+      params?.event?.event?.stopPropagation?.();
+
+      if (this.data?.enableLegendClick) {
+        this.handleLegendClick(params);
+      } else {
+        // Block ECharts default toggle when legendClick is disabled
+        this.isInternalLegendChange = true;
+        const chart = this.callbacks?.getChart();
+        if (chart) {
+          const action = params.selected[params.name] ? 'legendUnSelect' : 'legendSelect';
+          chart.dispatchAction({ type: action, name: params.name });
+        }
+        this.isInternalLegendChange = false;
+      }
+    });
+  }
+
+  // ========================
+  // LABEL CLICK (Category Selection)
+  // ========================
+
+  handleLabelClick(clickedCategory: string): void {
+    if (!clickedCategory) return;
+
+    if (this.data?.isMultiSelect) {
+      const idx = this.selectedCategories.indexOf(clickedCategory);
+      if (idx === -1) {
+        this.selectedCategories = [...this.selectedCategories, clickedCategory];
+      } else {
+        this.selectedCategories = this.selectedCategories.filter(c => c !== clickedCategory);
+      }
+    } else {
+      if (this.selectedCategories.length === 1 && this.selectedCategories[0] === clickedCategory) {
+        this.selectedCategories = [];
+      } else {
+        this.selectedCategories = [clickedCategory];
+      }
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+      this.broadcastCategoryFilter([]);
+    } else {
+      this.highlightCategories(this.selectedCategories);
+      this.broadcastCategoryFilter(this.selectedCategories);
+    }
+  }
+
+  // ========================
+  // LEGEND CLICK (Series Selection)
+  // ========================
+
+  private handleLegendClick(params: any): void {
+    const clickedLegend = params.name;
+    if (clickedLegend === 'Total') return;
+
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const clickedIndex = seriesNames.indexOf(clickedLegend);
+    if (clickedIndex === -1) return;
+
+    this.isInternalLegendChange = true;
+
+    if (this.data?.isMultiSelect) {
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    this.applyLegendSelectionAndBroadcast();
+    this.isInternalLegendChange = false;
+  }
+
+  /** Handle series click as legend selection (for category charts with enableLegendClick) */
+  private handleSeriesAsLegendClick(params: any): void {
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const clickedIndex = seriesNames.indexOf(params.seriesName);
+    if (clickedIndex === -1) return;
+
+    if (this.data?.isMultiSelect) {
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    this.applyLegendSelectionAndBroadcast();
+  }
+
+  /** Handle slice click for pie/donut charts */
+  private handleSliceClick(clickedName: string): void {
+    if (!clickedName) return;
+
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const clickedIndex = seriesNames.indexOf(clickedName);
+    if (clickedIndex === -1) return;
+
+    if (this.data?.isMultiSelect) {
+      const pos = this.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.currentlySelectedIndices = [...this.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.currentlySelectedIndices = this.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      if (this.currentlySelectedIndices.length === 1 && this.currentlySelectedIndices[0] === clickedIndex) {
+        this.currentlySelectedIndices = [];
+      } else {
+        this.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    this.applyLegendSelectionAndBroadcast();
+  }
+
+  /** Common logic after legend/slice selection changes */
+  private applyLegendSelectionAndBroadcast(): void {
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+
+    if (this.currentlySelectedIndices.length === 0) {
+      this.selectLegendsByIndices([]);
+      this.broadcastLegendSync([]);
+      this.updateFilterWithLegendKey([]);
+    } else {
+      this.selectLegendsByIndices(this.currentlySelectedIndices);
+      this.broadcastLegendSync(this.currentlySelectedIndices);
+      this.updateFilterWithLegendKey(
+        this.currentlySelectedIndices.map(i => seriesNames[i]).filter(Boolean),
+      );
+    }
+  }
+
+  // ========================
+  // HIGHLIGHT / VISUAL STATE
+  // ========================
+
+  highlightCategories(categories: string[]): void {
+    // Use custom highlight if provided (e.g., color-based, custom opacity)
+    if (this.callbacks?.onHighlightCategories) {
+      this.callbacks.onHighlightCategories(categories);
+      return;
+    }
+
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    const option = chart.getOption() as any;
+    if (!option?.series) return;
+
+    const allCategories = this.callbacks?.getCategories() || [];
+    const categoryIndices = categories
+      .map((cat: string) => allCategories.indexOf(cat))
+      .filter((i: number) => i !== -1);
+
+    const updatedSeries = applyOpacityToSeries(option.series, categoryIndices, 1, 0);
+    chart.setOption({ series: updatedSeries });
+  }
+
+  resetCategoryHighlight(): void {
+    this.selectedCategories = [];
+
+    // Use custom reset if provided
+    if (this.callbacks?.onResetCategoryHighlight) {
+      this.callbacks.onResetCategoryHighlight();
+      return;
+    }
+
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    const option = chart.getOption() as any;
+    if (!option?.series) return;
+
+    const updatedSeries = resetSeriesOpacity(option.series);
+    chart.setOption({ series: updatedSeries });
+  }
+
+  highlightByGroup(groupValue: string): void {
+    if (!groupValue) return;
+
+    const allCategories = this.callbacks?.getCategories() || [];
+    const regexStr = this.data?.chartConfig?.xAxis2GroupRegex;
+    const matchingCategories = allCategories.filter(
+      (cat) => extractGroupFromCategory(cat, regexStr) === groupValue,
+    );
+    if (matchingCategories.length === 0) return;
+
+    // Toggle: if all matching are already selected, deselect them
+    const allAlreadySelected = matchingCategories.every((c) =>
+      this.selectedCategories.includes(c),
+    );
+
+    if (allAlreadySelected) {
+      this.selectedCategories = this.selectedCategories.filter(
+        (c) => !matchingCategories.includes(c),
+      );
+    } else {
+      const newSelection = [...this.selectedCategories];
+      matchingCategories.forEach((c) => {
+        if (!newSelection.includes(c)) newSelection.push(c);
+      });
+      this.selectedCategories = newSelection;
+    }
+
+    if (this.selectedCategories.length === 0) {
+      this.resetCategoryHighlight();
+    } else {
+      this.highlightCategories(this.selectedCategories);
+    }
+  }
+
+  selectLegendsByIndices(selectedIndices: number[]): void {
+    // Use custom legend selection if provided (e.g., donut dims non-selected slices)
+    if (this.callbacks?.onSelectLegendsByIndices) {
+      this.callbacks.onSelectLegendsByIndices(selectedIndices);
+      return;
+    }
+
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    this.isInternalLegendChange = true;
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const selected = buildLegendSelectedState(seriesNames, selectedIndices);
+    chart.setOption({ legend: { selected } });
+    this.isInternalLegendChange = false;
+  }
+
+  // ========================
+  // BROADCASTING
+  // ========================
+
+  broadcastCategoryFilter(categories: string[]): void {
+    const listenerConfig = this.resolveListenerConfig(
+      this.data?.labelListener,
+      this.data?.labelListner,
+      this.data?.legendListener,
+      this.data?.filterListener,
+      this.data?.filterListner,
+    );
+
+    // Silently update filter state so the API call carries the labelKey param
+    const labelKey = this.data?.labelKey || this.data?.filterKey;
+    if (labelKey) {
+      if (categories.length > 0) {
+        this.globalFilterService.updateFilterSelection(
+          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+        );
+      } else {
+        this.globalFilterService.deleteKey(labelKey, false);
+      }
+    }
+
+    // Single emission: legendSync enriched with current filter state
+    const filterData = {
+      ...this.globalFilterService.getCurrentFilters(),
+      ...buildCategoryFilterData(
+        categories,
+        this.data.widgetId,
+        listenerConfig,
+        this.data?.labelKey || this.data?.legendKey || this.data?.filterKey,
+      ),
+    };
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  broadcastLegendSync(selectedIndices: number[]): void {
+    const listenerConfig = this.resolveListenerConfig(
+      this.data?.legendListener,
+      this.data?.legendListner,
+      this.data?.filterListener,
+      this.data?.filterListner,
+    );
+
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const selectedColors = this.getColorsForSelectedIndices(selectedIndices);
+    const colorSyncEnabled = this.data?.chartConfig?.colorSyncEnabled === true;
+    const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+
+    const filterData = buildLegendSyncData(
+      selectedIndices,
+      seriesNames,
+      this.data.widgetId,
+      listenerConfig,
+      { colorSyncEnabled, selectedColors, legendKey },
+    );
+
+    (this.globalFilterService as any).filterSubject.next(filterData);
+  }
+
+  private updateFilterWithLegendKey(names: string[]): void {
+    try {
+      const legendListener = this.data?.legendListener || this.data?.legendListner;
+      const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const cloned = legendListener
+        ? {
+            ...this.data,
+            filterListener: legendListener,
+            ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
+          }
+        : this.data;
+      this.chartFilterHandler.updateFilterSelection(
+        cloned,
+        names.length === 0 ? [] : names.length === 1 ? names[0] : names,
+      );
+    } catch (e) {}
+  }
+
+  // ========================
+  // EXTERNAL LEGEND SYNC (receiving)
+  // ========================
+
+  private handleExternalLegendSync(filters: any): void {
+    if (filters.sourceWidgetId === this.data?.widgetId) return;
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const allCategories = this.callbacks?.getCategories() || [];
+
+    // Reset if empty selection
+    if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
+      if (this.chartType === 'category') {
+        if (this.selectedCategories.length > 0) {
+          this.highlightCategories(this.selectedCategories);
+        } else {
+          this.resetCategoryHighlight();
+          this.currentlySelectedIndices = [];
+          this.selectLegendsByIndices([]);
+        }
+      } else {
+        // legend-only: check legendKey match
+        const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+        const sourceLegendKey = filters.legendKey;
+        if (!sourceLegendKey || sourceLegendKey === myLegendKey) {
+          this.currentlySelectedIndices = [];
+          this.selectLegendsByIndices([]);
+        }
+      }
+      return;
+    }
+
+    // Category filter (from x-axis clicks on other charts)
+    if (filters.isCategoryFilter && filters.selectedLegends?.length > 0 && allCategories.length > 0) {
+      const matchMode = (this.data?.chartConfig?.categoryMatchMode || 'contains') as MatchMode;
+      const matchingCategories = allCategories.filter((cat: string) =>
+        filters.selectedLegends.some((legend: string) => matchValue(cat, legend, matchMode)),
+      );
+      if (matchingCategories.length > 0) {
+        this.selectedCategories = matchingCategories;
+        this.highlightCategories(matchingCategories);
+      }
+      return;
+    }
+
+    if (!seriesNames.length) return;
+
+    // Color-based sync
+    const useColorSync = filters.colorSyncEnabled && filters.selectedColors?.length > 0;
+    const isNameBasedFilter =
+      !filters.isCategoryFilter &&
+      filters.selectedLegends?.length > 0 &&
+      (!filters.selectedIndices || filters.selectedIndices.length === 0);
+
+    if (useColorSync) {
+      this.syncByColor(filters.selectedColors, filters.sourceWidgetId);
+    } else if (isNameBasedFilter) {
+      this.syncByName(filters.selectedLegends, filters.sourceWidgetId);
+    } else if (filters.selectedLegends?.length > 0) {
+      this.syncByName(filters.selectedLegends, filters.sourceWidgetId);
+    } else {
+      this.syncByIndex(filters.selectedIndices || [], filters.sourceWidgetId);
+    }
+
+    // For category charts, also reset category highlight when receiving legend sync
+    if (this.chartType === 'category') {
+      this.resetCategoryHighlight();
+    }
+  }
+
+  private syncByColor(selectedColors: string[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const config = this.data?.chartConfig || {};
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    const matchingIndices = findIndicesByColors(selectedColors, seriesNames, colorConfig);
+    if (matchingIndices.length === 0) return;
+    this.currentlySelectedIndices = matchingIndices;
+    this.selectLegendsByIndices(matchingIndices);
+  }
+
+  private syncByName(selectedLegends: string[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const matchingIndices = findIndicesByNames(seriesNames, selectedLegends);
+    if (matchingIndices.length === 0) return;
+    this.currentlySelectedIndices = matchingIndices;
+    this.selectLegendsByIndices(matchingIndices);
+  }
+
+  private syncByIndex(selectedIndices: number[], sourceWidgetId: string): void {
+    if (sourceWidgetId === this.data?.widgetId) return;
+    this.currentlySelectedIndices = selectedIndices;
+    this.selectLegendsByIndices(selectedIndices);
+  }
+
+  // ========================
+  // HELPERS
+  // ========================
+
+  private getColorsForSelectedIndices(indices: number[]): string[] {
+    const seriesNames = this.callbacks?.getSeriesNames() || [];
+    const config = this.data?.chartConfig || {};
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    return getColorsForIndices(indices, seriesNames, colorConfig);
+  }
+
+  private resolveListenerConfig(...candidates: any[]): any {
+    for (const c of candidates) {
+      if (c && (!Array.isArray(c) || c.length > 0)) return c;
+    }
+    return [];
+  }
+}
