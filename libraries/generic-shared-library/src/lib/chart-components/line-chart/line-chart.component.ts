@@ -90,6 +90,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
 
     const primaryYAxis: any = {
       type: 'value',
+      triggerEvent: true,
       ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
         ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
         : {}),

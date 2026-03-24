@@ -113,6 +113,8 @@ export class ChartWrapperInstance {
   // --- State ---
   selectedCategories: string[] = [];
   currentlySelectedIndices: number[] = [];
+  private selectedYAxisValue: { axisIndex: number; value: number } | null = null;
+  private selectedYAxisValues: { axisIndex: number; value: number }[] = [];
   private isInternalLegendChange = false;
   private filterSub?: Subscription;
   private data: any = null;
@@ -171,6 +173,8 @@ export class ChartWrapperInstance {
     this.data = null;
     this.selectedCategories = [];
     this.currentlySelectedIndices = [];
+    this.selectedYAxisValue = null;
+    this.selectedYAxisValues = [];
   }
 
   /**
@@ -280,6 +284,10 @@ export class ChartWrapperInstance {
     // Y-axis click
     if (params.componentType === 'yAxis') {
       const axisIndex = params.yAxisIndex ?? 0;
+      if (this.data?.enableYAxisClick || this.data?.chartConfig?.enableYAxisClick) {
+        this.handleYAxisClick(params);
+        return;
+      }
       if (axisIndex === 1 && this.data?.enableDoubleYAxis && this.data?.enableYAxis2Click) {
         this.chartFilterHandler.handleDoubleYAxisClick(this.data, params.value);
       }
@@ -367,6 +375,128 @@ export class ChartWrapperInstance {
       this.highlightCategories(this.selectedCategories);
       this.broadcastCategoryFilter(this.selectedCategories);
     }
+  }
+
+  // ========================
+  // Y-AXIS CLICK
+  // ========================
+
+  private handleYAxisClick(params: any): void {
+    const chart = this.callbacks?.getChart();
+    if (!chart) return;
+
+    const axisIndex = params.yAxisIndex ?? 0;
+    // ECharts may return formatted strings like "1,000" — strip commas before parsing
+    const clickedValue = Number(String(params.value).replace(/,/g, ''));
+    if (isNaN(clickedValue)) return;
+
+    const allCategories = this.callbacks?.getCategories() || [];
+    const option = chart.getOption() as any;
+    const seriesList: any[] = option?.series || [];
+
+    // Compute tick interval from the y-axis to determine match range
+    const yAxisOpt = Array.isArray(option?.yAxis) ? option.yAxis[axisIndex] : option?.yAxis;
+    const tickInterval = this.getYAxisTickInterval(yAxisOpt, seriesList);
+    const halfInterval = tickInterval / 2;
+
+    // Find categories whose series value falls within the clicked tick range
+    const newMatches = new Set<string>();
+    seriesList.forEach((s: any) => {
+      if (!Array.isArray(s.data)) return;
+      s.data.forEach((d: any, idx: number) => {
+        const val = Number(typeof d === 'object' ? (d?.value ?? d) : d);
+        if (!isNaN(val) && val >= clickedValue - halfInterval && val < clickedValue + halfInterval) {
+          const category = (typeof d === 'object' ? d?.category : null) || allCategories[idx];
+          if (category) newMatches.add(category);
+        }
+      });
+    });
+
+    const matched = Array.from(newMatches);
+
+    if (this.data?.isMultiSelect) {
+      // Multi-select: toggle matched categories into the existing selection
+      const allAlreadySelected = matched.length > 0 && matched.every(c => this.selectedCategories.includes(c));
+      if (allAlreadySelected) {
+        // Deselect these categories
+        this.selectedCategories = this.selectedCategories.filter(c => !matched.includes(c));
+        this.selectedYAxisValues = this.selectedYAxisValues.filter(
+          (v: { axisIndex: number; value: number }) => !(v.axisIndex === axisIndex && v.value === clickedValue),
+        );
+      } else if (matched.length > 0) {
+        // Add new matches to selection
+        const merged = [...this.selectedCategories];
+        matched.forEach(c => { if (!merged.includes(c)) merged.push(c); });
+        this.selectedCategories = merged;
+        this.selectedYAxisValues = [...(this.selectedYAxisValues || []), { axisIndex, value: clickedValue }];
+      }
+
+      if (this.selectedCategories.length === 0) {
+        this.selectedYAxisValue = null;
+        this.selectedYAxisValues = [];
+        this.resetCategoryHighlight();
+        this.broadcastCategoryFilter([]);
+      } else {
+        this.highlightCategories(this.selectedCategories);
+        this.broadcastCategoryFilter(this.selectedCategories);
+      }
+    } else {
+      // Single-select: toggle on/off
+      if (
+        this.selectedYAxisValue &&
+        this.selectedYAxisValue.axisIndex === axisIndex &&
+        this.selectedYAxisValue.value === clickedValue
+      ) {
+        // Deselect
+        this.selectedYAxisValue = null;
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+        this.broadcastCategoryFilter([]);
+      } else if (matched.length > 0) {
+        this.selectedYAxisValue = { axisIndex, value: clickedValue };
+        this.selectedCategories = matched;
+        this.highlightCategories(matched);
+        this.broadcastCategoryFilter(matched);
+      }
+    }
+
+    this.callbacks?.onReload(this.globalFilterService.getCurrentFilters());
+  }
+
+  private getYAxisTickInterval(yAxisOpt: any, seriesList: any[]): number {
+    // Use explicit interval if set
+    const explicit = Array.isArray(yAxisOpt?.interval) ? yAxisOpt.interval[0] : yAxisOpt?.interval;
+    if (explicit && Number(explicit) > 0) return Number(explicit);
+
+    // Derive from min/max/splitNumber
+    const min = Number(Array.isArray(yAxisOpt?.min) ? yAxisOpt.min[0] : (yAxisOpt?.min ?? 0));
+    const max = Number(Array.isArray(yAxisOpt?.max) ? yAxisOpt.max[0] : (yAxisOpt?.max ?? 0));
+    if (max > min) {
+      const splits = Number(yAxisOpt?.splitNumber ?? 5);
+      return (max - min) / splits;
+    }
+
+    // Fallback: compute from actual data range
+    let dataMin = Infinity;
+    let dataMax = -Infinity;
+    seriesList.forEach((s: any) => {
+      if (!Array.isArray(s.data)) return;
+      s.data.forEach((d: any) => {
+        const val = Number(typeof d === 'object' ? (d?.value ?? d) : d);
+        if (!isNaN(val) && isFinite(val)) {
+          dataMin = Math.min(dataMin, val);
+          dataMax = Math.max(dataMax, val);
+        }
+      });
+    });
+
+    if (isFinite(dataMin) && isFinite(dataMax) && dataMax > dataMin) {
+      const splits = Number(yAxisOpt?.splitNumber ?? 5);
+      const niceRange = (dataMax - Math.min(min || 0, dataMin)) * 1.2;
+      return niceRange / splits;
+    }
+
+    return 50;
   }
 
   // ========================
@@ -497,6 +627,8 @@ export class ChartWrapperInstance {
 
   resetCategoryHighlight(): void {
     this.selectedCategories = [];
+    this.selectedYAxisValue = null;
+    this.selectedYAxisValues = [];
 
     // Use custom reset if provided
     if (this.callbacks?.onResetCategoryHighlight) {
