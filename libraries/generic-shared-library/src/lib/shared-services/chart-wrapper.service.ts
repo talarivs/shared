@@ -792,8 +792,7 @@ export class ChartWrapperInstance {
     // Reset if empty selection
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
       if (this.chartType === 'category') {
-        this.selectedCategories = [];
-        this.resetCategoryHighlight();
+        // Only reset legend-related state; preserve category selection (e.g., Q1 2024 bar click)
         this.currentlySelectedIndices = [];
         this.selectLegendsByIndices([]);
       } else {
@@ -840,8 +839,8 @@ export class ChartWrapperInstance {
       this.syncByIndex(filters.selectedIndices || [], filters.sourceWidgetId);
     }
 
-    // For category charts, also reset category highlight when receiving legend sync
-    if (this.chartType === 'category') {
+    // For category charts, reset category highlight only if no active category selection
+    if (this.chartType === 'category' && this.selectedCategories.length === 0) {
       this.resetCategoryHighlight();
     }
   }
