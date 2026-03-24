@@ -199,7 +199,8 @@ export class StackedHorizontalBarChartComponent
     if (!data) return;
     let barArray: any[] | undefined;
     try {
-      barArray = (dataKey && Array.isArray(data?.[dataKey])) ? data[dataKey] : data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
+      const dk = this._data?.dataKey || this.data?.dataKey;
+      barArray = (dk && Array.isArray(data?.[dk])) ? data[dk] : data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
     } catch (e) {
       barArray = undefined;
     }
@@ -689,13 +690,9 @@ export class StackedHorizontalBarChartComponent
 
     // Reset if empty selection
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      if (this.selectedCategories.length > 0) {
-        this.highlightCategories(this.selectedCategories);
-      } else if (this.selectedLegends.length > 0) {
-        this.highlightSeriesByNames(this.selectedLegends);
-      } else {
-        this.resetHighlight();
-      }
+      this.selectedCategories = [];
+      this.selectedLegends = [];
+      this.resetHighlight();
       return;
     }
 

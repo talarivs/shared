@@ -56,7 +56,30 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     this.configService.getConfig(this.data.apiUrl, this.data, filters)?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        const dataKey = this.data?.dataKey;
+        const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+        let chartData: any;
+        if (Array.isArray(raw)) {
+          const catKey = this.data?.categoryKey || 'category';
+          const serKey = this.data?.seriesKey || 'series';
+          const valKey = this.data?.valueKey || 'value';
+          const categories = [...new Set(raw.map((item: any) => item[catKey]))] as string[];
+          const seriesNames = [...new Set(raw.map((item: any) => item[serKey]))] as string[];
+          const series = seriesNames.map((name: string) => ({
+            name,
+            type: 'line',
+            stack: 'Total',
+            areaStyle: {},
+            value: categories.map((cat: string) => {
+              const match = raw.find((item: any) => item[catKey] === cat && item[serKey] === name);
+              return match ? match[valKey] : 0;
+            }),
+          }));
+          chartData = { category: categories, series };
+        } else {
+          chartData = raw;
+        }
+        this.renderChart(chartData);
         this.addResizeListener();
       },
       error: () => {

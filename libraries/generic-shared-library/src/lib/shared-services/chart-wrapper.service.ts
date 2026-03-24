@@ -660,13 +660,10 @@ export class ChartWrapperInstance {
     // Reset if empty selection
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
       if (this.chartType === 'category') {
-        if (this.selectedCategories.length > 0) {
-          this.highlightCategories(this.selectedCategories);
-        } else {
-          this.resetCategoryHighlight();
-          this.currentlySelectedIndices = [];
-          this.selectLegendsByIndices([]);
-        }
+        this.selectedCategories = [];
+        this.resetCategoryHighlight();
+        this.currentlySelectedIndices = [];
+        this.selectLegendsByIndices([]);
       } else {
         // legend-only: check legendKey match
         const myLegendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;

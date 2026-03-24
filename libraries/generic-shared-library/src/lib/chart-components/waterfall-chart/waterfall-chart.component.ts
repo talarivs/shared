@@ -57,7 +57,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
 
     this.configService.getConfig(this.data.apiUrl, this.data, filters)?.subscribe({
       next: (res: any) => {
-        const chartData = res?.data;
+        const chartData = this.extractChartData(res);
         const isEmpty = !chartData || (Array.isArray(chartData) && chartData.length === 0);
 
         if (isEmpty) {
@@ -80,70 +80,6 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
     });
 
-    // Reload when filter$ emits and this chart is a target
-    this.filterSub = this.globalFilterService.filter$
-      .pipe(
-        takeUntil(this.unSubscribe$),
-        switchMap((filters: any) => {
-          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
-            return of(null);
-          }
-
-          // Handle legend sync (receiving cross-filter from other charts)
-          if (filters?.legendSync) {
-            this.handleExternalLegendSync(filters);
-            if (filters.isCategoryFilter) {
-              return this.loadAndRenderChart(filters) || of(null);
-            }
-            return of(null);
-          }
-
-          return this.loadAndRenderChart(filters) || of(null);
-        }),
-      )
-      .subscribe({
-        next: (res: any) => {
-          if (!res) return;
-          const chartData = this.extractChartData(res);
-
-          const isEmpty = !chartData || (Array.isArray(chartData) && chartData.length === 0);
-
-          if (isEmpty) {
-            this.hasError = true;
-            this.errorMessage = 'No data found for the selected filters.';
-            this.myChart?.clear();
-          } else {
-            this.hasError = false;
-            this.renderChart(chartData);
-            this.addResizeListener();
-          }
-
-          this.myChart?.hideLoading();
-        },
-        error: () => {
-          this.hasError = true;
-          this.errorMessage = 'No data available for the chart.';
-          this.myChart?.clear();
-          this.myChart?.hideLoading();
-        },
-      });
-
-    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
-      this.myChart?.resize();
-    });
-  }
-
-  protected loadAndRenderChart(filters?: any): any {
-    const chartDom = document.getElementById(this.data.widgetId);
-    if (!chartDom) return;
-
-    if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
-    }
-
-    this.myChart.showLoading();
-
-    return this.configService.getConfig(this.data.apiUrl, this.data, filters);
   }
 
   protected extractChartData(res: any): { category: string[]; series: any[] } | undefined {

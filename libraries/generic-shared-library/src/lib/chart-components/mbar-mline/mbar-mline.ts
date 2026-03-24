@@ -697,11 +697,8 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     if (!this.myChart) return;
 
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      if (this.selectedCategories.length > 0) {
-        this.highlightCategories(this.selectedCategories);
-      } else {
-        this.resetCategoryHighlight();
-      }
+      this.selectedCategories = [];
+      this.resetCategoryHighlight();
       return;
     }
 
