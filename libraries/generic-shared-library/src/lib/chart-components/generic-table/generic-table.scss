@@ -299,3 +299,58 @@
 .resizable-table {
   user-select: none;
 }
+
+// ─── Freeze Row / Column ────────────────────────────────────────────────────
+@import '../../styles/table-freeze';
+@include table-freeze-base;
+
+// Frozen column body cells need opaque backgrounds to prevent see-through on scroll
+::ng-deep .mat-mdc-cell.frozen-col {
+  background-color: #ffffff;
+}
+
+::ng-deep .mat-mdc-row.even-row .mat-mdc-cell.frozen-col {
+  background-color: #ffffff;
+}
+
+::ng-deep .mat-mdc-row.odd-row .mat-mdc-cell.frozen-col {
+  background-color: #f5f5f5;
+}
+
+::ng-deep .mat-mdc-row.common-background .mat-mdc-cell.frozen-col {
+  background-color: #DCEAF7;
+}
+
+::ng-deep .mat-mdc-row.non-common-background .mat-mdc-cell.frozen-col {
+  background-color: #000000;
+}
+
+::ng-deep .mat-mdc-row:hover .mat-mdc-cell.frozen-col {
+  background-color: #f0f0f0;
+}
+
+// Selection / highlight overrides frozen background
+::ng-deep .mat-mdc-cell.frozen-col.selected-cell {
+  background-color: #5a7a9a !important;
+}
+
+::ng-deep .mat-mdc-cell.frozen-col.highlighted-column {
+  background-color: rgba(90, 122, 154, 0.25) !important;
+}
+
+// Frozen header cells (intersection of frozen row + frozen column) — highest z-index
+.tableheader.frozen-col {
+  z-index: 4 !important;
+  background-color: black !important;
+}
+
+// Frozen grouped header cells
+.grouped-header-cell.frozen-col {
+  z-index: 4 !important;
+  background-color: #000000 !important;
+}
+
+// Visual separator border on last frozen column
+.frozen-col-last {
+  border-right: 2px solid #d0d0d0 !important;
+}

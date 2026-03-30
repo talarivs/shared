@@ -1,0 +1,24 @@
+/// Shared freeze row/column styles for all table components.
+///
+/// Usage in any table component SCSS:
+///   @import '../../styles/table-freeze';
+///   @include table-freeze-base;
+///   // then add component-specific overrides as needed
+
+@mixin table-freeze-base {
+  // Disable sticky header when freezeRow is false
+  .no-freeze-row {
+    position: static !important;
+  }
+
+  // Frozen column cells
+  .frozen-col {
+    position: sticky !important;
+    z-index: 1;
+  }
+
+  // Visual separator border on last frozen column
+  .frozen-col-last {
+    border-right: 2px solid #d0d0d0 !important;
+  }
+}

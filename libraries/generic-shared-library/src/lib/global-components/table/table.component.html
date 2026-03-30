@@ -17,11 +17,18 @@
 
 
 
-  <div [ngClass]="!data?.isPagination ? 'table-container' : ''" *ngIf="!!dataSource?.length">
+  <div [ngClass]="{'table-container': !data?.isPagination, 'freeze-column-enabled': data?.freezeColumn}" *ngIf="!!dataSource?.length">
     <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource">
       <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
-        <th class="tableheader" mat-header-cell *matHeaderCellDef> {{ columnLabels[column] }} </th>
-        <td class="tablebody" mat-cell *matCellDef="let row"> {{ row[column] }} </td>
+        <th class="tableheader" mat-header-cell *matHeaderCellDef
+            [class.frozen-col]="isFrozenColumn(column)"
+            [class.frozen-col-last]="isLastFrozenColumn(column)"
+            [class.no-freeze-row]="data?.freezeRow === false"
+            [style.left.px]="getFrozenColumnLeft(column)"> {{ columnLabels[column] }} </th>
+        <td class="tablebody" mat-cell *matCellDef="let row"
+            [class.frozen-col]="isFrozenColumn(column)"
+            [class.frozen-col-last]="isLastFrozenColumn(column)"
+            [style.left.px]="getFrozenColumnLeft(column)"> {{ row[column] }} </td>
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>

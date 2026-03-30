@@ -107,3 +107,45 @@
   margin-right: 5px;
   border: 1px solid #ccc;
 }
+
+// ─── Freeze Row / Column ────────────────────────────────────────────────────
+@import '../../styles/table-freeze';
+@include table-freeze-base;
+
+// Enable horizontal scrolling when freeze column is active
+.freeze-column-enabled {
+  overflow: auto !important;
+}
+
+.freeze-column-enabled ::ng-deep .mat-mdc-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+// Frozen column body cells need opaque backgrounds
+::ng-deep .mat-mdc-cell.frozen-col {
+  background-color: #ffffff;
+}
+
+::ng-deep .mat-mdc-row.common-background .mat-mdc-cell.frozen-col {
+  background-color: #DCEAF7;
+}
+
+::ng-deep .mat-mdc-row.non-common-background .mat-mdc-cell.frozen-col {
+  background-color: #f2f2f2;
+}
+
+::ng-deep .mat-mdc-row:hover .mat-mdc-cell.frozen-col {
+  background-color: #f0f0f0;
+}
+
+// Frozen header cells — highest z-index
+.tableheader.frozen-col {
+  z-index: 4 !important;
+  background-color: black !important;
+}
+
+// Visual separator on last frozen column
+.frozen-col-last {
+  border-right: 2px solid #d0d0d0 !important;
+}

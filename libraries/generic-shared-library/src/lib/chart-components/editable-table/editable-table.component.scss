@@ -158,3 +158,20 @@
   cursor: pointer;
   color: inherit;
 }
+
+// ─── Freeze Row / Column ────────────────────────────────────────────────────
+@import '../../styles/table-freeze';
+@include table-freeze-base;
+
+// Enable horizontal scrolling when freeze column is active
+.aligned-inputs.freeze-column-enabled {
+  overflow-x: auto;
+}
+
+// Frozen label column stays visible during horizontal scroll
+.label-col.frozen-label-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: #fff;
+}

@@ -23,6 +23,13 @@ import {
 } from './../../utils/filter.utils';
 
 import { paginate } from './../../utils/data-transform.utils';
+import {
+  isFrozenColumn as _isFrozenColumn,
+  isLastFrozenColumn as _isLastFrozenColumn,
+  getFrozenColumnLeft as _getFrozenColumnLeft,
+  isFrozenGroup as _isFrozenGroup,
+  getFrozenGroupLeft as _getFrozenGroupLeft,
+} from './../../utils/table-freeze.utils';
 
 @Component({
   selector: 'generic-table',
@@ -85,6 +92,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   // Header selection properties (for clickable headers)
   selectedGroupHeaders: Set<string> = new Set();
   selectedColumnHeaders: Set<string> = new Set();
+
+  // ─── Freeze Row / Column (delegated to shared utility) ─────────────────────
 
   // Cross-filtering properties
   protected legendFilterSub!: Subscription;
@@ -972,6 +981,28 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         this.columnWidths[col] = configured[col] ?? this.DEFAULT_COL_WIDTH;
       }
     }
+  }
+
+  // ─── Freeze Column Helpers (delegated to shared utility) ────────────────────
+
+  isFrozenColumn(column: string): boolean {
+    return _isFrozenColumn(this.data, this.displayedColumns, column);
+  }
+
+  isLastFrozenColumn(column: string): boolean {
+    return _isLastFrozenColumn(this.data, this.displayedColumns, column);
+  }
+
+  getFrozenColumnLeft(column: string): number | null {
+    return _getFrozenColumnLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, column);
+  }
+
+  isFrozenGroup(group: { columns?: string[] }): boolean {
+    return _isFrozenGroup(this.data, this.displayedColumns, group);
+  }
+
+  getFrozenGroupLeft(group: { columns?: string[] }): number | null {
+    return _getFrozenGroupLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, group);
   }
 
   onResizeStart(event: MouseEvent, column: string): void {

@@ -3,8 +3,8 @@
     <!-- Reserved for chart if needed -->
   </div>
 
-  <div class="aligned-inputs">
-    <div class="label-col">
+  <div class="aligned-inputs" [class.freeze-column-enabled]="data?.freezeColumn">
+    <div class="label-col" [class.frozen-label-col]="data?.freezeColumn">
       <div class="row-label">Year</div>
       <div class="row-label">Opportunity %</div>
       <div class="row-label">Yearly Sales ($)</div>
