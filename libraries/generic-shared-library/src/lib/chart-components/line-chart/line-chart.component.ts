@@ -52,7 +52,20 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     this.configService.getConfig(this.data.apiUrl, this.data, filters)?.subscribe({
       next: (res: any) => {
         if (!res) return;
-        this.renderChart(res?.data);
+        const dataKey = this.data?.dataKey;
+        const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+        let chartData: any;
+        if (Array.isArray(raw)) {
+          const catKey = this.data?.categoryKey || 'category';
+          const valKey = this.data?.valueKey || 'value';
+          chartData = {
+            category: raw.map((item: any) => item[catKey]),
+            value: raw.map((item: any) => item[valKey]),
+          };
+        } else {
+          chartData = raw;
+        }
+        this.renderChart(chartData);
         this.addResizeListener();
       },
       error: () => {
@@ -77,6 +90,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
 
     const primaryYAxis: any = {
       type: 'value',
+      triggerEvent: true,
       ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
         ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
         : {}),

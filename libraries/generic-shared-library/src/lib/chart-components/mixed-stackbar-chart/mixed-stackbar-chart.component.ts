@@ -1233,14 +1233,10 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
 
     // Reset if empty selection
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      if (this.selectedCategories.length > 0) {
-        this.highlightCategories(this.selectedCategories);
-      } else if (this.selectedLegends.length > 0) {
-        this.highlightSeriesByNames(this.selectedLegends);
-      } else {
-        this.resetCategoryHighlight();
-        this.resetSeriesHighlight();
-      }
+      this.selectedCategories = [];
+      this.selectedLegends = [];
+      this.resetCategoryHighlight();
+      this.resetSeriesHighlight();
       return;
     }
 

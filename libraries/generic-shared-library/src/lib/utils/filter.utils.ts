@@ -55,8 +55,8 @@ export function matchValue(
   searchValue: string,
   mode: MatchMode = 'contains'
 ): boolean {
-  const valUpper = value.trim().toUpperCase();
-  const searchUpper = searchValue.trim().toUpperCase();
+  const valUpper = String(value ?? '').trim().toUpperCase();
+  const searchUpper = String(searchValue ?? '').trim().toUpperCase();
 
   switch (mode) {
     case 'exact':

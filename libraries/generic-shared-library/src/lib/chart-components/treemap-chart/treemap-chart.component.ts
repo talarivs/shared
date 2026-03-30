@@ -132,7 +132,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private handleResponse(res: any): void {
-    const treeData = this.resolvePath(res, this.data.series);
+    const treeData = this.extractTreeData(res);
     this.originalTreemapData = JSON.parse(JSON.stringify(treeData));
 
     const isEmpty = !treeData || (Array.isArray(treeData) && treeData.length === 0);
@@ -643,6 +643,27 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     });
 
     this.myChart.setOption({ series: [{ type: 'treemap', data: reset }] });
+  }
+
+  protected extractTreeData(res: any): any[] {
+    const dataKey = this.data?.dataKey;
+
+    // New platform format: res[dataKey] is the tree array directly
+    if (dataKey && Array.isArray(res?.[dataKey])) {
+      return res[dataKey];
+    }
+
+    // Old format: use series path to resolve (e.g. "data" → res.data)
+    if (this.data?.series) {
+      return this.resolvePath(res, this.data.series) || [];
+    }
+
+    // Direct format: res itself is an array
+    if (Array.isArray(res)) {
+      return res;
+    }
+
+    return [];
   }
 
   protected resolvePath(obj: any, path: string): any {

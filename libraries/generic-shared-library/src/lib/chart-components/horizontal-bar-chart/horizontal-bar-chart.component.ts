@@ -68,7 +68,19 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       ?.subscribe({
         next: (res: any) => {
           if (!res) return;
-          const chartData = res?.data;
+          const dataKey = this.data?.dataKey;
+          const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+          let chartData: any;
+          if (Array.isArray(raw)) {
+            const catKey = this.data?.categoryKey || 'category';
+            const valKey = this.data?.valueKey || 'value';
+            chartData = {
+              category: raw.map((item: any) => item[catKey]),
+              value: raw.map((item: any) => item[valKey]),
+            };
+          } else {
+            chartData = raw;
+          }
           const isEmpty = !chartData || (Array.isArray(chartData) && chartData.length === 0);
 
           if (isEmpty) {

@@ -126,7 +126,7 @@ export class StackedHorizontalBarChartComponent
       const initialFilters = this.globalFilterService.getCurrentFilters();
       this.loadAndRenderChart(initialFilters).pipe(takeUntil(this.unSubscribe$)).subscribe({
         next: (res: any) => {
-          const chartData = res?.data || res;
+          const chartData = this.extractChartData(res);
           if (chartData) this.initChart(chartData);
         },
         error: () => { /* ignore */ }
@@ -179,12 +179,28 @@ export class StackedHorizontalBarChartComponent
     return `${this.visibleHeight}px`;
   }
 
+  /**
+   * Extract chart data using dataKey from widget config (new platform structure),
+   * then fall back to legacy formats.
+   */
+  protected extractChartData(res: any): any {
+    const dataKey = this._data?.dataKey || this.data?.dataKey;
+    // New platform: unwrapped response has { [dataKey]: [...] }
+    if (dataKey && res?.[dataKey] !== undefined) {
+      return res;
+    }
+    // Legacy: res.data or direct res
+    if (res?.data) return res.data;
+    return res;
+  }
+
   initChart(data: any): void {
 
     if (!data) return;
     let barArray: any[] | undefined;
     try {
-      barArray = data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
+      const dk = this._data?.dataKey || this.data?.dataKey;
+      barArray = (dk && Array.isArray(data?.[dk])) ? data[dk] : data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
     } catch (e) {
       barArray = undefined;
     }
@@ -674,13 +690,9 @@ export class StackedHorizontalBarChartComponent
 
     // Reset if empty selection
     if (filters.selectedLegends?.length === 0 && filters.selectedIndices?.length === 0) {
-      if (this.selectedCategories.length > 0) {
-        this.highlightCategories(this.selectedCategories);
-      } else if (this.selectedLegends.length > 0) {
-        this.highlightSeriesByNames(this.selectedLegends);
-      } else {
-        this.resetHighlight();
-      }
+      this.selectedCategories = [];
+      this.selectedLegends = [];
+      this.resetHighlight();
       return;
     }
 
