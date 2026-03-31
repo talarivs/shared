@@ -1,0 +1,103 @@
+.gantt-card {
+  height: auto;
+}
+
+.gantt-card .card-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.title-block h4 {
+  margin: 0;
+  color: #0f172a;
+}
+
+.timeline-range {
+  margin: 4px 0 0;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
+  color: #64748b;
+}
+
+.timeline-divider {
+  padding: 0 6px;
+}
+
+.timeline-mode {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #e8f1fb;
+  color: #0f4c81;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chart-shell {
+  width: 100%;
+}
+
+.chart-host {
+  width: 100%;
+  min-height: 320px;
+}
+
+.gantt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.gantt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
+  cursor: pointer;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.gantt-legend-item:hover {
+  transform: translateY(-1px);
+}
+
+.gantt-legend-item.inactive {
+  opacity: 0.35;
+}
+
+.gantt-legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.gantt-legend-label {
+  white-space: nowrap;
+}
+
+.chart-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 24px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+  color: #64748b;
+  text-align: center;
+}
+
+.hidden {
+  display: none;
+}
