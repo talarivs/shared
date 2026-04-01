@@ -58,9 +58,12 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
         if (!res) return;
         const dataKey = this.data?.dataKey;
         const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+        const catKey = this.data?.categoryKey || 'category';
+        if (Array.isArray(raw)) {
+          this.wrapper.setSourceData(raw, catKey);
+        }
         let chartData: any;
         if (Array.isArray(raw)) {
-          const catKey = this.data?.categoryKey || 'category';
           const valKey = this.data?.valueKey || 'value';
           chartData = {
             category: raw.map((item: any) => item[catKey]),

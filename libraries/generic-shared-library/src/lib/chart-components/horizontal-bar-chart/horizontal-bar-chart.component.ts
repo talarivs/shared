@@ -70,6 +70,9 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
           if (!res) return;
           const dataKey = this.data?.dataKey;
           const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+          if (Array.isArray(raw)) {
+            this.wrapper.setSourceData(raw, this.data?.categoryKey || 'category');
+          }
           let chartData: any;
           if (Array.isArray(raw)) {
             const catKey = this.data?.categoryKey || 'category';
