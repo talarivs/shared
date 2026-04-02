@@ -754,14 +754,28 @@ export class ChartWrapperInstance {
     );
 
     // Silently update filter state so the API call carries the labelKey param
-    const labelKey = this.data?.labelKey || this.data?.filterKey;
-    if (labelKey) {
+    // When labelKey is NOT set, filterKey takes over and extracts actual field values from raw data
+    const labelKey = this.data?.labelKey;
+    const filterKey = this.data?.filterKey;
+    const primaryKey = labelKey || filterKey;
+    if (primaryKey) {
       if (categories.length > 0) {
+        let values: any[] = categories;
+        // Only extract from sourceDataMap when labelKey is not explicitly set (filterKey is fallback)
+        if (!labelKey && filterKey) {
+          values = categories.map(cat => {
+            const rawData = this.sourceDataMap.get(cat);
+            if (rawData && typeof rawData === 'object' && filterKey in rawData) {
+              return rawData[filterKey];
+            }
+            return cat;
+          });
+        }
         this.globalFilterService.updateFilterSelection(
-          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+          primaryKey, values, false, this.data.widgetId, false, listenerConfig,
         );
       } else {
-        this.globalFilterService.deleteKey(labelKey, false);
+        this.globalFilterService.deleteKey(primaryKey, false);
       }
     }
 
@@ -853,7 +867,9 @@ export class ChartWrapperInstance {
   private updateFilterWithLegendKey(names: string[]): void {
     try {
       const legendListener = this.data?.legendListener || this.data?.legendListner;
-      const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
+      const filterKey = this.data?.filterKey;
+      const legendFilterKey = legendKey || filterKey;
       const cloned = legendListener
         ? {
             ...this.data,
@@ -861,7 +877,10 @@ export class ChartWrapperInstance {
             ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
           }
         : this.data;
-      const rawData = names.length === 1 ? this.sourceDataMap.get(names[0]) : undefined;
+      // When legendKey is NOT set and filterKey is used, pass rawData for value extraction
+      const rawData = (!legendKey && filterKey && names.length === 1)
+        ? this.sourceDataMap.get(names[0])
+        : (names.length === 1 ? this.sourceDataMap.get(names[0]) : undefined);
       this.chartFilterHandler.updateFilterSelection(
         cloned,
         names.length === 0 ? [] : names.length === 1 ? names[0] : names,
