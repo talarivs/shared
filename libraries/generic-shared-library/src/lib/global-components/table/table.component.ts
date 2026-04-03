@@ -9,6 +9,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PaginatorComponent } from '../paginator/paginator.component';
 import { PageEvent } from '@angular/material/paginator';
 import { CustomPayloadService } from '../../../../../../../../projects/my-app/src/app/shared/dashboard-payload-services/custom-payload.service';
+import {
+  isFrozenColumn as _isFrozenColumn,
+  isLastFrozenColumn as _isLastFrozenColumn,
+  getFrozenColumnLeft as _getFrozenColumnLeft,
+} from '../../utils/table-freeze.utils';
 
 @Component({
   selector: 'app-table',
@@ -20,6 +25,8 @@ import { CustomPayloadService } from '../../../../../../../../projects/my-app/sr
 export class TableComponent implements AfterViewInit {
   @Input() data!: any;
   displayedColumns: string[] = [];
+  columnWidths: { [col: string]: number } = {};
+  protected readonly DEFAULT_COL_WIDTH: number = 120;
   filter: any;
   isLoading = true;
   columnLabels: { [key: string]: string } = {};
@@ -40,6 +47,29 @@ export class TableComponent implements AfterViewInit {
   private pageIndex: number = 0;
 
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
+
+  // ─── Freeze Row / Column (delegated to shared utility) ─────────────────────
+
+  isFrozenColumn(column: string): boolean {
+    return _isFrozenColumn(this.data, this.displayedColumns, column);
+  }
+
+  isLastFrozenColumn(column: string): boolean {
+    return _isLastFrozenColumn(this.data, this.displayedColumns, column);
+  }
+
+  getFrozenColumnLeft(column: string): number | null {
+    return _getFrozenColumnLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, column);
+  }
+
+  protected initColumnWidths(): void {
+    const configured: { [key: string]: number } = this.data?.columnWidths || {};
+    for (const col of this.displayedColumns || []) {
+      if (this.columnWidths[col] === undefined) {
+        this.columnWidths[col] = configured[col] ?? this.DEFAULT_COL_WIDTH;
+      }
+    }
+  }
 
   constructor(
     private configService: CustomPayloadService,
@@ -79,6 +109,8 @@ export class TableComponent implements AfterViewInit {
           this.columnLabels = Object.fromEntries(
             this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
           );
+
+          this.initColumnWidths();
 
           // Initialize pagination
           // this.pageIndex = 0;

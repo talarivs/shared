@@ -208,3 +208,26 @@
 .error-link:hover {
   color: #d32f2f;
 }
+
+// ─── Freeze Row / Column ────────────────────────────────────────────────────
+@import '../../styles/table-freeze';
+@include table-freeze-base;
+
+// Frozen body cells need opaque background
+.custom-table td.frozen-col {
+  background-color: #fff;
+}
+
+.custom-table tr:hover td.frozen-col {
+  background-color: #f6f8fa;
+}
+
+// Frozen header cells — highest z-index
+.table-header th.frozen-col {
+  z-index: 3 !important;
+}
+
+// Visual separator on last frozen column
+.frozen-col-last {
+  border-right: 2px solid #d0d0d0 !important;
+}

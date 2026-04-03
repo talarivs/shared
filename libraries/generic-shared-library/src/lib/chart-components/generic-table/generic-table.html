@@ -29,6 +29,8 @@
             [class.single-quarter-year-header]="isSingleQuarterYearGroup(group)"
             [class.clickable-header]="!!group.label && !isQuarterlyIdentifierGroup(group)"
             [class.quarterly-static-group]="isQuarterlyIdentifierGroup(group)"
+            [class.frozen-col]="isFrozenGroup(group)"
+            [style.left.px]="getFrozenGroupLeft(group)"
             (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">{{ group.label
             }}</th>
         </tr>
@@ -41,8 +43,13 @@
         <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
           <th class="tableheader" mat-header-cell *matHeaderCellDef
             [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"
-            [class.selected-header]="isColumnHeaderSelected(column)" [style.width.px]="columnWidths[column]"
+            [class.selected-header]="isColumnHeaderSelected(column)"
+            [class.frozen-col]="isFrozenColumn(column)"
+            [class.frozen-col-last]="isLastFrozenColumn(column)"
+            [class.no-freeze-row]="data?.freezeRow === false"
+            [style.width.px]="columnWidths[column]"
             [style.min-width.px]="columnWidths[column]"
+            [style.left.px]="getFrozenColumnLeft(column)"
             (mousedown)="onHeaderMouseDown($event, column)"
             (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)">
             <span class="header-label">{{ columnLabels[column] }}</span>
@@ -51,7 +58,10 @@
             </div>
           </th>
           <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
+            [class.frozen-col]="isFrozenColumn(column)"
+            [class.frozen-col-last]="isLastFrozenColumn(column)"
             [style.width.px]="columnWidths[column]" [style.min-width.px]="columnWidths[column]"
+            [style.left.px]="getFrozenColumnLeft(column)"
             [class.selected-cell]="isCellSelected(row, column)"
             [class.highlighted-column]="isColumnHighlighted(column)">
             {{ row[column] }}

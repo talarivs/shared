@@ -79,7 +79,10 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
 
     if (dataKey && chartData[dataKey] && Array.isArray(chartData[dataKey])) {
       const flatData = chartData[dataKey];
-      categories = Array.from(new Set(flatData.map((d: any) => `${d.quarter} ${d.year}`)));
+      // Add combined category key so sourceDataMap can find items by x-axis label (e.g., "Q4 2023")
+      flatData.forEach((d: any) => d._category = `${d.quarter} ${d.year}`);
+      this.wrapper.setSourceData(flatData, '_category', this.data?.seriesKey || 'series');
+      categories = Array.from(new Set(flatData.map((d: any) => d._category)));
       const uniqueSeriesNames = Array.from(new Set(flatData.map((d: any) => d[seriesKey] || 'Unknown')));
       seriesData = uniqueSeriesNames.map((name: any) => {
         const seriesPoints = categories.map((cat) => {

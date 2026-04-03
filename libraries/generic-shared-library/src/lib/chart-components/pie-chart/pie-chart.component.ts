@@ -53,6 +53,9 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
         if (!res) return;
         const dataKey = this.data?.dataKey;
         const chartData = dataKey ? res?.[dataKey] : (res?.data || res);
+        if (Array.isArray(chartData)) {
+          this.wrapper.setSourceData(chartData, this.data?.categoryKey || 'name');
+        }
         this.renderChart(chartData);
         this.addResizeListener();
       },

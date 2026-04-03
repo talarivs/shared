@@ -233,7 +233,7 @@ export class ChartFilterHandlerService {
    * 2. Extracts listener config (supporting typo).
    * 3. Calls GlobalFilterService to update filter state.
    */
-  updateFilterSelection(data: any, name: string | any | any[]): void {
+  updateFilterSelection(data: any, name: string | any | any[], clickedRawData?: any): void {
 
     console.log("lclick 22 inside updateFilterSelection chart-filter-handler", data, name);
 
@@ -295,6 +295,54 @@ export class ChartFilterHandlerService {
     }
     console.log("lclick 25 inside updateFilterSelection chart-filter-handler allSelected is ", allSelected);
 
+    // Compute per-listener extra params from filterKeyMap (or listenerFilterKeys) config.
+    // Maps specific listener widgetIds to ADDITIONAL filter keys they should receive.
+    // e.g. "filterKeyMap": { "widget-bar": ["abo_group_name_c", "region"] }
+    const filterKeyMapConfig = data?.filterKeyMap || data?.listenerFilterKeys;
+    let listenerExtraParams: { [widgetId: string]: { [key: string]: any } } | undefined;
+
+    if (filterKeyMapConfig && typeof filterKeyMapConfig === 'object') {
+      const rawData = clickedRawData || (name && typeof name === 'object' && !Array.isArray(name) ? name : null);
+
+      listenerExtraParams = {};
+      for (const [targetWidgetId, config] of Object.entries(filterKeyMapConfig)) {
+        const extraParams: { [key: string]: any } = {};
+
+        if (Array.isArray(config)) {
+          // Array format: extra key names match data field names
+          for (const extraKey of config as string[]) {
+            if (filterKeys.includes(extraKey)) continue;
+            let value: any;
+            if (rawData && typeof rawData === 'object' && extraKey in rawData) {
+              value = rawData[extraKey];
+            } else {
+              value = name;
+            }
+            extraParams[extraKey] = Array.isArray(value) ? value : [value];
+          }
+        } else if (config && typeof config === 'object') {
+          // Object mapping: { filterKeyName: dataFieldName }
+          for (const [filterKey, dataField] of Object.entries(config as Record<string, string>)) {
+            if (filterKeys.includes(filterKey)) continue;
+            let value: any;
+            if (rawData && typeof rawData === 'object' && dataField in rawData) {
+              value = rawData[dataField];
+            } else {
+              value = name;
+            }
+            extraParams[filterKey] = Array.isArray(value) ? value : [value];
+          }
+        }
+
+        if (Object.keys(extraParams).length > 0) {
+          listenerExtraParams[targetWidgetId] = extraParams;
+        }
+      }
+      if (Object.keys(listenerExtraParams).length === 0) {
+        listenerExtraParams = undefined;
+      }
+    }
+
     if (allSelected) {
       console.log("lclick 26 inside updateFilterSelection chart-filter-handler allSelected is true");
       // Toggle OFF: Remove all filters
@@ -327,6 +375,7 @@ export class ChartFilterHandlerService {
           data.widgetId,
           isLast,
           listener,
+          isLast ? listenerExtraParams : undefined,
         );
       });
     }

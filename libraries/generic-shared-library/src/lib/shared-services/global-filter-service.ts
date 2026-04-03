@@ -61,6 +61,7 @@ export class GlobalFilterService {
     widgetId?: string,
     emit: boolean = true,
     filterListener?: string | string[],
+    listenerExtraParams?: { [widgetId: string]: { [key: string]: any } },
   ): void {
 
     console.log("lclick 30 inside updateFilterSelection", keyOrKeys, values, isQueryParam, widgetId, emit, filterListener);
@@ -95,6 +96,7 @@ export class GlobalFilterService {
         widgetId: this.widgetId,
         changedFilterKey: keys.length === 1 ? keys[0] : keys,
         filterListener,
+        ...(listenerExtraParams ? { listenerExtraParams } : {}),
       };
       // console.log('[GlobalFilterService] Emitting filter data:', filterData);
       console.log('lclick 35 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);

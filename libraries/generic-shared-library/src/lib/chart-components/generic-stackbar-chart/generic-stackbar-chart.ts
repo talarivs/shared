@@ -152,6 +152,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     if (dataKey && chartData[dataKey] && Array.isArray(chartData[dataKey])) {
       const flatData = chartData[dataKey];
+      this.wrapper.setSourceData(flatData, categoryFields[0], this.data?.seriesKey || 'series');
       categories = Array.from(new Set(flatData.map((d: any) => buildCategoryString(d))));
       const uniqueSeriesNames = Array.from(new Set(flatData.map((d: any) => d[seriesKey] || 'Unknown')));
 

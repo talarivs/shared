@@ -116,6 +116,8 @@ export class ChartWrapperInstance {
   private selectedYAxisValue: { axisIndex: number; value: number } | null = null;
   private selectedYAxisValues: { axisIndex: number; value: number }[] = [];
   private isInternalLegendChange = false;
+  /** Stores original API data items keyed by category value, for filterKeyMap field extraction. */
+  private sourceDataMap = new Map<string, any>();
   private filterSub?: Subscription;
   private data: any = null;
   private callbacks: ChartWrapperCallbacks | null = null;
@@ -175,6 +177,7 @@ export class ChartWrapperInstance {
     this.currentlySelectedIndices = [];
     this.selectedYAxisValue = null;
     this.selectedYAxisValues = [];
+    this.sourceDataMap.clear();
   }
 
   /**
@@ -182,6 +185,24 @@ export class ChartWrapperInstance {
    */
   updateData(data: any): void {
     this.data = data;
+  }
+
+  /**
+   * Store original API data items so filterKeyMap can extract field-specific values at click time.
+   * Call this after loading chart data.
+   * Accepts multiple keys to index by (e.g., categoryKey + seriesKey).
+   */
+  setSourceData(data: any[], ...keys: string[]): void {
+    this.sourceDataMap.clear();
+    if (!data || !keys.length) return;
+    for (const item of data) {
+      for (const k of keys) {
+        const val = String(item?.[k] ?? '');
+        if (val && !this.sourceDataMap.has(val)) {
+          this.sourceDataMap.set(val, item);
+        }
+      }
+    }
   }
 
   // ========================
@@ -223,7 +244,17 @@ export class ChartWrapperInstance {
         this.handleExternalLegendSync(filters);
         // For category filters, also trigger data reload
         if (filters.isCategoryFilter) {
-          this.callbacks.onReload(filters);
+          let filtersForReload = filters;
+          if (filters?.listenerExtraParams?.[this.data.widgetId]) {
+            filtersForReload = {
+              ...filters,
+              requestParams: {
+                ...filters.requestParams,
+                ...filters.listenerExtraParams[this.data.widgetId],
+              },
+            };
+          }
+          this.callbacks.onReload(filtersForReload);
         }
         return;
       }
@@ -238,7 +269,17 @@ export class ChartWrapperInstance {
         }
       }
 
-      this.callbacks.onReload(filters);
+      let filtersToUse = filters;
+      if (filters?.listenerExtraParams?.[this.data.widgetId]) {
+        filtersToUse = {
+          ...filters,
+          requestParams: {
+            ...filters.requestParams,
+            ...filters.listenerExtraParams[this.data.widgetId],
+          },
+        };
+      }
+      this.callbacks.onReload(filtersToUse);
     });
   }
 
@@ -302,7 +343,8 @@ export class ChartWrapperInstance {
         // Series click when legendClick is enabled — treat as legend selection
         this.handleSeriesAsLegendClick(params);
       } else {
-        this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+        const rawItem = this.sourceDataMap.get(String(params.name)) || params.data;
+        this.chartFilterHandler.updateFilterSelection(this.data, params.name, rawItem);
       }
     }
   }
@@ -312,7 +354,8 @@ export class ChartWrapperInstance {
     if (this.data?.enableLabelClick || this.data?.enableLegendClick) {
       this.handleSliceClick(params.name);
     } else {
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
+      const rawItem = this.sourceDataMap.get(String(params.name)) || params.data;
+      this.chartFilterHandler.updateFilterSelection(this.data, params.name, rawItem);
     }
   }
 
@@ -711,14 +754,75 @@ export class ChartWrapperInstance {
     );
 
     // Silently update filter state so the API call carries the labelKey param
-    const labelKey = this.data?.labelKey || this.data?.filterKey;
-    if (labelKey) {
+    // When labelKey is NOT set, filterKey takes over and extracts actual field values from raw data
+    const labelKey = this.data?.labelKey;
+    const filterKey = this.data?.filterKey;
+    const primaryKey = labelKey || filterKey;
+    if (primaryKey) {
       if (categories.length > 0) {
+        let values: any[] = categories;
+        // Only extract from sourceDataMap when labelKey is not explicitly set (filterKey is fallback)
+        if (!labelKey && filterKey) {
+          values = categories.map(cat => {
+            const rawData = this.sourceDataMap.get(cat);
+            if (rawData && typeof rawData === 'object' && filterKey in rawData) {
+              return rawData[filterKey];
+            }
+            return cat;
+          });
+        }
         this.globalFilterService.updateFilterSelection(
-          labelKey, categories, false, this.data.widgetId, false, listenerConfig,
+          primaryKey, values, false, this.data.widgetId, false, listenerConfig,
         );
       } else {
-        this.globalFilterService.deleteKey(labelKey, false);
+        this.globalFilterService.deleteKey(primaryKey, false);
+      }
+    }
+
+    // Compute per-listener extra params from filterKeyMap / listenerFilterKeys config.
+    // Array format: ["key1","key2"] — extra keys get value from sourceDataMap or fallback to category name
+    // Object format: { "filterKey": "dataField" } — maps filter key → data field name
+    const filterKeyMapConfig = this.data?.filterKeyMap || this.data?.listenerFilterKeys;
+    let listenerExtraParams: { [wId: string]: { [key: string]: any } } | undefined;
+    if (filterKeyMapConfig && typeof filterKeyMapConfig === 'object' && categories.length > 0) {
+      listenerExtraParams = {};
+      for (const [targetWidgetId, config] of Object.entries(filterKeyMapConfig)) {
+        const extraParams: { [key: string]: any } = {};
+
+        if (Array.isArray(config)) {
+          for (const extraKey of config as string[]) {
+            const values: any[] = [];
+            for (const cat of categories) {
+              const rawData = this.sourceDataMap.get(cat);
+              if (rawData && typeof rawData === 'object' && extraKey in rawData) {
+                values.push(rawData[extraKey]);
+              } else {
+                values.push(cat);
+              }
+            }
+            extraParams[extraKey] = values;
+          }
+        } else if (config && typeof config === 'object') {
+          for (const [filterKey, dataField] of Object.entries(config)) {
+            const values: any[] = [];
+            for (const cat of categories) {
+              const rawData = this.sourceDataMap.get(cat);
+              if (rawData && typeof rawData === 'object' && (dataField as string) in rawData) {
+                values.push(rawData[dataField as string]);
+              } else {
+                values.push(cat);
+              }
+            }
+            extraParams[filterKey] = values;
+          }
+        }
+
+        if (Object.keys(extraParams).length > 0) {
+          listenerExtraParams[targetWidgetId] = extraParams;
+        }
+      }
+      if (Object.keys(listenerExtraParams).length === 0) {
+        listenerExtraParams = undefined;
       }
     }
 
@@ -731,6 +835,7 @@ export class ChartWrapperInstance {
         listenerConfig,
         this.data?.labelKey || this.data?.legendKey || this.data?.filterKey,
       ),
+      ...(listenerExtraParams ? { listenerExtraParams } : {}),
     };
     (this.globalFilterService as any).filterSubject.next(filterData);
   }
@@ -762,7 +867,9 @@ export class ChartWrapperInstance {
   private updateFilterWithLegendKey(names: string[]): void {
     try {
       const legendListener = this.data?.legendListener || this.data?.legendListner;
-      const legendFilterKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey || this.data?.filterKey;
+      const legendKey = this.data?.legendKey || this.data?.legendFilterKey || this.data?.legendFilterkey;
+      const filterKey = this.data?.filterKey;
+      const legendFilterKey = legendKey || filterKey;
       const cloned = legendListener
         ? {
             ...this.data,
@@ -770,9 +877,14 @@ export class ChartWrapperInstance {
             ...(legendFilterKey ? { filterKey: legendFilterKey } : {}),
           }
         : this.data;
+      // When legendKey is NOT set and filterKey is used, pass rawData for value extraction
+      const rawData = (!legendKey && filterKey && names.length === 1)
+        ? this.sourceDataMap.get(names[0])
+        : (names.length === 1 ? this.sourceDataMap.get(names[0]) : undefined);
       this.chartFilterHandler.updateFilterSelection(
         cloned,
         names.length === 0 ? [] : names.length === 1 ? names[0] : names,
+        rawData,
       );
     } catch (e) {}
   }
