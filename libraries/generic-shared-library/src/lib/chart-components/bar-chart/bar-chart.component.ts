@@ -1,13 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
-import { Subject, Subscription, of } from 'rxjs';
-import { takeUntil, switchMap } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
-import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+import { buildSecondaryXAxisOption, buildSecondaryYAxisOption } from '../../utils/axis.utils';
 
 @Component({
   selector: 'app-bar-chart',
@@ -18,60 +18,32 @@ import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '.
 export class BarChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
-  protected currentFilters: any = {};
-  protected responsiveLayoutService = inject(ResponsiveLayoutService);
-  protected reflowSub?: Subscription;
-  protected filterSub?: Subscription;
-  protected unSubscribe$: Subject<void> = new Subject();
+  protected allCategories: string[] = [];
 
-  constructor(
-    protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService,
-    protected chartFilterHandler: ChartFilterHandlerService,
-  ) {}
+  protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
+  private configService = inject(ConfigService);
+  private globalFilterService = inject(GlobalFilterService);
+  private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    // Initial load
-    this.loadAndRenderChart()?.subscribe({
-      next: (res: any) => {
-        if (!res) return;
-        this.renderChart(res?.data);
-        this.addResizeListener();
-      },
-      error: () => {
-        this.myChart?.showLoading();
-      },
+    // Attach wrapper — handles filter subscription, click events, legend sync, etc.
+    this.wrapper.attach(this.data, {
+      onReload: (filters) => this.loadAndRenderChart(filters),
+      getChart: () => this.myChart,
+      getSeriesNames: () => [],
+      getCategories: () => this.allCategories,
     });
 
-    // Reload when filter$ emits and this chart is a target
-    this.filterSub = this.globalFilterService.filter$
-      .pipe(
-        takeUntil(this.unSubscribe$),
-        switchMap((filters: any) => {
-          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
-            return of(null);
-          }
-          return this.loadAndRenderChart(filters) || of(null);
-        }),
-      )
-      .subscribe({
-        next: (res: any) => {
-          if (!res) return;
-          this.renderChart(res?.data);
-          this.addResizeListener();
-        },
-        error: () => {
-          this.myChart?.showLoading();
-        },
-      });
+    // Initial load
+    this.loadAndRenderChart();
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
   }
 
-  protected loadAndRenderChart(filters?: any): any {
-    this.currentFilters = filters;
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -81,14 +53,65 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+    this.configService.getConfig(this.data.apiUrl, this.data, filters)?.subscribe({
+      next: (res: any) => {
+        if (!res) return;
+        const dataKey = this.data?.dataKey;
+        const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+        const catKey = this.data?.categoryKey || 'category';
+        if (Array.isArray(raw)) {
+          this.wrapper.setSourceData(raw, catKey);
+        }
+        let chartData: any;
+        if (Array.isArray(raw)) {
+          const valKey = this.data?.valueKey || 'value';
+          chartData = {
+            category: raw.map((item: any) => item[catKey]),
+            value: raw.map((item: any) => item[valKey]),
+          };
+        } else {
+          chartData = raw;
+        }
+        this.renderChart(chartData);
+        this.addResizeListener();
+      },
+      error: () => {
+        this.myChart?.showLoading();
+      },
+    });
   }
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
     if (!this.data) return;
 
+    this.allCategories = chartData?.category || [];
+
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+
+    const categories = chartData?.category || [];
+    const enableDoubleXAxis = this.data?.enableDoubleXAxis === true;
+    const enableDoubleYAxis = this.data?.enableDoubleYAxis === true;
+
+    // Build primary x-axis
+    const primaryXAxis: any = {
+      type: 'category',
+      data: categories,
+      triggerEvent: true,
+    };
+    const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
+
+    // Build primary y-axis
+    const primaryYAxis: any = {
+      type: 'value',
+      triggerEvent: true,
+      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+        : {}),
+    };
+    const secondaryY = buildSecondaryYAxisOption(this.data);
+    const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
 
     const option = {
       tooltip: {
@@ -96,16 +119,15 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
         appendToBody: true,
         ...(formatter ? { formatter } : {}),
       },
-      xAxis: {
-        type: 'category',
-        data: chartData?.category || [],
+      grid: {
+        left: '3%',
+        right: enableDoubleYAxis ? '8%' : '4%',
+        top: '5%',
+        bottom: enableDoubleXAxis ? '12%' : '3%',
+        containLabel: true,
       },
-      yAxis: {
-        type: 'value',
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
-      },
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
       series: [
         {
           type: 'bar',
@@ -115,19 +137,13 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       ],
     };
 
-    this.myChart.setOption(option);
+    this.myChart.setOption(option, true);
     setTimeout(() => {
       this.myChart.hideLoading();
     }, 1000);
 
-    this.setupChartClickEvent();
-  }
-
-  protected setupChartClickEvent(): void {
-    this.myChart.off('click');
-    this.myChart.on('click', (params: any) => {
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
-    });
+    // Let wrapper re-apply visual state and wire click/legend events
+    this.wrapper.afterRender();
   }
 
   protected addResizeListener(): void {
@@ -139,10 +155,8 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.wrapper.detach();
     this.reflowSub?.unsubscribe();
-    this.filterSub?.unsubscribe();
-    this.unSubscribe$.next();
-    this.unSubscribe$.complete();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

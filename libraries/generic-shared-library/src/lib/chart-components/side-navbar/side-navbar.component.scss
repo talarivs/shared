@@ -1,7 +1,15 @@
 .mat-toolbar-row,
 .mat-toolbar-single-row {
-  height: 40px;
 
+  height: calc(40px * var(--dvm-font-scale, 1));
+  font-size: calc(14px * var(--dvm-font-scale, 1));
+
+
+  mat-icon, .mat-icon {
+    font-size: calc(24px * var(--dvm-font-scale, 1)) !important;
+    width: calc(24px * var(--dvm-font-scale, 1)) !important;
+    height: calc(24px * var(--dvm-font-scale, 1)) !important;
+  }
 }
 
 .custom-toolbar-shadow {
@@ -61,12 +69,12 @@ button {
 
   .child-menu {
     padding-left: 30px !important;
-    min-height: 40px;
+    min-height: calc(40px * var(--dvm-font-scale, 1));
 
     .child-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
+      font-size: calc(18px * var(--dvm-font-scale, 1));
+      width: calc(18px * var(--dvm-font-scale, 1));
+      height: calc(18px * var(--dvm-font-scale, 1));
     }
   }
 }
@@ -75,12 +83,12 @@ button {
   background-color: rgba(255, 255, 255, 0.05);
 
   .child-menu {
-    min-height: 36px;
+    min-height: calc(36px * var(--dvm-font-scale, 1));
   }
 }
 
 ::ng-deep .mat-mdc-list-item.child-menu {
-  height: 40px !important;
+  height: calc(40px * var(--dvm-font-scale, 1)) !important;
 }
 
 .menuItems.child-menu:hover {

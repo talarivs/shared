@@ -1,132 +1,200 @@
-<div class="nav-bar" style="height: 100vh; overflow: hidden;">
-  <!-- Make Top Toolbar Fixed -->
-  <mat-toolbar class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
 
-    style="background-image: linear-gradient(to right,  rgba(89, 162, 240, 0.803), #00172d); position: fixed; top: 0; left: 0; right: 0; z-index: 1001; color: white; padding: 0.5rem;">
-    
+<div class="nav-bar" style="--top-toolbar-height: calc((40px * var(--dvm-font-scale, 1)) + 16px); height: var(--dvh, 100vh); overflow: hidden;">
+
+  <!-- TOP TOOLBAR -->
+      <mat-toolbar
+      class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
+      [style.background-image]="toolbarBackgroundImage"
+      [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'"
+      style="position: fixed; top: 0; left: 0; right: 0; z-index: 1001; padding: 0.5rem; height: var(--top-toolbar-height); min-height: var(--top-toolbar-height); box-sizing: border-box;">
+
     <div class="d-flex align-items-center">
-        <img [src]="logo" alt="Logo" style="height: 30px; margin-right: 0.5rem;">
-
-        <span class="fw-bold fs-5"> {{ companyText }}</span>
+      <img [src]="logo" alt="Logo"
+           [style.height.px]="useAltSidenav ? 30 : 40"
+           [style.width.px]="useAltSidenav ? 40 : 100"
+           style="margin-right: 6px;">
+      <span class="fw-bold fs-5">{{ companyText }}</span>
     </div>
-   
+
+
     <div class="d-flex align-items-center gap-3">
-       <div style="font-weight: 500;">Welcome, {{ username }} </div>
+      <img *ngIf="!useAltSidenav" [src]="secondaryLogo" alt="Secondary Logo"
+           style="height: 60px; width: 150px; margin-right: 6px;">
+      <div [style.color]="useAltSidenav ? 'white' : 'inherit'" style="font-weight: 500;">Welcome {{ username }}</div>
 
-<button mat-icon-button style="color: white;" title="Feedback" (click)="goToFeedback()">
-        <mat-icon class="material-symbols-outlined">feedback</mat-icon>
-      </button>
-      
-      <button mat-icon-button style="color: white;" title="Notifications" (click)="showNotifications()">
-        <mat-icon class="material-symbols-outlined">notifications</mat-icon>
-      </button>
-      
-        <div class="vl hidden lg:block"></div>
-
-        <button mat-icon-button style="color: white;" title="Help" (click)="goToHelp()">
-          <mat-icon class="icon-size_home">help_outline</mat-icon>
-        </button>
-
-      <button mat-icon-button (click)="logout()" title="Logout"  style="color: white;">
-
-        <!-- <div class="vl hidden lg:block mt-2"></div> -->
-      <!-- <button mat-icon-button (click)="logout()" title="Logout" class="text-black" style="color: white;"> -->
+      <button mat-icon-button (click)="logout()" title="Logout"
+              [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'">
         <mat-icon>logout</mat-icon>
       </button>
     </div>
   </mat-toolbar>
 
-
-
-  <!-- Main Layout -->
+  <!-- MAIN LAYOUT -->
   <mat-sidenav-container class="flex-1 h-full">
-    <!-- Sidebar -->
-    <mat-sidenav #sidenav [mode]="'side'" [opened]="true"
-      class="sidenav position-fixed transition-all duration-300 ease-in-out" style="top: 40px; height: calc(100vh - 40px); background-color: #000000ec;
-         box-shadow: 4px 0 10px rgba(0, 0, 0, 0.2); z-index: 1000;" [style.width.%]="isCollapsed ? 5 : 16">
-      <div class="flex items-center justify-between px-3 pt-3">
-        <button mat-icon-button (click)="toggleSidebar()" style="color: white;" class="">
+
+    <!-- SIDENAV -->
+                    <mat-sidenav
+                      [mode]="'side'"
+                      [opened]="true"
+                      class="sidenav position-fixed transition-all duration-300 ease-in-out"
+                      [style.background-color]="useAltSidenav ? '#000' : (secondaryColor2 || secondaryColor || '#97c6f9')"
+                      [style.overflow]="'hidden'"
+                      style="top: var(--top-toolbar-height);
+                        height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));
+                        box-shadow: 4px 0 10px rgba(1,12,60,0.2);
+                        z-index: 1000;"
+                      [style.width.%]="isCollapsed ? 5 : 16">
+
+      <div class="flex items-center justify-between px-3" style="padding-top: 24px; padding-bottom: 8px;">
+        <button mat-icon-button (click)="toggleSidebar()"
+          [style.color]="useAltSidenav ? 'white' : 'rgb(18,17,17)'">
           <mat-icon>menu</mat-icon>
         </button>
       </div>
-      <div>
-        <mat-nav-list>
-          <ng-container *ngFor="let item of menuItems">
-            <!-- Menu item without children -->
-            <a mat-list-item *ngIf="!hasChildren(item)"
-               class="menuItems flex items-center text-white block px-4"
-               [routerLink]="item.path"
+
+      <!-- MENU -->
+      <mat-nav-list>
+        <ng-container *ngFor="let item of menuItems">
+
+          <!-- NO CHILD -->
+          <a mat-list-item
+             *ngIf="!hasChildren(item)"
+             class="menuItems flex items-center px-4"
+             [routerLink]="item.path"
+             [ngClass]="{'active-item': isActive(item)}"
+             [ngClass]="{'justify-center': isCollapsed}"
+             [matTooltip]="item.name"
+             matTooltipPosition="right">
+
+            <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+              {{ item.icon }}
+            </mat-icon>
+
+            <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;"
+                  [ngClass]="{'hidden': isCollapsed}">
+              {{ item.name }}
+            </span>
+          </a>
+
+          <!-- WITH CHILD -->
+          <ng-container *ngIf="hasChildren(item)">
+            <a mat-list-item
+               class="menuItems flex items-center px-4"
+               (click)="toggleSubmenu(item.name, $event)"
                [ngClass]="{'justify-center': isCollapsed}"
                [matTooltip]="item.name"
-               [matTooltipPosition]="'right'">
-              <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
-              <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name }}</span>
+               matTooltipPosition="right">
+
+              <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                {{ item.icon }}
+              </mat-icon>
+
+              <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;"
+                    [ngClass]="{'hidden': isCollapsed}">
+                {{ item.name }}
+              </span>
+
+              <mat-icon *ngIf="!isCollapsed && item.name !== 'Quotes'" style="margin-left:auto;"
+                        [style.color]="useAltSidenav ? 'white' : 'black'">
+                {{ isMenuExpanded(item.name) ? 'expand_less' : 'expand_more' }}
+              </mat-icon>
             </a>
 
-            <!-- Menu item with children -->
-            <ng-container *ngIf="hasChildren(item)">
-              <a mat-list-item
-                 class="menuItems flex items-center text-white block px-4 parent-menu"
-                 [ngClass]="{'justify-center': isCollapsed}"
-                 [matTooltip]="item.name"
-                 [matTooltipPosition]="'right'"
-                 (click)="toggleSubmenu(item.name, $event)">
-                <mat-icon style="color: white;" class="pt-2" [ngClass]="{'mr-0': isCollapsed}">{{ item.icon }}</mat-icon>
-                <span style="padding-left: 20px; font-weight: 500; color: white;" [ngClass]="{'hidden': isCollapsed}">{{ item.name }}</span>
-                <mat-icon *ngIf="!isCollapsed" class="expand-icon" style="color: white; margin-left: auto;">
-                  {{ isMenuExpanded(item.name) ? 'expand_less' : 'expand_more' }}
-                </mat-icon>
-              </a>
+            <!-- CHILD LIST -->
+            <div *ngIf="isMenuExpanded(item.name) && !isCollapsed">
+              <ng-container *ngFor="let child of item.children">
 
-              <!-- Children submenu -->
-              <div class="submenu" *ngIf="isMenuExpanded(item.name) && !isCollapsed">
-                <a mat-list-item *ngFor="let child of item.children"
-                   class="menuItems child-menu flex items-center text-white block"
-                   [routerLink]="'/' + child.path"
+                <!-- Child without grandchildren -->
+                 <a mat-list-item
+                   *ngIf="!hasChildren(child)"
+                   class="menuItems child-menu px-4"
+                   [routerLink]="child.path"
+                   [ngClass]="{'active-item': isActive(child)}"
                    [matTooltip]="child.name"
-                   [matTooltipPosition]="'right'">
-                  <mat-icon style="color: white; font-size: 18px;" class="pt-2 child-icon">{{ child.icon }}</mat-icon>
-                  <span style="padding-left: 10px; font-weight: 400; color: white; font-size: 14px;">{{ child.name }}</span>
-                </a>
-              </div>
+                   matTooltipPosition="right">
 
-              <!-- Collapsed state: show children as tooltips on hover -->
-              <div class="submenu-collapsed" *ngIf="isMenuExpanded(item.name) && isCollapsed">
-                <a mat-list-item *ngFor="let child of item.children"
-                   class="menuItems child-menu flex items-center text-white justify-center"
-                   [routerLink]="'/' + child.path"
-                   [matTooltip]="child.name"
-                   [matTooltipPosition]="'right'">
-                  <mat-icon style="color: white; font-size: 16px;">{{ child.icon }}</mat-icon>
+                  <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                    {{ child.icon }}
+                  </mat-icon>
+
+                  <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;">
+                    {{ child.name }}
+                  </span>
                 </a>
-              </div>
-            </ng-container>
+
+                <!-- Child with grandchildren -->
+                <ng-container *ngIf="hasChildren(child)">
+                  <a mat-list-item
+                     class="menuItems child-menu px-4"
+                     (click)="toggleSubmenu(child.name, $event)"
+                     [matTooltip]="child.name"
+                     matTooltipPosition="right">
+
+                    <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                      {{ child.icon }}
+                    </mat-icon>
+
+                    <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;">
+                      {{ child.name }}
+                    </span>
+
+                    <mat-icon *ngIf="child.name !== 'Manage Quotes'" style="margin-left:auto;"
+                              [style.color]="useAltSidenav ? 'white' : 'black'">
+                      {{ isMenuExpanded(child.name) ? 'expand_less' : 'expand_more' }}
+                    </mat-icon>
+                  </a>
+
+                  <!-- Grandchild list -->
+                  <div *ngIf="isMenuExpanded(child.name)" class="grandchild-menu">
+                    <a mat-list-item
+                       *ngFor="let grandchild of child.children"
+                       class="menuItems grandchild-menu px-4"
+                       [routerLink]="grandchild.path"
+                       [ngClass]="{'active-item': isActive(grandchild)}"
+                       [matTooltip]="grandchild.name"
+                       matTooltipPosition="right">
+
+                      <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                        {{ grandchild.icon }}
+                      </mat-icon>
+
+                       <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:40px; font-weight:500;">
+                        {{ grandchild.name }}
+                      </span>
+                    </a>
+                  </div>
+                </ng-container>
+
+              </ng-container>
+            </div>
+
           </ng-container>
-        </mat-nav-list>
-      </div>
+
+        </ng-container>
+      </mat-nav-list>
+
+      <!-- Alternate secondary logo pinned to bottom-left when alt sidenav is enabled -->
+      <img *ngIf="useAltSidenav"
+           [src]="secondaryLogo"
+           alt="Secondary Logo"
+           [style.position]="'absolute'"
+           style="left: 2px; object-fit: contain; z-index: 1002; pointer-events: none;"
+           [style.bottom.px]="isCollapsed ? 20 : 12"
+           [style.width]="isCollapsed ? '90px' : '180px'"
+           />
+
     </mat-sidenav>
 
-    <!-- Main Content -->
-    <!-- <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
-      [style.marginLeft.%]="isCollapsed ? 5 : 16" [style.width.%]="isCollapsed ? 95 : 84"
-      style="margin-top: 40px; height: calc(100vh - 40px); overflow-y: auto;">
+    <!-- CONTENT -->
+    <mat-sidenav-content
+      class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
+      [style.marginLeft.%]="isCollapsed ? 5 : 16"
+      style="margin-top: var(--top-toolbar-height); height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));">
 
-      <div style="margin: 1.5rem;">
-        <div class="fullpage-scroll">
-          <router-outlet></router-outlet>
-        </div>
-      </div>
-    </mat-sidenav-content> -->
-
-    <mat-sidenav-content class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
-      [style.marginLeft.%]="isCollapsed ? 5 : 16" [style.width.%]="isCollapsed ? 95 : 84"
-      style="margin-top: 40px; height: calc(100vh - 40px); overflow-y: auto;">
-
-      <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height: 100%;">
-        <div class="fullpage-scroll" style="height: 100%;">
-          <router-outlet></router-outlet>
-        </div>
+      <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height:100%;">
+        <router-outlet></router-outlet>
       </div>
     </mat-sidenav-content>
+
   </mat-sidenav-container>
 </div>

@@ -196,6 +196,25 @@ export function buildLegendConfig(seriesNames: string[], config: ChartConfig): L
 // ============ GRID UTILITIES ============
 
 /**
+ * Default ECharts grid config for responsive charts.
+ * Uses percentage-based values with containLabel so the chart
+ * adapts to any container size (compact no-scroll or full-scroll).
+ * Override individual properties via the optional parameter.
+ *
+ * Usage: `grid: getDefaultChartGrid()` or `grid: getDefaultChartGrid({ bottom: '20%' })`
+ */
+export function getDefaultChartGrid(overrides?: Partial<GridConfig>): GridConfig {
+  return {
+    top: '10%',
+    left: '2%',
+    right: '4%',
+    bottom: '15%',
+    containLabel: true,
+    ...overrides,
+  };
+}
+
+/**
  * Build grid configuration based on legend position
  */
 export function buildGridConfig(
@@ -601,8 +620,14 @@ export function buildTotalLabelSeries(
  */
 export function sortSeriesByTotal(seriesData: any[], order: 'asc' | 'desc' = 'asc'): any[] {
   return [...seriesData].sort((a, b) => {
-    const sumA = a.data.reduce((sum: number, val: number) => sum + (val || 0), 0);
-    const sumB = b.data.reduce((sum: number, val: number) => sum + (val || 0), 0);
+    const sumA = a.data.reduce((sum: number, item: any) => {
+      const val = item != null && typeof item === 'object' ? (item.value ?? 0) : (item || 0);
+      return sum + val;
+    }, 0);
+    const sumB = b.data.reduce((sum: number, item: any) => {
+      const val = item != null && typeof item === 'object' ? (item.value ?? 0) : (item || 0);
+      return sum + val;
+    }, 0);
     return order === 'asc' ? sumA - sumB : sumB - sumA;
   });
 }
@@ -612,7 +637,11 @@ export function sortSeriesByTotal(seriesData: any[], order: 'asc' | 'desc' = 'as
  */
 export function calculateCategoryTotals(categories: string[], seriesData: any[]): number[] {
   return categories.map((_, catIndex) => {
-    return seriesData.reduce((sum, s) => sum + (s.data[catIndex] || 0), 0);
+    return seriesData.reduce((sum, s) => {
+      const item = s.data[catIndex];
+      const val = item != null && typeof item === 'object' ? (item.value ?? 0) : (item || 0);
+      return sum + val;
+    }, 0);
   });
 }
 
@@ -622,7 +651,8 @@ export function calculateCategoryTotals(categories: string[], seriesData: any[])
 export function convertToPercentage(seriesData: any[], totals: number[]): any[] {
   return seriesData.map((s) => ({
     ...s,
-    data: s.data.map((val: number, idx: number) => {
+    data: s.data.map((item: any, idx: number) => {
+      const val = item != null && typeof item === 'object' ? (item.value ?? 0) : (item || 0);
       const total = totals[idx];
       return total > 0 ? (val / total) * 100 : 0;
     }),

@@ -3,10 +3,12 @@ import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/cor
 import * as echarts from 'echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
-import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+import { getSeriesColor, ColorConfig } from '../../utils/color.utils';
+import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
 @Component({
   selector: 'app-stack-bar-chart',
@@ -15,29 +17,27 @@ import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '.
   styleUrl: './stack-bar-chart.component.scss',
 })
 export class StackBarChartComponent implements AfterViewInit, OnDestroy {
-  @Input() data!: any; // widget config containing widgetId, apiUrl, title, etc.
+  @Input() data!: any;
   protected myChart!: echarts.ECharts;
-  protected responsiveLayoutService = inject(ResponsiveLayoutService);
-  protected reflowSub?: Subscription;
+  protected allSeriesNames: string[] = [];
+  protected allCategories: string[] = [];
 
-  constructor(
-    protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService,
-    protected chartFilterHandler: ChartFilterHandlerService,
-  ) {
-    this.globalFilterService.filter$.subscribe((filters) => {
-      // Check if this update is targeted
-      if (this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
-        if (Object.keys(filters).length !== 0) {
-          this.loadAndRenderChart(filters);
-        }
-      }
-    });
-  }
+  protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
+  private configService = inject(ConfigService);
+  private chartFilterHandler = inject(ChartFilterHandlerService);
+  private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    // Wait for the div to render
+    this.wrapper.attach(this.data, {
+      onReload: (filters) => this.loadAndRenderChart(filters),
+      getChart: () => this.myChart,
+      getSeriesNames: () => this.allSeriesNames,
+      getCategories: () => this.allCategories,
+    });
+
     setTimeout(() => this.loadAndRenderChart(), 0);
+
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
@@ -45,10 +45,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
 
   protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
-    if (!chartDom) {
-      console.warn('Chart DOM not found:', this.data?.widgetId);
-      return;
-    }
+    if (!chartDom) return;
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom);
@@ -57,106 +54,92 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     if (this.data?.data) {
-      // Static data provided in config
       this.initChart(this.data.data);
     } else if (this.data?.apiUrl) {
-      // Fetch from API or local JSON
       this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
         next: (res) => this.initChart(res?.data || res),
         error: () => this.myChart.hideLoading(),
       });
     } else {
       this.myChart.hideLoading();
-      console.warn('No data or apiUrl provided for widget:', this.data?.widgetId);
     }
 
     this.addResizeListener();
   }
 
   protected initChart(chartData: any): void {
-    if (!chartData) {
-      console.warn('No chart data found for widget:', this.data?.widgetId);
-      return;
-    }
+    if (!chartData) return;
 
+    const config = this.data?.chartConfig || {};
     let categories: string[] = [];
     let seriesData: any[] = [];
 
-    // 1. GENERIC FLAT ARRAY FORMAT (Configurable Keys)
-    const dataKey = this.data?.dataKey; // e.g. "engineModels"
-    const seriesKey = this.data?.seriesKey; // e.g. "engineModel"
+    const dataKey = this.data?.dataKey;
+    const seriesKey = this.data?.seriesKey;
 
     if (dataKey && chartData[dataKey] && Array.isArray(chartData[dataKey])) {
       const flatData = chartData[dataKey];
-
-      // A. Extract Unique Categories (X-Axis) -> "Q4 2023"
-      // We use a Set to ensure uniqueness and sort them naturally
-      const uniqueCategories = Array.from(
-        new Set(flatData.map((d: any) => `${d.quarter} ${d.year}`)),
-      );
-      categories = uniqueCategories;
-
-      // B. Extract Unique Series Names -> "QSK 60", "CPG", etc.
-      const uniqueSeriesNames = Array.from(
-        new Set(flatData.map((d: any) => d[seriesKey] || 'Unknown')),
-      );
-
-      // C. Map Data to Series (handling potential missing points)
+      // Add combined category key so sourceDataMap can find items by x-axis label (e.g., "Q4 2023")
+      flatData.forEach((d: any) => d._category = `${d.quarter} ${d.year}`);
+      this.wrapper.setSourceData(flatData, '_category', this.data?.seriesKey || 'series');
+      categories = Array.from(new Set(flatData.map((d: any) => d._category)));
+      const uniqueSeriesNames = Array.from(new Set(flatData.map((d: any) => d[seriesKey] || 'Unknown')));
       seriesData = uniqueSeriesNames.map((name: any) => {
         const seriesPoints = categories.map((cat) => {
-          // Find point matching this series AND this category
-          const point = flatData.find(
-            (d: any) => d[seriesKey] === name && `${d.quarter} ${d.year}` === cat,
-          );
-          // Return full object if found, ensuring 'value' property exists for ECharts
+          const point = flatData.find((d: any) => d[seriesKey] === name && `${d.quarter} ${d.year}` === cat);
           return point ? { ...point, value: point.value } : 0;
         });
-
-        return {
-          name: name,
-          type: 'bar',
-          stack: 'total',
-          emphasis: { focus: 'series' },
-          data: seriesPoints,
-        };
+        return { name, type: 'bar', stack: 'total', emphasis: { focus: 'series' }, data: seriesPoints };
       });
-    }
-
-    // 2. BACKWARD COMPATIBILITY: Dictionary Format
-    else if (!chartData.category && !chartData.series) {
+    } else if (!chartData.category && !chartData.series) {
       const seriesNames = Object.keys(chartData);
       if (seriesNames.length > 0) {
         const firstSeriesData = chartData[seriesNames[0]];
         if (Array.isArray(firstSeriesData)) {
           categories = firstSeriesData.map((item: any) => `${item.quarter} ${item.year}`);
         }
-        seriesData = seriesNames.map((name) => {
-          const rawData = chartData[name];
-          return {
-            name: name,
-            type: 'bar',
-            stack: 'total',
-            emphasis: { focus: 'series' },
-            data: Array.isArray(rawData) ? rawData.map((d: any) => d.value) : [],
-          };
-        });
+        seriesData = seriesNames.map((name) => ({
+          name, type: 'bar', stack: 'total', emphasis: { focus: 'series' },
+          data: Array.isArray(chartData[name]) ? chartData[name].map((d: any) => d.value) : [],
+        }));
       }
-    }
-
-    // 3. BACKWARD COMPATIBILITY: Standard Format (category + series)
-    else if (chartData.category && chartData.series) {
+    } else if (chartData.category && chartData.series) {
       categories = chartData.category;
       seriesData = chartData.series.map((s: any) => ({
-        name: s.name,
-        type: 'bar',
-        stack: 'total',
-        emphasis: { focus: 'series' },
-        data: s.data,
+        name: s.name, type: 'bar', stack: 'total', emphasis: { focus: 'series' }, data: s.data,
       }));
     }
 
+    this.allSeriesNames = seriesData.map((s) => s.name);
+    this.allCategories = categories;
+
+    // Color consistency — use wrapper
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    const coloredSeries = seriesData.map((s, index) => {
+      let seriesColor = getSeriesColor(index, s.name, colorConfig);
+      seriesColor = this.wrapper.applyColorConsistency(s.name, seriesColor) || seriesColor;
+      return { ...s, ...(seriesColor ? { itemStyle: { color: seriesColor } } : {}) };
+    });
+
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+    const gridAdj = getDoubleAxisGridAdjustments(this.data);
+
+    const primaryXAxis: any = { type: 'category', data: categories, triggerEvent: true };
+    const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
+
+    const primaryYAxis: any = {
+      type: 'value',
+      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+        : {}),
+    };
+    const secondaryY = buildSecondaryYAxisOption(this.data);
+    const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
 
     const option = {
       tooltip: {
@@ -168,43 +151,26 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
       legend: {
         data: seriesData.map((s) => s.name),
         bottom: 0,
-        type: 'scroll', // In case of many engine models
+        type: 'scroll',
       },
       grid: {
         top: '15%',
         left: '2%',
-        right: '4%',
-        bottom: '20%',
+        right: `${4 + gridAdj.extraRight}%`,
+        bottom: `${20 + gridAdj.extraBottom}%`,
         containLabel: true,
       },
-      xAxis: { type: 'category', data: categories },
-      yAxis: {
-        type: 'value',
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
-      },
-      series: seriesData,
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
+      series: coloredSeries,
     };
 
     if (this.myChart) {
-      this.myChart.setOption(option, true); // true = not merge, basically clear old
+      this.myChart.setOption(option, true);
       this.myChart.hideLoading();
-      this.setupChartClickEvent();
+
+      this.wrapper.afterRender();
     }
-  }
-
-  protected setupChartClickEvent(): void {
-    this.myChart.off('click');
-    this.myChart.on('click', (params: any) => {
-      this.updateFilterSelection(params);
-    });
-  }
-
-  protected updateFilterSelection(params: any): void {
-    // Pass params.data (full object) if available, otherwise fallback to name
-    const dataToPass = params.data && typeof params.data === 'object' ? params.data : params.name;
-    this.chartFilterHandler.updateFilterSelection(this.data, dataToPass);
   }
 
   protected addResizeListener(): void {
@@ -216,6 +182,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.wrapper.detach();
     this.reflowSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();

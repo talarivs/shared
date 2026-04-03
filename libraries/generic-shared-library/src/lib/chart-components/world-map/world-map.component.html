@@ -1,0 +1,13 @@
+<div class="world-map-wrapper">
+  <h4 class="world-map-title" *ngIf="data?.title">{{data.title}}</h4>
+
+  <div class="world-map-inner">
+    @if(data?.customPayload?.filter) {
+    <div class="world-map-sidebar">
+      <app-global-filter [config]="data.customPayload.filter"></app-global-filter>
+    </div>
+    }
+
+    <div id="{{data.widgetId}}" class="world-map-container"></div>
+  </div>
+</div>

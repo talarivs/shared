@@ -1,0 +1,26 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.card {
+  height: 100%;
+}
+
+.mbar-header {
+  margin-top: 0;
+  min-height: calc(30px * var(--dvm-font-scale, 1));
+  border-bottom: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12px * var(--dvm-font-scale, 1));
+  flex-wrap: wrap;
+}
+
+.meta-info {
+  display: flex;
+  gap: calc(10px * var(--dvm-font-scale, 1));
+  font-size: calc(11px * var(--dvm-font-scale, 1));
+  color: #4b5563;
+}

@@ -6,3 +6,4 @@
 export * from './lib/my-shared-lib.service';
 export * from './lib/my-shared-lib.component';
 export * from './lib/shared-services/environment-config.token';
+export * from './lib/shared-services/chart-wrapper.service';

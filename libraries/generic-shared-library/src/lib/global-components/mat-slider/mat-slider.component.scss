@@ -3,7 +3,7 @@
 }
 
 .slider-label {
-  font-size: 16px;
+  font-size: calc(0.95rem * var(--dvm-font-scale, 1));
   font-weight: 600;
 }
 .input-group {
@@ -22,7 +22,7 @@
 }
 
 mat-error {
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   color: #f44336; // Material red for errors
   // display: block;
   margin: 0;
@@ -37,7 +37,7 @@ mat-error {
 
 ::ng-deep .slider-inputs input.mat-input-element {
   padding: 2px 6px !important;
-  font-size: 14px;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
 }
 
 

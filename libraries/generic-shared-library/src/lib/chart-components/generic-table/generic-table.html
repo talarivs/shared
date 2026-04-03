@@ -1,4 +1,4 @@
-<div class="legend-container" *ngIf="!!dataSource?.length && data?.showLegend">
+<div class="legend-container" *ngIf="!!dataSource.length && data?.showLegend">
   <div class="legend-item" (click)="filterByLegend('impact drivers')"
     [class.active]="activeLegend?.toLowerCase() === 'impact drivers'">
     <div class="legend-color-box" style="background-color: #DCEAF7;"></div>
@@ -15,37 +15,70 @@
     <mat-spinner diameter="40"></mat-spinner>
   </div>
 
-  <div class="table-container" *ngIf="!!dataSource?.length">
-    <!-- Grouped header row (year headers) - clickable for filtering -->
-    <div class="grouped-header-row" *ngIf="hasGroupedHeaders">
-      <ng-container *ngFor="let group of headerGroups">
-        <span class="grouped-header-cell" [style.flex]="group.colspan"
-          [class.selected-header]="isGroupHeaderSelected(group.label)" [class.clickable-header]="!!group.label"
-          (click)="onGroupHeaderClick(group, $event)">{{ group.label }}</span>
-      </ng-container>
-    </div>
+  <div class="table-scroll-container" *ngIf="!!dataSource.length">
+    <div class="table-content-wrapper">
+      <!-- Grouped header row (year headers) - uses real table for pixel-perfect alignment -->
+      <table class="grouped-header-table" *ngIf="hasGroupedHeaders">
+        <colgroup>
+          <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]">
+        </colgroup>
+        <tr>
+          <th *ngFor="let group of headerGroups" class="grouped-header-cell"
+            [attr.colspan]="group.columns.length || 1"
+            [class.selected-header]="isGroupHeaderSelected(group.label)"
+            [class.single-quarter-year-header]="isSingleQuarterYearGroup(group)"
+            [class.clickable-header]="!!group.label && !isQuarterlyIdentifierGroup(group)"
+            [class.quarterly-static-group]="isQuarterlyIdentifierGroup(group)"
+            [class.frozen-col]="isFrozenGroup(group)"
+            [style.left.px]="getFrozenGroupLeft(group)"
+            (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">{{ group.label
+            }}</th>
+        </tr>
+      </table>
 
-    <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table">
-      <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
-        <th class="tableheader clickable-header" mat-header-cell *matHeaderCellDef
-          [class.selected-header]="isColumnHeaderSelected(column)" (click)="onColumnHeaderClick(column, $event)"> {{
-          columnLabels[column] }} </th>
-        <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
-          [class.selected-cell]="isCellSelected(row, column)" [class.highlighted-column]="isColumnHighlighted(column)">
-          {{ row[column] }}
-        </td>
-      </ng-container>
+      <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table">
+        <colgroup>
+          <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]">
+        </colgroup>
+        <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
+          <th class="tableheader" mat-header-cell *matHeaderCellDef
+            [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"
+            [class.selected-header]="isColumnHeaderSelected(column)"
+            [class.frozen-col]="isFrozenColumn(column)"
+            [class.frozen-col-last]="isLastFrozenColumn(column)"
+            [class.no-freeze-row]="data?.freezeRow === false"
+            [style.width.px]="columnWidths[column]"
+            [style.min-width.px]="columnWidths[column]"
+            [style.left.px]="getFrozenColumnLeft(column)"
+            (mousedown)="onHeaderMouseDown($event, column)"
+            (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)">
+            <span class="header-label">{{ columnLabels[column] }}</span>
+            <!-- Resize handle -->
+            <div class="resize-handle" (mousedown)="onResizeStart($event, column)" (click)="$event.stopPropagation()">
+            </div>
+          </th>
+          <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
+            [class.frozen-col]="isFrozenColumn(column)"
+            [class.frozen-col-last]="isLastFrozenColumn(column)"
+            [style.width.px]="columnWidths[column]" [style.min-width.px]="columnWidths[column]"
+            [style.left.px]="getFrozenColumnLeft(column)"
+            [class.selected-cell]="isCellSelected(row, column)"
+            [class.highlighted-column]="isColumnHighlighted(column)">
+            {{ row[column] }}
+          </td>
+        </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns; let i = index" [ngClass]="{
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns; let i = index" [ngClass]="{
             'common-background': row.option_impact_drivers?.toLowerCase() === 'impact drivers',
             'non-common-background': row.option_impact_drivers?.toLowerCase() === 'non-impact drivers',
             'even-row': i % 2 === 0,
             'odd-row': i % 2 !== 0
           }">
-      </tr>
+        </tr>
 
-    </table>
+      </table>
+    </div>
   </div>
   @if (!!data?.isPagination && !!dataSource.length ) {
   <app-paginator (pageChange)="onPageChange($event)" #paginatorComp></app-paginator>

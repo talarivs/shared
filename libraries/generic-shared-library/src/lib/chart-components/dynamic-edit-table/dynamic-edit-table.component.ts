@@ -10,7 +10,11 @@ import { Subscription } from 'rxjs';
 import { ConfirmationDialogService } from '../../shared-services/confirmation-dialog.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { SearchContainerComponent } from '../../global-components/search-container/search-container.component';
+import {
+  isFrozenColumnIndex as _isFrozenColumnIndex,
+  isLastFrozenColumnIndex as _isLastFrozenColumnIndex,
+  getFrozenColumnLeftByIndex as _getFrozenColumnLeftByIndex,
+} from '../../utils/table-freeze.utils';
 
 @Component({
   selector: 'app-dynamic-edit-table',
@@ -36,6 +40,20 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
 
   get isEditable(): boolean {
     return this.data?.isEditable && !this.isTableLocked;
+  }
+
+  // ─── Freeze Row / Column (delegated to shared utility) ─────────────────────
+
+  isFrozenColumnIndex(index: number): boolean {
+    return _isFrozenColumnIndex(this.data, index);
+  }
+
+  isLastFrozenColumnIndex(index: number): boolean {
+    return _isLastFrozenColumnIndex(this.data, index);
+  }
+
+  getFrozenColumnLeftByIndex(index: number): number | null {
+    return _getFrozenColumnLeftByIndex(this.data, index);
   }
 
   constructor(

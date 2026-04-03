@@ -2,8 +2,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-top: 29px;
-    margin-left: 55vw;
+    margin-top: 0;
+    margin-left: 0;
 }
 
 .btn {
@@ -27,12 +27,19 @@
     line-height: 32px;
 }
 
+.reset-icon-btn {
+    width: 32px;
+    height: 32px;
+    line-height: 32px;
+}
+
+.button-wrap.icon-only .reset-icon-btn,
 .button-wrap.icon-only .insight-icon-btn {
-    margin-top: -123px;
+    margin-top: 0;
 }
 
 .button-wrap.icon-only {
-    margin-top: 29px;
+    margin-top: 0;
 }
 
 ::ng-deep .insight-tooltip-panel {
@@ -53,5 +60,5 @@
     text-align: left;
     padding: 14px 16px !important;
     line-height: 1.5;
-    font-size: 12px;
+    font-size: calc(12px * var(--dvm-font-scale, 1));
 }

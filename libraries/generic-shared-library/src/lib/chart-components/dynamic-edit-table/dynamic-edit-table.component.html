@@ -17,12 +17,19 @@
           <table class="custom-table">
             <thead class="table-header">
               <tr>
-                <th *ngFor="let col of table.columns">{{ col }}</th>
+                <th *ngFor="let col of table.columns; let colIdx = index"
+                    [class.frozen-col]="isFrozenColumnIndex(colIdx)"
+                    [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
+                    [class.no-freeze-row]="data?.freezeRow === false"
+                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)">{{ col }}</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let row of table.tableData">
-                <td *ngFor="let col of table.columns">
+                <td *ngFor="let col of table.columns; let colIdx = index"
+                    [class.frozen-col]="isFrozenColumnIndex(colIdx)"
+                    [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
+                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)">
                   <ng-container *ngIf="isEditable && !table.isError; else viewMode">
                     <input
                       type="text"

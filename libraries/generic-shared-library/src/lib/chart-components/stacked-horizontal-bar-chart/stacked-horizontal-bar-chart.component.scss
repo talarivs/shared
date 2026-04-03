@@ -1,0 +1,31 @@
+.scrollbar-track {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(12px * var(--dvm-font-scale, 1));
+  background: #f5f5f5;
+  border-left: 1px solid #e0e0e0;
+  z-index: 15;
+  cursor: default;
+}
+
+.scrollbar-thumb {
+  position: absolute;
+  right: calc(2px * var(--dvm-font-scale, 1));
+  width: calc(8px * var(--dvm-font-scale, 1));
+  background: linear-gradient(to right, #bbb, #d0d0d0);
+  border-radius: calc(4px * var(--dvm-font-scale, 1));
+  cursor: grab;
+  box-shadow: 0 0 1px rgba(0, 0, 0, 0.2);
+  opacity: 0.7;
+  transition: opacity 0.2s ease;
+
+  &:hover {
+    opacity: 1;
+  }
+
+  &:active {
+    cursor: grabbing;
+    opacity: 1;
+  }
+}

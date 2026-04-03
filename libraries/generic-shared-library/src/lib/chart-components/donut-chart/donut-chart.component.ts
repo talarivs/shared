@@ -11,10 +11,9 @@ import {
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
-import { GlobalFilterService } from '../../shared-services/global-filter-service';
-import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
+import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
-import { Subject, Subscription, takeUntil } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 interface DonutSegment {
@@ -45,39 +44,34 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private reflowSub?: Subscription;
+  private configService = inject(ConfigService);
 
-  protected unSubscribe$ = new Subject<void>();
-  protected filterSub!: Subscription;
-  protected selectedSegment: string | null = null;
   protected originalSeriesData: any[] = [];
+  protected allSliceNames: string[] = [];
 
-  constructor(
-    private configService: ConfigService,
-    private globalFilterService: GlobalFilterService,
-    protected chartFilterHandler: ChartFilterHandlerService,
-  ) {}
+  // Wrapper handles: filter subscription, legend sync, broadcasting, toggle logic
+  protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
+
+  // Template-bound getter (donut-chart.component.html references currentlySelectedIndices)
+  get currentlySelectedIndices(): number[] { return this.wrapper.currentlySelectedIndices; }
 
   ngAfterViewInit(): void {
-    // Initial load
+    this.wrapper.attach(this.data, {
+      onReload: (filters) => this.loadAndRenderChart(filters),
+      getChart: () => this.myChart,
+      getSeriesNames: () => this.allSliceNames,
+      getCategories: () => [],
+      // Custom highlight: donut uses opacity-based dim on pie slices (not ECharts legend)
+      onSelectLegendsByIndices: (indices) => this.dimNonSelectedSlices(indices),
+    }, 'legend-only');
+
     this.loadAndRenderChart();
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => this.myChart?.resize());
-
-    this.filterSub = this.globalFilterService.filter$
-      .pipe(takeUntil(this.unSubscribe$))
-      .subscribe((filters) => {
-        if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
-          return;
-        }
-        this.selectedSegment = null;
-        this.loadAndRenderChart(filters);
-      });
   }
 
   ngOnDestroy(): void {
-    this.unSubscribe$.next();
-    this.unSubscribe$.complete();
-    this.filterSub?.unsubscribe();
+    this.wrapper.detach();
     this.reflowSub?.unsubscribe();
     this.myChart?.dispose();
   }
@@ -94,10 +88,12 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         let chartData: DonutSegment[] = [];
 
         if (Array.isArray(res?.bar)) {
+          this.wrapper.setSourceData(res.bar, this.data.categoryKey);
           chartData = this.transformDonutData(res.bar, this.data.categoryKey, this.data.valueKey);
         }
 
         this.chartData = chartData;
+        this.allSliceNames = chartData.map((seg) => seg.label);
         this.buildChart();
 
         setTimeout(() => this.updateArrowVisibility(), 0);
@@ -114,15 +110,8 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     valueKey: string,
   ): DonutSegment[] {
     const defaultPalette = [
-      '#5470c6',
-      '#91cc75',
-      '#fac858',
-      '#ee6666',
-      '#73c0de',
-      '#3ba272',
-      '#fc8452',
-      '#9a60b4',
-      '#ea7ccc',
+      '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de',
+      '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc',
     ];
     const colors = this.data?.colors || defaultPalette;
     const topNColors: string[] = this.data?.chartConfig?.topNColorsByStackPosition || [];
@@ -140,8 +129,6 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       color: getColor(item[categoryKey], index),
     }));
 
-    // Order the segments by value. Default to descending (largest first).
-    // Respect explicit stackOrder in JSON: 'asc' for ascending, 'desc' for descending.
     const stackOrder = (this.data?.stackOrder || 'desc').toLowerCase();
     if (stackOrder === 'asc') {
       transformedData.sort((a, b) => (a.value ?? 0) - (b.value ?? 0));
@@ -149,7 +136,6 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       transformedData.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
     }
 
-    // Re-assign colors based on final sort order so palette maps to positions
     transformedData = transformedData.map((item, idx) => ({
       ...item,
       color: getColor(item.label, idx),
@@ -168,7 +154,6 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       this.myChart = echarts.init(chartDom);
     }
 
-    // Get the number of top partitions to show with labels (default to all if not specified)
     const topN = this.data?.top || this.chartData.length;
 
     const seriesData = this.chartData.map((seg, index) => {
@@ -178,17 +163,10 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         itemStyle: { color: seg.color },
       };
 
-      // Handle labels based on top N threshold
       if (index < topN) {
-        // First N: show label
-        dataItem.label = {
-          show: true,
-        };
+        dataItem.label = { show: true };
       } else {
-        // After N: hide label by default, show on hover
-        dataItem.label = {
-          show: false,
-        };
+        dataItem.label = { show: false };
       }
 
       return dataItem;
@@ -213,18 +191,16 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         })(),
       },
       legend: {
-        show: false, // ❗ disable default legend
+        show: false,
       },
       series: [
         {
           name: this.data?.seriesName || this.data?.valueKey || '',
           type: 'pie',
-          // draw slices in clockwise direction
           clockwise: true,
-          // start from top
           startAngle: 90,
           radius: [this.data?.innerRadius || '20%', this.data?.outerRadius || '50%'],
-          center: ['50%', '50%'], // Center vertically perfectly
+          center: ['50%', '50%'],
           data: seriesData,
           emphasis: {
             itemStyle: {
@@ -232,9 +208,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
               shadowOffsetX: 0,
               shadowColor: 'rgba(0, 0, 0, 0.7)',
             },
-            label: {
-              show: true,
-            },
+            label: { show: true },
           },
         },
       ],
@@ -242,28 +216,61 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.setOption(option);
     this.originalSeriesData = JSON.parse(JSON.stringify(seriesData));
+
+    // Wrapper re-applies visual state and wires click/legend events
+    this.wrapper.afterRender();
+
     if (this.data?.filterKey) {
-      this.setupChartClickEvent();
+      // Keep custom click for chart area — wrapper handles the rest
     }
-    // Ensure chart resizes after flex layout is computed
+
     setTimeout(() => this.myChart?.resize(), 0);
   }
 
-  protected setupChartClickEvent(): void {
-    this.myChart.off('click');
-    this.myChart.on('click', (params: any) => {
-      const clickedName = params.name;
-      if (!clickedName) return;
+  // Legend item click handler (called from template)
+  onLegendItemClick(item: DonutSegment): void {
+    if (!this.data?.enableLegendClick) return;
+    // Delegate to wrapper's slice click logic (handles toggle + broadcast)
+    const seriesNames = this.allSliceNames;
+    const clickedIndex = seriesNames.indexOf(item.label);
+    if (clickedIndex === -1) return;
 
-      this.chartFilterHandler.updateFilterSelection(this.data, clickedName);
-    });
+    // Toggle using wrapper state
+    if (this.data?.isMultiSelect) {
+      const pos = this.wrapper.currentlySelectedIndices.indexOf(clickedIndex);
+      if (pos === -1) {
+        this.wrapper.currentlySelectedIndices = [...this.wrapper.currentlySelectedIndices, clickedIndex];
+      } else {
+        this.wrapper.currentlySelectedIndices = this.wrapper.currentlySelectedIndices.filter(i => i !== clickedIndex);
+      }
+    } else {
+      if (this.wrapper.currentlySelectedIndices.length === 1 && this.wrapper.currentlySelectedIndices[0] === clickedIndex) {
+        this.wrapper.currentlySelectedIndices = [];
+      } else {
+        this.wrapper.currentlySelectedIndices = [clickedIndex];
+      }
+    }
+
+    if (this.wrapper.currentlySelectedIndices.length === 0) {
+      this.wrapper.selectLegendsByIndices([]);
+      this.wrapper.broadcastLegendSync([]);
+    } else {
+      this.wrapper.selectLegendsByIndices(this.wrapper.currentlySelectedIndices);
+      this.wrapper.broadcastLegendSync(this.wrapper.currentlySelectedIndices);
+    }
   }
 
-  protected highlightSegment(name: string): void {
+  // Custom highlight: dim non-selected slices (used by wrapper via onSelectLegendsByIndices)
+  protected dimNonSelectedSlices(selectedIndices: number[]): void {
     if (!this.originalSeriesData.length) return;
-    const updated = this.originalSeriesData.map((item: any) => ({
+    if (selectedIndices.length === 0) {
+      this.resetHighlight();
+      return;
+    }
+
+    const updated = this.originalSeriesData.map((item: any, idx: number) => ({
       ...item,
-      itemStyle: { ...item.itemStyle, opacity: item.name === name ? 1 : 0.3 },
+      itemStyle: { ...item.itemStyle, opacity: selectedIndices.includes(idx) ? 1 : 0.3 },
     }));
     this.myChart.setOption({ series: [{ data: updated }] });
   }
@@ -277,14 +284,13 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: [{ data: reset }] });
   }
 
-  // 🔹 LEGEND PAGINATION
+  // LEGEND PAGINATION
 
   scrollLegend(direction: 'left' | 'right'): void {
     const element = this.legendContainerRef?.nativeElement;
     if (!element) return;
 
     const scrollAmount = element.clientWidth * 0.8;
-
     element.scrollBy({
       left: direction === 'right' ? scrollAmount : -scrollAmount,
       behavior: 'smooth',
@@ -293,9 +299,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
   updateArrowVisibility(): void {
     if (!this.legendContainerRef) return;
-
     const element = this.legendContainerRef.nativeElement;
-
     this.showLeftArrow = element.scrollLeft > 0;
     this.showRightArrow = element.scrollWidth - element.scrollLeft - element.clientWidth > 1;
   }

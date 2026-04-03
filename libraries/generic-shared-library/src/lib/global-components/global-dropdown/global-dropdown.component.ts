@@ -51,7 +51,6 @@ import { MatIcon } from '@angular/material/icon';
     FormsModule,
     NgOptionTemplateDirective,
     NgSelectModule,
-    MatIcon,
   ],
   providers: [
     {
@@ -137,10 +136,15 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data.key;
+      // Pass filterListener if available
+      const filterListener = this.data?.filterListener || null;
       this.globalFilterService.updateFilterSelection(
         this.data.key,
         valueToEmit,
         this.data?.isQueryParam,
+        undefined,
+        true,
+        filterListener,
       );
     }
 
@@ -160,10 +164,15 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data?.key;
+      // Pass filterListener if available in data.filterListener or parent config
+      const filterListener = this.data?.filterListener || null;
       this.globalFilterService.updateFilterSelection(
         this.data?.key,
         valueToEmit,
         this.data?.isQueryParam,
+        undefined,
+        true,
+        filterListener,
       );
     }
 
@@ -182,10 +191,15 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
 
         if (this.data?.key) {
           this.globalFilterService.activeFilter = this.data?.key;
+          // Pass filterListener if available
+          const filterListener = this.data?.filterListener || null;
           this.globalFilterService.updateFilterSelection(
             this.data.key,
             valueToEmit,
             this.data?.isQueryParam,
+            undefined,
+            true,
+            filterListener,
           );
         }
 

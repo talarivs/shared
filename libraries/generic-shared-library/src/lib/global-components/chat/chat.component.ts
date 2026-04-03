@@ -19,6 +19,7 @@ import { StreamingTextComponent } from '../streaming-text/streaming-text.compone
 import { ActivatedRoute } from '@angular/router';
 import { ConfigService } from '@shared-lib/shared-services/config.service';
 import { CustomChatApiService } from '../../../../../../../../custom/shared-services/custom-chat-api.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 interface Message {
   text: string;
   sender: 'user' | 'agent';
@@ -67,9 +68,14 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     private chatApiService:ChatApiService,
     private route: ActivatedRoute,
     private configService: ConfigService,
+    private responsiveLayoutService: ResponsiveLayoutService,
   ) {}
 
   ngOnInit(): void {
+    // Ensure DPR zoom compensation and CSS variables are set
+    // (needed when chat is loaded directly via reload, bypassing DashboardComponent)
+    this.responsiveLayoutService.init();
+
     // 1. Load Config if available
     const configFile = this.route.snapshot.data['configFile'];
     if (configFile) {

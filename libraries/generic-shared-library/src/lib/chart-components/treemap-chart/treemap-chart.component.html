@@ -19,9 +19,13 @@
       #legendContainer 
       class="custom-legend-container" 
       (scroll)="updateArrowVisibility()">
-      <div 
-        *ngFor="let item of legendItems" 
-        class="legend-item">
+      <div
+        *ngFor="let item of legendItems"
+        class="legend-item"
+        [class.active]="activeLegend === item.name"
+        [class.dimmed]="activeLegend !== null && activeLegend !== item.name"
+        (click)="toggleLegend(item.name)"
+        style="cursor: pointer;">
         <span class="legend-color-box" [style.background-color]="item.color"></span>
         <span class="legend-label">{{ item.name }}</span>
       </div>

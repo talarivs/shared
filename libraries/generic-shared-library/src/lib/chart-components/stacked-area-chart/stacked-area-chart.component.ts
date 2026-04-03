@@ -1,73 +1,49 @@
+import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
-import { Subject, Subscription, of } from 'rxjs';
-import { takeUntil, switchMap } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
-import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+import { getSeriesColor, ColorConfig } from '../../utils/color.utils';
+import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
 @Component({
   selector: 'app-stacked-area-chart',
-  imports: [],
+  imports: [CommonModule],
   templateUrl: './stacked-area-chart.component.html',
   styleUrl: './stacked-area-chart.component.scss',
 })
 export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
-  protected resizeHandler = () => this.myChart?.resize();
-  protected responsiveLayoutService = inject(ResponsiveLayoutService);
-  protected reflowSub?: Subscription;
-  protected filterSub?: Subscription;
-  protected unSubscribe$: Subject<void> = new Subject();
+  protected allSeriesNames: string[] = [];
+  protected allCategories: string[] = [];
 
-  constructor(
-    protected configService: ConfigService,
-    protected globalFilterService: GlobalFilterService,
-    protected chartFilterHandler: ChartFilterHandlerService,
-  ) {}
+  protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
+  private configService = inject(ConfigService);
+  private chartFilterHandler = inject(ChartFilterHandlerService);
+  private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    this.loadAndRenderChart()?.subscribe({
-      next: (res: any) => {
-        if (!res) return;
-        this.renderChart(res?.data);
-        this.addResizeListener();
-      },
-      error: () => {
-        this.myChart?.showLoading();
-      },
+    this.wrapper.attach(this.data, {
+      onReload: (filters) => this.loadAndRenderChart(filters),
+      getChart: () => this.myChart,
+      getSeriesNames: () => this.allSeriesNames,
+      getCategories: () => this.allCategories,
     });
 
-    this.filterSub = this.globalFilterService.filter$
-      .pipe(
-        takeUntil(this.unSubscribe$),
-        switchMap((filters: any) => {
-          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
-            return of(null);
-          }
-          return this.loadAndRenderChart(filters) || of(null);
-        }),
-      )
-      .subscribe({
-        next: (res: any) => {
-          if (!res) return;
-          this.renderChart(res?.data);
-          this.addResizeListener();
-        },
-        error: () => {
-          this.myChart?.showLoading();
-        },
-      });
+    this.loadAndRenderChart();
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
   }
 
-  protected loadAndRenderChart(filters?: any): any {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -77,11 +53,49 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+    this.configService.getConfig(this.data.apiUrl, this.data, filters)?.subscribe({
+      next: (res: any) => {
+        if (!res) return;
+        const dataKey = this.data?.dataKey;
+        const raw = dataKey ? res?.[dataKey] : (res?.data || res);
+        if (Array.isArray(raw)) {
+          this.wrapper.setSourceData(raw, this.data?.categoryKey || 'category', this.data?.seriesKey || 'series');
+        }
+        let chartData: any;
+        if (Array.isArray(raw)) {
+          const catKey = this.data?.categoryKey || 'category';
+          const serKey = this.data?.seriesKey || 'series';
+          const valKey = this.data?.valueKey || 'value';
+          const categories = [...new Set(raw.map((item: any) => item[catKey]))] as string[];
+          const seriesNames = [...new Set(raw.map((item: any) => item[serKey]))] as string[];
+          const series = seriesNames.map((name: string) => ({
+            name,
+            type: 'line',
+            stack: 'Total',
+            areaStyle: {},
+            value: categories.map((cat: string) => {
+              const match = raw.find((item: any) => item[catKey] === cat && item[serKey] === name);
+              return match ? match[valKey] : 0;
+            }),
+          }));
+          chartData = { category: categories, series };
+        } else {
+          chartData = raw;
+        }
+        this.renderChart(chartData);
+        this.addResizeListener();
+      },
+      error: () => {
+        this.myChart?.showLoading();
+      },
+    });
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
-    const series = chartData?.series.map((s: any) => ({
+    if (!chartData) return;
+
+    const config = this.data?.chartConfig || {};
+    const series = chartData.series.map((s: any) => ({
       name: s.name,
       type: s.type || 'line',
       stack: s.stack || 'Total',
@@ -90,8 +104,37 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       data: s.value,
     }));
 
+    this.allSeriesNames = series.map((s) => s.name);
+    this.allCategories = chartData.category || [];
+
+    // Color consistency — use wrapper
+    const colorConfig: ColorConfig = {
+      colorMap: config.colorMap || {},
+      topNColorsByStackPosition: config.topNColorsByStackPosition || [],
+    };
+    const coloredSeries = series.map((s, index) => {
+      let seriesColor = getSeriesColor(index, s.name, colorConfig);
+      seriesColor = this.wrapper.applyColorConsistency(s.name, seriesColor) || seriesColor;
+      return { ...s, ...(seriesColor ? { itemStyle: { color: seriesColor }, lineStyle: { color: seriesColor }, areaStyle: { ...s.areaStyle, color: seriesColor } } : {}) };
+    });
+
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+    const categories = this.allCategories;
+    const gridAdj = getDoubleAxisGridAdjustments(this.data);
+
+    const primaryXAxis: any = { type: 'category', boundaryGap: false, triggerEvent: true };
+    const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
+
+    const primaryYAxis: any = {
+      type: 'value',
+      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
+        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
+        : {}),
+    };
+    const secondaryY = buildSecondaryYAxisOption(this.data);
+    const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
 
     const option = {
       tooltip: {
@@ -100,40 +143,25 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
         ...(formatter ? { formatter } : {}),
       },
       legend: {
-        data: series?.map((s) => s.name),
+        data: series.map((s) => s.name),
+        bottom: 0,
+        type: 'scroll',
       },
       grid: {
         left: '3%',
-        right: '4%',
-        bottom: '3%',
+        right: `${4 + gridAdj.extraRight}%`,
+        bottom: `${20 + gridAdj.extraBottom}%`,
         containLabel: true,
       },
-      xAxis: {
-        type: 'category',
-        boundaryGap: false,
-      },
-      yAxis: {
-        type: 'value',
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
-      },
-      series,
+      xAxis: xAxisOption,
+      yAxis: yAxisOption,
+      series: coloredSeries,
     };
 
-    this.myChart.setOption(option);
-    setTimeout(() => {
-      this.myChart.hideLoading();
-    }, 1000);
+    this.myChart.setOption(option, true);
+    this.myChart.hideLoading();
 
-    this.setupChartClickEvent();
-  }
-
-  protected setupChartClickEvent(): void {
-    this.myChart.off('click');
-    this.myChart.on('click', (params: any) => {
-      this.chartFilterHandler.updateFilterSelection(this.data, params.name);
-    });
+    this.wrapper.afterRender();
   }
 
   protected addResizeListener(): void {
@@ -145,10 +173,8 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
   };
 
   ngOnDestroy(): void {
+    this.wrapper.detach();
     this.reflowSub?.unsubscribe();
-    this.filterSub?.unsubscribe();
-    this.unSubscribe$.next();
-    this.unSubscribe$.complete();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

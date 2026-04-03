@@ -41,6 +41,7 @@ export interface LegendSyncData {
   filterListener: string;
   colorSyncEnabled?: boolean;
   isCategoryFilter?: boolean;
+  legendKey?: string;
 }
 
 // ============ CATEGORY MATCHING UTILITIES ============
@@ -54,8 +55,8 @@ export function matchValue(
   searchValue: string,
   mode: MatchMode = 'contains'
 ): boolean {
-  const valUpper = value.trim().toUpperCase();
-  const searchUpper = searchValue.trim().toUpperCase();
+  const valUpper = String(value ?? '').trim().toUpperCase();
+  const searchUpper = String(searchValue ?? '').trim().toUpperCase();
 
   switch (mode) {
     case 'exact':
@@ -262,6 +263,7 @@ export function buildLegendSyncData(
     colorSyncEnabled?: boolean;
     selectedColors?: string[];
     isCategoryFilter?: boolean;
+    legendKey?: string;
   } = {}
 ): LegendSyncData {
   const listener = Array.isArray(filterListener) ? filterListener.join(',') : filterListener;
@@ -277,6 +279,7 @@ export function buildLegendSyncData(
     filterListener: listener,
     colorSyncEnabled: options.colorSyncEnabled,
     isCategoryFilter: options.isCategoryFilter,
+    legendKey: options.legendKey,
   };
 }
 
@@ -286,7 +289,8 @@ export function buildLegendSyncData(
 export function buildCategoryFilterData(
   selectedCategories: string[],
   sourceWidgetId: string,
-  filterListener: string | string[]
+  filterListener: string | string[],
+  legendKey?: string,
 ): LegendSyncData {
   const listener = Array.isArray(filterListener) ? filterListener.join(',') : filterListener;
 
@@ -299,6 +303,7 @@ export function buildCategoryFilterData(
     sourceWidgetId,
     filterListener: listener,
     isCategoryFilter: true,
+    legendKey,
   };
 }
 

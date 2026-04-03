@@ -48,6 +48,7 @@ export class GlobalFilterComponent {
   filterForm: FormGroup = new FormGroup({});
   selectedKey: string = '';
   showResetButton = false;
+  hasInsightsButton = false;
   private defaultAppliedKeys = new Set<string>();
   private manualSelection: Set<string> = new Set();
   private autoPatchedKeys = new Set<string>();
@@ -62,9 +63,22 @@ export class GlobalFilterComponent {
 
   ngOnInit(): void {
     const { apiUrl } = this.config;
-    this.filters = [...(this.config?.content || [])];
+    this.filters = [...(this.config?.content || [])].map((item: any) => {
+      // Inherit filters-level dropdown size into each dropdown item if not already set
+      if (item?.type === 'dropdown') {
+        return {
+          ...item,
+          dropdownWidth: item?.dropdownWidth || this.config?.dropdownWidth,
+          dropdownHeight: item?.dropdownHeight || this.config?.dropdownHeight,
+        };
+      }
+      return item;
+    });
 
     this.showResetButton = this.filters.some((f) => f.type !== 'search');
+    this.hasInsightsButton = this.filters.some(
+      (f) => f?.type === 'button' && f?.key === 'insights' && f?.enableInsight !== false,
+    );
     const queryParams = this.route?.snapshot?.queryParams;
 
     this.filters.forEach((item: any) => {

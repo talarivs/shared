@@ -1,10 +1,8 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
-import { Subject, Subscription, of } from 'rxjs';
-import { takeUntil, switchMap } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
-import { GlobalFilterService } from '../../shared-services/global-filter-service';
-import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
@@ -16,57 +14,31 @@ import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 export class PieChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected myChart!: echarts.ECharts;
-  protected resizeHandler = () => this.myChart?.resize();
+  protected allSliceNames: string[] = [];
 
-  protected configService = inject(ConfigService);
-  protected globalFilterService = inject(GlobalFilterService);
-  protected chartFilterHandler = inject(ChartFilterHandlerService);
-  protected responsiveLayoutService = inject(ResponsiveLayoutService);
-  protected reflowSub?: Subscription;
-  protected unSubscribe$: Subject<void> = new Subject();
-  protected filterSub?: Subscription;
-
-  constructor() {}
+  protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
+  private configService = inject(ConfigService);
+  private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    this.loadAndRenderChart()?.subscribe({
-      next: (res: any) => {
-        if (!res) return;
-        this.renderChart(res?.data);
-        this.addResizeListener();
-      },
-      error: () => {
-        this.myChart.showLoading();
-      },
-    });
+    // Attach wrapper as 'legend-only' chart type (pie/donut)
+    this.wrapper.attach(this.data, {
+      onReload: (filters) => this.loadAndRenderChart(filters),
+      getChart: () => this.myChart,
+      getSeriesNames: () => this.allSliceNames,
+      getCategories: () => [],
+    }, 'legend-only');
 
-    this.filterSub = this.globalFilterService.filter$
-      .pipe(
-        takeUntil(this.unSubscribe$),
-        switchMap((filters) => {
-          if (!this.chartFilterHandler.shouldReload(filters, this.data?.widgetId)) {
-            return of(null);
-          }
-          return this.loadAndRenderChart(filters) || of(null);
-        }),
-      )
-      .subscribe({
-        next: (res: any) => {
-          if (!res) return;
-          this.renderChart(res?.data);
-          this.addResizeListener();
-        },
-        error: () => {
-          this.myChart.showLoading();
-        },
-      });
+    // Initial load
+    this.loadAndRenderChart();
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
   }
 
-  protected loadAndRenderChart(filters?: any): any {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (!chartDom) return;
 
@@ -76,10 +48,26 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
     this.myChart.showLoading();
 
-    return this.configService.getConfig(this.data.apiUrl, this.data, filters);
+    this.configService.getConfig(this.data.apiUrl, this.data, filters)?.subscribe({
+      next: (res: any) => {
+        if (!res) return;
+        const dataKey = this.data?.dataKey;
+        const chartData = dataKey ? res?.[dataKey] : (res?.data || res);
+        if (Array.isArray(chartData)) {
+          this.wrapper.setSourceData(chartData, this.data?.categoryKey || 'name');
+        }
+        this.renderChart(chartData);
+        this.addResizeListener();
+      },
+      error: () => {
+        this.myChart.showLoading();
+      },
+    });
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
+    this.allSliceNames = (chartData || []).map((item) => item.name);
+
     const option = {
       title: {
         left: 'center',
@@ -115,29 +103,19 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       this.myChart.hideLoading();
     }, 1000);
 
-    this.setupChartClickEvent();
+    // Let wrapper re-apply visual state and wire click/legend events
+    this.wrapper.afterRender();
   }
 
   protected addResizeListener(): void {
     window.addEventListener('resize', this.resizeHandler);
   }
 
-  protected setupChartClickEvent(): void {
-    this.myChart.off('click');
-    this.myChart.on('click', (params: any) => {
-      this.updateFilterSelection(params);
-    });
-  }
-
-  protected updateFilterSelection(params: any): void {
-    this.chartFilterHandler.updateFilterSelection(this.data, params.name);
-  }
+  protected resizeHandler = () => this.myChart?.resize();
 
   ngOnDestroy(): void {
+    this.wrapper.detach();
     this.reflowSub?.unsubscribe();
-    this.filterSub?.unsubscribe();
-    this.unSubscribe$.next();
-    this.unSubscribe$.complete();
     window.removeEventListener('resize', this.resizeHandler);
     this.myChart?.dispose();
   }

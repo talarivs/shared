@@ -5,29 +5,30 @@
   display: flex;
   flex-direction: column;
 }
+
 .tableheader {
-  font-size: 13px;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   background: black !important;
   color: white !important;
   position: sticky;
   top: 0;
   z-index: 2;
   font-weight: 600;
-   white-space: pre-line
-  // text-align: center;
+  white-space: pre-line // text-align: center;
 }
-.tablebody
-{
+
+.tablebody {
   font-size: 11px;
   font-weight: 400;
 
 }
+
 .common-background {
   background-color: #DCEAF7;
 }
 
 .non-common-background {
-  background-color: #f2f2f2;
+  background-color: #000000;
 }
 
 .table-spinner-overlay {
@@ -47,43 +48,111 @@
 
 }
 
-.table-container {
-  flex: 1; /* Take remaining height */
-  overflow: auto; /* Enable both horizontal and vertical scroll */
+.table-scroll-container {
+  flex: 1;
+  /* Take remaining height */
+  overflow: auto;
+  /* Enable both horizontal and vertical scroll */
   width: 100%;
 }
 .table-height {
   height: 100%;
 }
 
+.table-content-wrapper {
+  min-width: 100%;
+  width: max-content;
+  display: block;
+}
+
 ::ng-deep .mat-mdc-table {
-  table-layout: fixed;   // distribute column widths evenly
-  width: 100%;           // fit table inside container
+  table-layout: fixed; // distribute column widths evenly
+  width: max-content; // fix max-content for stretch inside wrapper
+  min-width: 100%;
   border-collapse: collapse;
 }
 
+::ng-deep .mat-mdc-header-row {
+  height: auto !important;
+  min-height: 24px !important;
+}
+
 ::ng-deep .mat-mdc-header-cell {
-  font-size: 12px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: 600;
-  padding: 4px 6px;
+  padding: 2px 6px !important;
   text-align: center;
-  white-space: normal;       /* Allow multi-line wrapping */
-  // word-break: break-word;    /* Break long words */
+  white-space: nowrap;
   line-height: 1.3;
-  height: auto;              /* Allow height to grow for wrapping */
+  height: auto !important;
+  min-height: 24px !important;
+  position: relative;
+  overflow: visible !important;
 }
 
 /* Body cells */
 ::ng-deep .mat-mdc-cell {
   font-size: 11px;
-  padding: 4px 6px;
-  white-space: normal;       // wrap to next line
-  word-break: break-word;    // break long content
-  line-height: 1.3;
+  padding: 2px 6px !important;
+  white-space: nowrap; // change to nowrap for resizing
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 
-::ng-deep .mdc-data-table__cell, .mdc-data-table__header-cell {
-  padding: 0 10px !important;
+::ng-deep .mat-mdc-row {
+  min-height: 28px !important;
+  height: 28px !important;
+}
+
+::ng-deep .mdc-data-table__cell {
+  padding: 0 6px !important;
+}
+
+/* Header label — takes up available space, leaving room for resize handle */
+.header-label {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 8px;
+  width: 100%;
+  text-align: center;
+}
+
+/* ─── Resize Handle ──────────────────────────────────────────────────────── */
+.resize-handle {
+  position: absolute;
+  right: -4px;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: col-resize;
+  z-index: 5;
+  background: transparent;
+  transition: background 0.15s ease;
+
+  &:hover,
+  &:active {
+    background: rgba(255, 255, 255, 0.4);
+  }
+
+  // Visible line indicator
+  &::after {
+    content: '';
+    display: block;
+    position: absolute;
+    right: 5px;
+    top: 20%;
+    bottom: 20%;
+    width: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  &:hover::after {
+    background: rgba(255, 255, 255, 0.85);
+  }
 }
 
 .legend-container {
@@ -114,24 +183,28 @@
   border: 1px solid #ccc;
 }
 
-// Grouped header styling (year row above column headers)
-.grouped-header-row {
-  display: flex;
-  background: #1a1a1a;
+// Grouped header table (year row above column headers) — uses real <table>
+// so column positions match the data table exactly.
+.grouped-header-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  background: #000000;
+  color: #ffffff;
   border: 1px solid #e0e0e0;
   border-bottom: none;
 }
 
 .grouped-header-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   color: white;
   font-weight: 600;
   font-size: 12px;
-  padding: 6px 4px;
-  border-right: 1px solid #444;
-  min-height: 28px;
+  padding: 2px 6px;
+  text-align: center;
+  white-space: nowrap;
+  border-right: 1px solid #333;
+  min-height: 22px;
 
   &:last-child {
     border-right: none;
@@ -140,6 +213,22 @@
   &:empty {
     background: #1a1a1a;
   }
+}
+
+.grouped-header-cell.quarterly-static-group {
+  cursor: default;
+}
+
+.grouped-header-cell.single-quarter-year-header {
+  text-align: center;
+}
+
+::ng-deep .mat-mdc-header-cell.quarterly-subheader-hidden {
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: 0 !important;
+  line-height: 0 !important;
+  border: 0 !important;
 }
 
 // Clickable header styling
@@ -204,4 +293,64 @@
       background-color: rgba(0, 0, 0, 0.04);
     }
   }
+}
+
+/* Prevent text selection during column resize drag */
+.resizable-table {
+  user-select: none;
+}
+
+// ─── Freeze Row / Column ────────────────────────────────────────────────────
+@import '../../styles/table-freeze';
+@include table-freeze-base;
+
+// Frozen column body cells need opaque backgrounds to prevent see-through on scroll
+::ng-deep .mat-mdc-cell.frozen-col {
+  background-color: #ffffff;
+}
+
+::ng-deep .mat-mdc-row.even-row .mat-mdc-cell.frozen-col {
+  background-color: #ffffff;
+}
+
+::ng-deep .mat-mdc-row.odd-row .mat-mdc-cell.frozen-col {
+  background-color: #f5f5f5;
+}
+
+::ng-deep .mat-mdc-row.common-background .mat-mdc-cell.frozen-col {
+  background-color: #DCEAF7;
+}
+
+::ng-deep .mat-mdc-row.non-common-background .mat-mdc-cell.frozen-col {
+  background-color: #000000;
+}
+
+::ng-deep .mat-mdc-row:hover .mat-mdc-cell.frozen-col {
+  background-color: #f0f0f0;
+}
+
+// Selection / highlight overrides frozen background
+::ng-deep .mat-mdc-cell.frozen-col.selected-cell {
+  background-color: #5a7a9a !important;
+}
+
+::ng-deep .mat-mdc-cell.frozen-col.highlighted-column {
+  background-color: rgba(90, 122, 154, 0.25) !important;
+}
+
+// Frozen header cells (intersection of frozen row + frozen column) — highest z-index
+.tableheader.frozen-col {
+  z-index: 4 !important;
+  background-color: black !important;
+}
+
+// Frozen grouped header cells
+.grouped-header-cell.frozen-col {
+  z-index: 4 !important;
+  background-color: #000000 !important;
+}
+
+// Visual separator border on last frozen column
+.frozen-col-last {
+  border-right: 2px solid #d0d0d0 !important;
 }

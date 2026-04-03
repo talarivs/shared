@@ -4,7 +4,7 @@
   margin-bottom: 5rem;
 }
 .tableheader {
-  font-size: 13px;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   background: black !important;
   color: white !important;
   position: sticky;
@@ -16,7 +16,7 @@
 }
 .tablebody
 {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   font-weight: 400;
 
 }
@@ -57,7 +57,7 @@
 }
 
 ::ng-deep .mat-mdc-header-cell {
-  font-size: 12px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: 600;
   padding: 4px 6px;
   text-align: center;
@@ -69,7 +69,7 @@
 
 /* Body cells */
 ::ng-deep .mat-mdc-cell {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   padding: 4px 6px;
   white-space: normal;       // wrap to next line
   word-break: break-word;    // break long content
@@ -106,4 +106,46 @@
   height: 15px;
   margin-right: 5px;
   border: 1px solid #ccc;
+}
+
+// ─── Freeze Row / Column ────────────────────────────────────────────────────
+@import '../../styles/table-freeze';
+@include table-freeze-base;
+
+// Enable horizontal scrolling when freeze column is active
+.freeze-column-enabled {
+  overflow: auto !important;
+}
+
+.freeze-column-enabled ::ng-deep .mat-mdc-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+// Frozen column body cells need opaque backgrounds
+::ng-deep .mat-mdc-cell.frozen-col {
+  background-color: #ffffff;
+}
+
+::ng-deep .mat-mdc-row.common-background .mat-mdc-cell.frozen-col {
+  background-color: #DCEAF7;
+}
+
+::ng-deep .mat-mdc-row.non-common-background .mat-mdc-cell.frozen-col {
+  background-color: #f2f2f2;
+}
+
+::ng-deep .mat-mdc-row:hover .mat-mdc-cell.frozen-col {
+  background-color: #f0f0f0;
+}
+
+// Frozen header cells — highest z-index
+.tableheader.frozen-col {
+  z-index: 4 !important;
+  background-color: black !important;
+}
+
+// Visual separator on last frozen column
+.frozen-col-last {
+  border-right: 2px solid #d0d0d0 !important;
 }

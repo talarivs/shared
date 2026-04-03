@@ -43,6 +43,9 @@ export class EditableTableComponent {
   }
 
   protected _widgetId!: string;
+
+  // ─── Freeze Row / Column (delegated to shared utility) ─────────────────────
+
   form: FormGroup;
   isLoading = false;
   lastAction: string | null = null; // Track last action
