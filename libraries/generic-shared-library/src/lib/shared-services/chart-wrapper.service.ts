@@ -145,6 +145,18 @@ export class ChartWrapperInstance {
     this.callbacks = callbacks;
     this.chartType = chartType;
     this.subscribeToFilters();
+
+    // When requiredFilterKey is set, this chart was dynamically created after the
+    // required filter was selected. The filter$ event has already passed, so the
+    // chart's initial loadAndRenderChart() runs without filters (empty payload).
+    // Schedule a reload with current filters after the component finishes init.
+    if (data?.requiredFilterKey && this.isRequiredFilterMet()) {
+      setTimeout(() => {
+        if (this.callbacks) {
+          this.callbacks.onReload(this.globalFilterService.getCurrentFilters());
+        }
+      });
+    }
   }
 
   /**
@@ -229,11 +241,28 @@ export class ChartWrapperInstance {
   // FILTER SUBSCRIPTION
   // ========================
 
+  /**
+   * Check whether the requiredFilterKey (if configured) has at least one value selected.
+   * Returns true if no requiredFilterKey is set, or the condition is met.
+   */
+  isRequiredFilterMet(): boolean {
+    const key = this.data?.requiredFilterKey;
+    if (!key) return true;
+    const filters = this.globalFilterService.getCurrentFilters();
+    const value = filters?.requestParams?.[key] ?? filters?.queryParams?.[key];
+    return Array.isArray(value) && value.length >= 1;
+  }
+
   private subscribeToFilters(): void {
     this.filterSub?.unsubscribe();
 
     this.filterSub = this.globalFilterService.filter$.subscribe((filters) => {
       if (!this.data?.widgetId || !this.callbacks) return;
+
+      // Skip reload if requiredFilterKey is set but not satisfied
+      if (!this.isRequiredFilterMet()) {
+        return;
+      }
 
       if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
         return;
