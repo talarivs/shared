@@ -23,15 +23,15 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     // Attach wrapper as 'legend-only' chart type (pie/donut)
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => this.allSliceNames,
       getCategories: () => [],
     }, 'legend-only');
 
-    // Initial load
-    this.loadAndRenderChart();
+    // Initial load (uses pre-existing filters if available, e.g. from auto-selection)
+    this.loadAndRenderChart(initialFilters ?? undefined);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();

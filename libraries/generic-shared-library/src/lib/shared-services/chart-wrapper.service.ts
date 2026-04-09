@@ -140,23 +140,19 @@ export class ChartWrapperInstance {
    * @param callbacks - Component callbacks for reload, getChart, etc.
    * @param chartType - 'category' for axis charts, 'legend-only' for pie/donut/treemap
    */
-  attach(data: any, callbacks: ChartWrapperCallbacks, chartType: ChartType = 'category'): void {
+  attach(data: any, callbacks: ChartWrapperCallbacks, chartType: ChartType = 'category'): any | null {
     this.data = data;
     this.callbacks = callbacks;
     this.chartType = chartType;
     this.subscribeToFilters();
 
-    // When requiredFilterKey is set, this chart was dynamically created after the
-    // required filter was selected. The filter$ event has already passed, so the
-    // chart's initial loadAndRenderChart() runs without filters (empty payload).
-    // Schedule a reload with current filters after the component finishes init.
+    // When requiredFilterKey is set and met, this chart was dynamically created
+    // after the required filter was selected. Return current filters so the chart
+    // can use them in its initial load (avoids a wasted empty-payload call).
     if (data?.requiredFilterKey && this.isRequiredFilterMet()) {
-      setTimeout(() => {
-        if (this.callbacks) {
-          this.callbacks.onReload(this.globalFilterService.getCurrentFilters());
-        }
-      });
+      return this.globalFilterService.getCurrentFilters();
     }
+    return null;
   }
 
   /**

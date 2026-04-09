@@ -169,6 +169,13 @@ export class GlobalFilterService {
     this.currentSelectedFilter.next('');
   }
 
+  emitCurrentFilters(): void {
+    this.filterSubject.next({
+      ...this.filters,
+      widgetId: null,
+    });
+  }
+
   initialTrigger() {
     console.log('inside initialTrigger');
     // skipReload: true tells charts NOT to fire an API call for this emission.
