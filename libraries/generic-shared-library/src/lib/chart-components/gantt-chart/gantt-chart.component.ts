@@ -12,10 +12,7 @@ import {
 import * as echarts from 'echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
-import {
-  ChartWrapperInstance,
-  ChartWrapperService,
-} from '../../shared-services/chart-wrapper.service';
+import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { buildTooltipConfig } from '../../utils/chart.utils';
 import { getDefaultColor, getContrastingTextColor } from '../../utils/color.utils';
@@ -30,6 +27,7 @@ interface TaskItem {
   name: string;
   rowLabel: string;
   selectionKey: string;
+  dataLabel: string;
   colorKey: string;
   group: string;
   status: string;
@@ -76,6 +74,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private reflowSub?: Subscription;
   private allTasks: TaskItem[] = [];
+  private visibleTasks: TaskItem[] = [];
   private currentMode: TimelineMode = 'monthly';
   private currentDomain: { min: number; max: number } | null = null;
 
@@ -90,7 +89,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     });
 
     this.loadAndRenderChart();
-    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
   }
@@ -114,20 +113,18 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.showLoading();
 
     if (this.data?.apiUrl) {
-      this.configService
-        .getConfig(
-          this.data.apiUrl,
-          this.data,
-          {
-            ...(filters || {}),
-            useQueryParams: this.data?.useQueryParams || this.data?.useQueryParam || false,
-          },
-          this.data?.method,
-        )
-        ?.subscribe({
-          next: (response) => this.renderChart(response),
-          error: () => this.showError('Unable to load roadmap timeline data.'),
-        });
+      this.configService.getConfig(
+        this.data.apiUrl,
+        this.data,
+        {
+          ...(filters || {}),
+          useQueryParams: this.data?.useQueryParams || this.data?.useQueryParam || false,
+        },
+        this.data?.method,
+      )?.subscribe({
+        next: (response) => this.renderChart(response),
+        error: () => this.showError('Unable to load roadmap timeline data.'),
+      });
       return;
     }
 
@@ -166,6 +163,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     this.selectedLegendLabels = [];
     this.allCategories = [];
     this.allTasks = [];
+    this.visibleTasks = [];
     this.myChart?.clear();
     this.myChart?.hideLoading();
   }
@@ -213,9 +211,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private extractRowsFromCategories(record: Record<string, unknown>): TaskRecord[] {
     const categoryPath = this.data?.chartConfig?.categoryPath || this.data?.categoryPath;
     const categoryCandidates = [
-      typeof categoryPath === 'string' && categoryPath
-        ? this.byPath(record, categoryPath)
-        : undefined,
+      typeof categoryPath === 'string' && categoryPath ? this.byPath(record, categoryPath) : undefined,
       record['categories'],
       record['groups'],
       record['tracks'],
@@ -244,10 +240,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     }
 
     const categoryRecord = category as TaskRecord;
-    const taskPath =
-      this.data?.chartConfig?.categoryTaskPath ||
-      this.data?.categoryTaskPath ||
-      this.data?.taskPath;
+    const taskPath = this.data?.chartConfig?.categoryTaskPath || this.data?.categoryTaskPath || this.data?.taskPath;
     const taskCandidates = [
       typeof taskPath === 'string' && taskPath ? this.byPath(categoryRecord, taskPath) : undefined,
       categoryRecord['tasks'],
@@ -282,12 +275,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
     const tasks = rows
       .map((row) => {
-        const name = this.readString(row, this.data?.taskNameKey, [
-          'task',
-          'name',
-          'label',
-          'title',
-        ]);
+        const name = this.readString(row, this.data?.taskNameKey, ['task', 'name', 'label', 'title']);
         const start = this.parseDate(
           this.readValue(row, this.data?.startKey, ['startDate', 'start', 'from']),
           false,
@@ -317,6 +305,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         const progress = this.parseProgress(
           this.readValue(row, this.data?.progressKey, ['progress', 'completion']),
         );
+        const dataLabel = this.resolveTaskBarLabel(row, { name, group, status, owner, progress });
         const explicitColor = this.readString(row, this.data?.colorKey, ['color', 'barColor']);
         const colorKey = this.resolveColorKey(row, colorBy, { name, group, status, owner });
 
@@ -326,12 +315,15 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
         const defaultColor = getDefaultColor(colorIndex.get(colorKey) || 0);
         const resolvedColor =
-          explicitColor || this.resolveColorMapValue(colorMap, colorKey) || defaultColor;
+          explicitColor ||
+          this.resolveColorMapValue(colorMap, colorKey) ||
+          defaultColor;
 
         return {
           name,
           rowLabel: this.buildRowLabel(name, group),
           selectionKey: this.buildSelectionKey(name, group),
+          dataLabel,
           colorKey,
           group,
           status,
@@ -345,9 +337,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       .filter((task): task is TaskItem => task !== null);
 
     if (this.data?.chartConfig?.sortTasks !== false) {
-      tasks.sort(
-        (a, b) => a.start - b.start || a.end - b.end || a.rowLabel.localeCompare(b.rowLabel),
-      );
+      tasks.sort((a, b) => a.start - b.start || a.end - b.end || a.rowLabel.localeCompare(b.rowLabel));
     }
 
     const uniqueRowLabels = this.uniquify(tasks.map((task) => task.rowLabel));
@@ -370,10 +360,9 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const useProgressTrack = this.data?.chartConfig?.showProgressTrack !== false;
     const tooltipConfig = buildTooltipConfig(this.data?.chartConfig?.tooltip);
     const taskLabelFontSize = this.resolveTaskLabelFontSize();
-    const axisPosition =
-      String(this.data?.chartConfig?.axisPosition || 'top').toLowerCase() === 'bottom'
-        ? 'bottom'
-        : 'top';
+    const axisPosition = String(this.data?.chartConfig?.axisPosition || 'top').toLowerCase() === 'bottom'
+      ? 'bottom'
+      : 'top';
     const upperMode = axisPosition === 'top' ? this.resolveUpperTimelineMode(mode) : null;
     const responsiveUpperMode = this.resolveResponsiveUpperTimelineMode(upperMode);
     const hasUpperAxis = !!responsiveUpperMode;
@@ -383,12 +372,8 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       grid: {
         left,
         right: 24,
-        top:
-          axisPosition === 'top' ? this.resolveTimelineGridPadding(axisPosition, hasUpperAxis) : 18,
-        bottom:
-          axisPosition === 'bottom'
-            ? this.resolveTimelineGridPadding(axisPosition, hasUpperAxis)
-            : 40,
+        top: axisPosition === 'top' ? this.resolveTimelineGridPadding(axisPosition, hasUpperAxis) : 18,
+        bottom: axisPosition === 'bottom' ? this.resolveTimelineGridPadding(axisPosition, hasUpperAxis) : 40,
         containLabel: false,
       },
       tooltip: {
@@ -407,10 +392,8 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
           color: '#0f172a',
           fontWeight: 500,
           fontSize: taskLabelFontSize,
-          lineHeight: Math.round(taskLabelFontSize * 1.5),
-          overflow: 'truncate',
-          formatter: (value: string) =>
-            this.formatTaskAxisLabel(value, left - 24, taskLabelFontSize),
+          lineHeight: Math.round(taskLabelFontSize * 1.25),
+          formatter: (value: string) => this.formatTaskAxisLabel(value, left - 24, taskLabelFontSize),
         },
         splitArea: { show: true, areaStyle: { color: ['rgba(148,163,184,0.08)', '#ffffff'] } },
       },
@@ -423,7 +406,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
           encode: { x: [1, 2], y: 0 },
           data: tasks.map((task, index) => ({
             name: task.selectionKey,
-            value: [index, task.start, task.end, task.progress ?? -1],
+            value: [index, task.start, task.end, task.progress ?? -1, task.dataLabel],
             itemStyle: { color: task.color, opacity: 1 },
             taskName: task.name,
             task: task.name,
@@ -453,7 +436,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const index = Number(api.value(0));
     const start = api.coord([api.value(1), index]);
     const end = api.coord([api.value(2), index]);
-    const task = params?.data?.taskData as TaskItem | undefined;
+    const task = this.visibleTasks[index];
     const seriesStyle = api.style() as Record<string, unknown>;
     const baseColor = String(seriesStyle?.['fill'] || task?.color || getDefaultColor(index));
     const opacity = Number(seriesStyle?.['opacity'] ?? params?.data?.itemStyle?.opacity ?? 1);
@@ -466,18 +449,15 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         width: Math.max(6, end[0] - start[0]),
         height: barHeight,
       },
-      {
-        x: params.coordSys.x,
-        y: params.coordSys.y,
-        width: params.coordSys.width,
-        height: params.coordSys.height,
-      },
+      { x: params.coordSys.x, y: params.coordSys.y, width: params.coordSys.width, height: params.coordSys.height },
     );
     if (!rect) {
       return null;
     }
 
-    const progress = task?.progress ?? null;
+    const encodedProgress = Number(api.value(3));
+    const progress = task?.progress ?? (Number.isFinite(encodedProgress) && encodedProgress >= 0 ? encodedProgress : null);
+    const dataLabel = this.stringifyTaskBarLabel(task?.dataLabel || api.value(4));
     const children: any[] = [];
 
     if (useProgressTrack && progress !== null) {
@@ -525,7 +505,31 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       });
     }
 
-    if (showProgressLabel && progress !== null && rect.width > 72) {
+    if (dataLabel ) {
+      const dataLabelFontSize = this.resolveDataLabelFontSize();
+      const labelX = useProgressTrack && progress !== null && progress < 45
+        ? rect.x + Math.min(rect.width - 12, Math.max(8, rect.width * (progress / 100) + 8))
+        : rect.x + 8;
+      const labelWidth = Math.max(20, rect.width - (labelX - rect.x) - 8);
+      const textColor = useProgressTrack && progress !== null && progress < 45
+        ? '#0f172a'
+        : getContrastingTextColor(baseColor);
+      children.push({
+        type: 'text',
+        style: {
+          x: labelX,
+          y: rect.y + rect.height / 2,
+          text: dataLabel,
+          textAlign: 'left',
+          textVerticalAlign: 'middle',
+          fill: textColor,
+          opacity,
+          width: labelWidth,
+          overflow: 'truncate',
+          font: `600 ${dataLabelFontSize}px sans-serif`,
+        },
+      });
+    } else if (showProgressLabel && progress !== null && rect.width > 72) {
       const textColor = progress >= 45 ? getContrastingTextColor(baseColor) : '#0f172a';
       children.push({
         type: 'text',
@@ -605,22 +609,14 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveTimelineMode(): TimelineMode {
-    return this.normalizeTimelineMode(
-      this.data?.chartConfig?.timelineMode || this.data?.timelineMode || 'monthly',
-    );
+    return this.normalizeTimelineMode(this.data?.chartConfig?.timelineMode || this.data?.timelineMode || 'monthly');
   }
 
   private resolveUpperTimelineMode(lowerMode: TimelineMode): TimelineMode | null {
     const configured = this.data?.chartConfig?.upperTimelineMode || this.data?.upperTimelineMode;
-    const normalizedConfigured = String(configured || '')
-      .trim()
-      .toLowerCase();
+    const normalizedConfigured = String(configured || '').trim().toLowerCase();
 
-    if (
-      normalizedConfigured === 'none' ||
-      normalizedConfigured === 'off' ||
-      normalizedConfigured === 'false'
-    ) {
+    if (normalizedConfigured === 'none' || normalizedConfigured === 'off' || normalizedConfigured === 'false') {
       return null;
     }
 
@@ -644,40 +640,32 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveDomain(tasks: TaskItem[], mode: TimelineMode): { min: number; max: number } {
-    const configuredMin = this.parseDate(
-      this.data?.chartConfig?.startDate || this.data?.startDate,
-      false,
-    );
-    const configuredMax = this.parseDate(
-      this.data?.chartConfig?.endDate || this.data?.endDate,
-      true,
-    );
+    const configuredMin = this.parseDate(this.data?.chartConfig?.startDate || this.data?.startDate, false);
+    const configuredMax = this.parseDate(this.data?.chartConfig?.endDate || this.data?.endDate, true);
     let min = configuredMin ?? Math.min(...tasks.map((task) => task.start));
     let max = configuredMax ?? Math.max(...tasks.map((task) => task.end));
 
     if (configuredMin === null || configuredMin === undefined) {
-      min =
-        mode === 'yearly'
-          ? this.startOfYear(min)
-          : mode === 'quarterly'
-            ? this.startOfQuarter(min)
-            : mode === 'monthly'
-              ? this.startOfMonth(min)
-              : mode === 'weekly'
-                ? this.startOfWeek(min)
-                : this.startOfDay(min - DAY_MS);
+      min = mode === 'yearly'
+        ? this.startOfYear(min)
+        : mode === 'quarterly'
+          ? this.startOfQuarter(min)
+        : mode === 'monthly'
+          ? this.startOfMonth(min)
+          : mode === 'weekly'
+            ? this.startOfWeek(min)
+            : this.startOfDay(min - DAY_MS);
     }
     if (configuredMax === null || configuredMax === undefined) {
-      max =
-        mode === 'yearly'
-          ? this.endOfYear(max)
-          : mode === 'quarterly'
-            ? this.endOfQuarter(max)
-            : mode === 'monthly'
-              ? this.endOfMonth(max)
-              : mode === 'weekly'
-                ? this.endOfWeek(max)
-                : this.endOfDay(max + DAY_MS);
+      max = mode === 'yearly'
+        ? this.endOfYear(max)
+        : mode === 'quarterly'
+          ? this.endOfQuarter(max)
+        : mode === 'monthly'
+          ? this.endOfMonth(max)
+          : mode === 'weekly'
+            ? this.endOfWeek(max)
+            : this.endOfDay(max + DAY_MS);
     }
     return max > min ? { min, max } : { min, max: min + 7 * DAY_MS };
   }
@@ -686,8 +674,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const configuredHeight = this.data?.height ?? this.data?.chartConfig?.height;
     if (typeof configuredHeight === 'number') return `${configuredHeight}px`;
     if (typeof configuredHeight === 'string' && configuredHeight.trim()) return configuredHeight;
-    // 2-line labels: lineHeight * 1.5 * fontSize ≈ 20px/line * 2 = 40px text + 18px padding = 58px
-    const rowHeight = this.useWrappedTaskLabels() ? 58 : 46;
+    const rowHeight = this.useWrappedTaskLabels() ? 54 : 46;
     return `${Math.max(320, count * rowHeight + 96)}px`;
   }
 
@@ -722,12 +709,11 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   private resolveLeft(tasks: TaskItem[]): number {
     const chartWidth = this.getChartWidth();
-    const maxLabelWidth =
-      chartWidth < 420
-        ? Math.max(112, Math.floor(chartWidth * 0.34))
-        : chartWidth < 768
-          ? Math.max(140, Math.floor(chartWidth * 0.38))
-          : Math.max(170, Math.floor(chartWidth * 0.42));
+    const maxLabelWidth = chartWidth < 420
+      ? Math.max(112, Math.floor(chartWidth * 0.34))
+      : chartWidth < 768
+        ? Math.max(140, Math.floor(chartWidth * 0.38))
+        : Math.max(170, Math.floor(chartWidth * 0.42));
     const configured = Number(this.data?.chartConfig?.taskLabelWidth);
     if (!Number.isNaN(configured) && configured > 0) return Math.min(configured, maxLabelWidth);
     const longest = tasks.reduce((max, task) => Math.max(max, task.rowLabel.length), 18);
@@ -764,14 +750,20 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private resolveTimelineLabelFontSize(emphasizeLabels: boolean): number {
     const configured = emphasizeLabels
       ? this.data?.chartConfig?.timelineLabelFontSize
-      : (this.data?.chartConfig?.upperTimelineLabelFontSize ??
-        this.data?.chartConfig?.timelineLabelFontSize);
+      : this.data?.chartConfig?.upperTimelineLabelFontSize ?? this.data?.chartConfig?.timelineLabelFontSize;
     const baseSize = this.resolveFontSize(configured, emphasizeLabels ? 12 : 11);
     return this.getChartWidth() < 640 ? Math.max(10, baseSize - 1) : baseSize;
   }
 
   private resolveProgressLabelFontSize(): number {
     return this.resolveFontSize(this.data?.chartConfig?.progressLabelFontSize, 12);
+  }
+
+  private resolveDataLabelFontSize(): number {
+    return this.resolveFontSize(
+      this.data?.chartConfig?.dataLabelFontSize ?? this.data?.chartConfig?.progressLabelFontSize,
+      11,
+    );
   }
 
   private resolveColorKey(
@@ -781,43 +773,24 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   ): string {
     const normalized = colorBy.trim().toLowerCase();
 
-    if (
-      this.matchesConfiguredKey(colorBy, this.data?.taskNameKey) ||
-      ['name', 'task', 'label', 'title'].includes(normalized)
-    ) {
+    if (this.matchesConfiguredKey(colorBy, this.data?.taskNameKey) || ['name', 'task', 'label', 'title'].includes(normalized)) {
       return context.name || context.status || context.group || context.owner || 'Unassigned';
     }
 
-    if (
-      this.matchesConfiguredKey(colorBy, this.data?.groupKey) ||
-      ['group', 'track', 'stream', 'category'].includes(normalized)
-    ) {
+    if (this.matchesConfiguredKey(colorBy, this.data?.groupKey) || ['group', 'track', 'stream', 'category'].includes(normalized)) {
       return context.group || context.status || context.name || context.owner || 'Unassigned';
     }
 
-    if (
-      this.matchesConfiguredKey(colorBy, this.data?.statusKey) ||
-      ['status', 'phase', 'state'].includes(normalized)
-    ) {
+    if (this.matchesConfiguredKey(colorBy, this.data?.statusKey) || ['status', 'phase', 'state'].includes(normalized)) {
       return context.status || context.group || context.name || context.owner || 'Unassigned';
     }
 
-    if (
-      this.matchesConfiguredKey(colorBy, this.data?.ownerKey) ||
-      ['owner', 'team', 'assignee'].includes(normalized)
-    ) {
+    if (this.matchesConfiguredKey(colorBy, this.data?.ownerKey) || ['owner', 'team', 'assignee'].includes(normalized)) {
       return context.owner || context.group || context.status || context.name || 'Unassigned';
     }
 
     const directValue = this.readString(row, colorBy, [colorBy]);
-    return (
-      directValue ||
-      context.status ||
-      context.group ||
-      context.name ||
-      context.owner ||
-      'Unassigned'
-    );
+    return directValue || context.status || context.group || context.name || context.owner || 'Unassigned';
   }
 
   private resolveColorMapValue(colorMap: Record<string, string>, colorKey: string): string | null {
@@ -830,17 +803,13 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     }
 
     const normalizedKey = colorKey.trim().toLowerCase();
-    const matchedKey = Object.keys(colorMap).find(
-      (key) => key.trim().toLowerCase() === normalizedKey,
-    );
+    const matchedKey = Object.keys(colorMap).find((key) => key.trim().toLowerCase() === normalizedKey);
     return matchedKey ? colorMap[matchedKey] : null;
   }
 
   private matchesConfiguredKey(colorBy: string, configuredKey: unknown): boolean {
-    return (
-      typeof configuredKey === 'string' &&
-      configuredKey.trim().toLowerCase() === colorBy.trim().toLowerCase()
-    );
+    return typeof configuredKey === 'string'
+      && configuredKey.trim().toLowerCase() === colorBy.trim().toLowerCase();
   }
 
   private useWrappedTaskLabels(): boolean {
@@ -853,22 +822,16 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       return label;
     }
 
-    // Factor 0.5 gives a generous chars-per-line estimate so more text fits before breaking
-    const maxCharsPerLine = Math.max(10, Math.floor(maxWidth / Math.max(fontSize * 0.5, 6)));
+    const maxCharsPerLine = Math.max(10, Math.floor(maxWidth / Math.max(fontSize * 0.62, 6)));
     const separator = String(this.data?.chartConfig?.labelSeparator || ' • ');
 
     if (label.includes(separator)) {
-      // Separator format: group name on line 1, task name wrapped to fill line 2
-      // Strictly 2 lines total to avoid bleeding into adjacent rows
       const [group, ...rest] = label.split(separator);
-      const groupLine = this.truncateText(group.trim(), maxCharsPerLine);
-      const taskPart = rest.join(separator).trim();
-      // wrapText with maxLines=1 gives one wrapped/truncated line for the task
-      const taskLine = this.wrapText(taskPart, maxCharsPerLine, 1);
-      return taskLine ? `${groupLine}\n${taskLine}` : groupLine;
+      const firstLine = this.truncateText(group.trim(), maxCharsPerLine);
+      const secondLine = this.truncateText(rest.join(separator).trim(), maxCharsPerLine);
+      return secondLine ? `${firstLine}\n${secondLine}` : firstLine;
     }
 
-    // Plain labels: wrap to strictly 2 lines to match row height budget
     return this.wrapText(label, maxCharsPerLine, 2);
   }
 
@@ -916,9 +879,9 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         ? 'Monthly Timeline'
         : mode === 'quarterly'
           ? 'Quarterly Timeline'
-          : mode === 'yearly'
-            ? 'Yearly Timeline'
-            : 'Date Timeline';
+        : mode === 'yearly'
+          ? 'Yearly Timeline'
+          : 'Date Timeline';
   }
 
   private tick(value: number, mode: TimelineMode, compact = false): string {
@@ -931,10 +894,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       return compact ? `Q${quarter}` : `Q${quarter} ${date.getFullYear()}`;
     }
     if (mode === 'monthly') {
-      return new Intl.DateTimeFormat(
-        'en-US',
-        compact ? { month: 'short' } : { month: 'short', year: 'numeric' },
-      ).format(date);
+      return new Intl.DateTimeFormat('en-US', compact ? { month: 'short' } : { month: 'short', year: 'numeric' }).format(date);
     }
     if (mode === 'weekly') {
       const week = this.isoWeek(date);
@@ -949,11 +909,11 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       ? 365 * DAY_MS * step
       : mode === 'quarterly'
         ? 90 * DAY_MS * step
-        : mode === 'monthly'
-          ? 28 * DAY_MS * step
-          : mode === 'weekly'
-            ? 7 * DAY_MS * step
-            : DAY_MS * step;
+      : mode === 'monthly'
+        ? 28 * DAY_MS * step
+        : mode === 'weekly'
+          ? 7 * DAY_MS * step
+          : DAY_MS * step;
   }
 
   private buildRowLabel(name: string, group: string): string {
@@ -971,9 +931,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   private buildSelectionKey(name: string, group: string): string {
     const selectionMode = String(
-      this.data?.chartConfig?.selectionKeyMode ||
-        this.data?.chartConfig?.rowLabelMode ||
-        'group-task',
+      this.data?.chartConfig?.selectionKeyMode || this.data?.chartConfig?.rowLabelMode || 'group-task',
     ).toLowerCase();
     const separator = String(this.data?.chartConfig?.labelSeparator || ' • ');
 
@@ -984,6 +942,39 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       return group || name;
     }
     return group ? `${group}${separator}${name}` : name;
+  }
+
+  private resolveTaskBarLabel(
+    row: TaskRecord,
+    context: { name: string; group: string; status: string; owner: string; progress: number | null },
+  ): string {
+    const configuredKey = String(this.data?.chartConfig?.dataLabelKey || this.data?.dataLabelKey || '').trim();
+    if (!configuredKey) {
+      return '';
+    }
+
+    const normalized = configuredKey.toLowerCase();
+    if (this.matchesConfiguredKey(configuredKey, this.data?.taskNameKey) || ['name', 'task', 'label', 'title'].includes(normalized)) {
+      return context.name;
+    }
+
+    if (this.matchesConfiguredKey(configuredKey, this.data?.groupKey) || ['group', 'track', 'stream', 'category'].includes(normalized)) {
+      return context.group;
+    }
+
+    if (this.matchesConfiguredKey(configuredKey, this.data?.statusKey) || ['status', 'phase', 'state'].includes(normalized)) {
+      return context.status;
+    }
+
+    if (this.matchesConfiguredKey(configuredKey, this.data?.ownerKey) || ['owner', 'team', 'assignee'].includes(normalized)) {
+      return context.owner;
+    }
+
+    if (this.matchesConfiguredKey(configuredKey, this.data?.progressKey) || ['progress', 'completion'].includes(normalized)) {
+      return context.progress === null ? '' : `${context.progress}%`;
+    }
+
+    return this.stringifyTaskBarLabel(this.readValue(row, configuredKey, [configuredKey]));
   }
 
   private uniquify(values: string[]): string[] {
@@ -1048,21 +1039,20 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     if (!visibleTasks.length || !this.currentDomain) {
       this.taskCount = 0;
       this.allCategories = [];
+      this.visibleTasks = [];
       this.myChart?.clear();
       this.myChart?.hideLoading();
       return;
     }
 
     this.taskCount = visibleTasks.length;
+    this.visibleTasks = visibleTasks;
     this.allCategories = visibleTasks.map((task) => task.selectionKey);
     this.resolvedHeight = this.resolveHeight(visibleTasks.length);
     this.resolvedCardHeight = this.resolveCardHeight(this.resolvedHeight);
     this.chartHost.nativeElement.style.height = this.resolvedHeight;
 
-    this.myChart.setOption(
-      this.buildOption(visibleTasks, this.currentMode, this.currentDomain),
-      true,
-    );
+    this.myChart.setOption(this.buildOption(visibleTasks, this.currentMode, this.currentDomain), true);
     this.myChart.hideLoading();
     this.wrapper.afterRender();
     setTimeout(() => this.myChart?.resize(), 0);
@@ -1151,6 +1141,18 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     return value === undefined || value === null ? '' : String(value).trim();
   }
 
+  private stringifyTaskBarLabel(value: unknown): string {
+    if (value === undefined || value === null) {
+      return '';
+    }
+
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? String(value) : '';
+    }
+
+    return String(value).trim();
+  }
+
   private parseProgress(value: unknown): number | null {
     if (value === undefined || value === null || value === '') return null;
     const numeric = Number(String(value).replace('%', '').trim());
@@ -1160,29 +1162,21 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private parseDate(value: unknown, treatAsEnd: boolean): number | null {
     if (value === undefined || value === null || value === '') return null;
     if (value instanceof Date) return value.getTime();
-    if (typeof value === 'number' && Number.isFinite(value))
-      return Math.abs(value) < 1e11 ? value * 1000 : value;
+    if (typeof value === 'number' && Number.isFinite(value)) return Math.abs(value) < 1e11 ? value * 1000 : value;
     if (typeof value !== 'string') return null;
     const text = value.trim();
     if (/^\d{13}$/.test(text)) return Number(text);
     if (/^\d{10}$/.test(text)) return Number(text) * 1000;
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
       const parsed = Date.parse(`${text}T00:00:00`);
-      return Number.isNaN(parsed)
-        ? null
-        : treatAsEnd
-          ? this.endOfDay(parsed)
-          : this.startOfDay(parsed);
+      return Number.isNaN(parsed) ? null : treatAsEnd ? this.endOfDay(parsed) : this.startOfDay(parsed);
     }
     const parsed = Date.parse(text);
     return Number.isNaN(parsed) ? null : parsed;
   }
 
   private formatDuration(start: number, end: number): string {
-    const totalDays = Math.max(
-      1,
-      Math.round((this.endOfDay(end) - this.startOfDay(start)) / DAY_MS) + 1,
-    );
+    const totalDays = Math.max(1, Math.round((this.endOfDay(end) - this.startOfDay(start)) / DAY_MS) + 1);
 
     if (totalDays >= 365) {
       const years = totalDays / 365;
@@ -1204,21 +1198,11 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private byPath(source: any, path: string): any {
-    return path
-      .split('.')
-      .reduce(
-        (current: any, key: string) =>
-          current == null ? undefined : /^\d+$/.test(key) ? current[Number(key)] : current[key],
-        source,
-      );
+    return path.split('.').reduce((current: any, key: string) => (current == null ? undefined : /^\d+$/.test(key) ? current[Number(key)] : current[key]), source);
   }
 
   private formatDate(value: number): string {
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(new Date(value));
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value));
   }
 
   private startOfDay(value: number): number {
@@ -1281,7 +1265,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const day = utc.getUTCDay() || 7;
     utc.setUTCDate(utc.getUTCDate() + 4 - day);
     const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
-    const week = Math.ceil(((utc.getTime() - yearStart.getTime()) / DAY_MS + 1) / 7);
+    const week = Math.ceil((((utc.getTime() - yearStart.getTime()) / DAY_MS) + 1) / 7);
     return { week, year: utc.getUTCFullYear() };
   }
 
@@ -1291,10 +1275,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     if (/^#([0-9a-f]{3}){1,2}$/i.test(normalized)) {
       let hex = normalized.slice(1);
       if (hex.length === 3) {
-        hex = hex
-          .split('')
-          .map((char) => char + char)
-          .join('');
+        hex = hex.split('').map((char) => char + char).join('');
       }
 
       const r = parseInt(hex.slice(0, 2), 16);
@@ -1316,11 +1297,6 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private wrapText(text: string, maxCharsPerLine: number, maxLines: number): string {
     if (text.length <= maxCharsPerLine) {
       return text;
-    }
-
-    // With only 1 line allowed, just truncate directly — no wrapping needed
-    if (maxLines <= 1) {
-      return this.truncateText(text, maxCharsPerLine);
     }
 
     const words = text.split(/\s+/).filter(Boolean);
@@ -1380,10 +1356,8 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private getChartWidth(): number {
-    return (
-      this.myChart?.getWidth() ||
-      this.chartHost?.nativeElement?.clientWidth ||
-      (typeof window !== 'undefined' ? window.innerWidth : 1024)
-    );
+    return this.myChart?.getWidth()
+      || this.chartHost?.nativeElement?.clientWidth
+      || (typeof window !== 'undefined' ? window.innerWidth : 1024);
   }
 }

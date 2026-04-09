@@ -1,0 +1,179 @@
+.side-entity-card {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ── Section ────────────────────────────────── */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+
+  &:not(:first-child) {
+    flex: 0 0 auto;
+  }
+}
+
+/* ── Section header ─────────────────────────── */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  background-color: rgba(1, 24, 48, 0.803);
+  color: white;
+  padding: 10px;
+  cursor: pointer;
+  font-weight: bold;
+  user-select: none;
+}
+
+/* ── Scrollable content area ────────────────── */
+.section-content {
+  font-size: small;
+  padding: 15px;
+  border: 1px solid #ddd;
+  border-top: none;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ── Form rows ──────────────────────────────── */
+.form-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.form-label {
+  width: 100px;
+  font-weight: 700;
+  color: #333;
+  padding-right: 15px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.form-field {
+  flex: 1;
+  margin-bottom: 0 !important;
+
+  ::ng-deep {
+    .mat-mdc-form-field-wrapper {
+      padding-bottom: 0 !important;
+    }
+
+    .mat-mdc-form-field-flex {
+      height: 30px !important;
+      align-items: center !important;
+    }
+
+    .mat-mdc-text-field-wrapper {
+      height: 100% !important;
+    }
+
+    .mat-mdc-form-field-infix {
+      padding: 0 1px !important;
+      height: 100% !important;
+      display: flex;
+      align-items: center;
+    }
+
+    .mat-mdc-form-field-subscript-wrapper {
+      display: none !important;
+    }
+
+    .mat-mdc-input-element {
+      font-size: 13px !important;
+      padding: 0 !important;
+    }
+
+    .mdc-line-ripple {
+      display: none !important;
+    }
+  }
+}
+
+/* ── Action footer ──────────────────────────── */
+.form-actions {
+  flex-shrink: 0;
+  padding: 12px 15px;
+  border-top: 1px solid #ddd;
+
+  .divider {
+    border: none;
+    border-top: 1px solid #eee;
+    margin: 0 0 16px 0;
+  }
+
+  .action-buttons-container {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  button {
+    width: 140px;
+    height: 42px;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 8px !important;
+  }
+
+  .reset-btn {
+    background-color: #233044;
+    color: white;
+  }
+
+  .save-btn {
+    background-color: #c00000;
+    color: white;
+  }
+}
+
+/* ── Overlay spinner ────────────────────────── */
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(255, 255, 255, 0.8);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+/* ── No record placeholder ──────────────────── */
+.no-record-message {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #888;
+  padding: 20px;
+}
+
+/* ── Snackbar overrides ─────────────────────── */
+::ng-deep .success-snackbar {
+  .mat-mdc-snack-bar-container {
+    --mdc-snackbar-container-color: #4caf50;
+    --mat-mdc-snack-bar-button-color: white;
+    --mdc-snackbar-supporting-text-color: white;
+  }
+}
+
+::ng-deep .error-snackbar {
+  .mat-mdc-snack-bar-container {
+    --mdc-snackbar-container-color: #d32f2f;
+    --mat-mdc-snack-bar-button-color: white;
+    --mdc-snackbar-supporting-text-color: white;
+  }
+}

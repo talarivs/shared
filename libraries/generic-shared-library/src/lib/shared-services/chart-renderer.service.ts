@@ -42,6 +42,8 @@ import { MultiLevelComparisonChartComponent } from '@shared-lib/chart-components
 import { ClusteredBarComponent } from '@shared-lib/chart-components/clustered-bar-chart/clustered-bar-chart.component';
 import { Stacked100BarComponent } from '@shared-lib/chart-components/stacked-barchart-hundred-percentage/stacked-barchart-hundred-percentage.component';
 import { GanttChartComponent } from '@shared-lib/chart-components/gantt-chart/gantt-chart.component';
+import { SideEntityFormComponent } from '@shared-lib/chart-components/side-entity-form/side-entity-form.component';
+import { EntityManagementComponent } from '@shared-lib/chart-components/entity-management/entity-management.component';
 
 
 @Injectable({
@@ -194,7 +196,13 @@ export class ChartRendererService {
                 break; 
             case 'gantt-chart':
                 component = GanttChartComponent;
-                break;                      
+                break; 
+             case 'entity-table':
+                component = EntityManagementComponent;
+                break;   
+            case 'entity-form':
+                component = SideEntityFormComponent;
+                break;                          
 
             default:
                 console.error(`Unknown chart type: ${type}`);
