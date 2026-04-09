@@ -89,6 +89,12 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   groupHeaderDisplayedColumns: string[] = [];
   hasGroupedHeaders = false;
 
+  // Column collapse/expand properties
+  collapsedColumns = new Set<string>();
+  collapsedGroups = new Set<string>();
+  private preCollapseWidths: { [col: string]: number } = {};
+  protected readonly COLLAPSED_COL_WIDTH = 36;
+
   // Header selection properties (for clickable headers)
   selectedGroupHeaders: Set<string> = new Set();
   selectedColumnHeaders: Set<string> = new Set();
@@ -560,6 +566,48 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     return false;
+  }
+
+  // ─── Column Collapse / Expand ──────────────────────────────────────────────
+
+  toggleColumnCollapse(column: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.collapsedColumns.has(column)) {
+      this.collapsedColumns.delete(column);
+      this.columnWidths[column] = this.preCollapseWidths[column] || this.DEFAULT_COL_WIDTH;
+    } else {
+      this.preCollapseWidths[column] = this.columnWidths[column] || this.DEFAULT_COL_WIDTH;
+      this.collapsedColumns.add(column);
+      this.columnWidths[column] = this.COLLAPSED_COL_WIDTH;
+    }
+  }
+
+  isColumnCollapsed(column: string): boolean {
+    return this.collapsedColumns.has(column);
+  }
+
+  toggleGroupCollapse(group: { label: string; columns: string[] }, event: MouseEvent): void {
+    event.stopPropagation();
+    if (!group.label) return;
+    if (this.collapsedGroups.has(group.label)) {
+      this.collapsedGroups.delete(group.label);
+      group.columns.forEach((col) => {
+        this.collapsedColumns.delete(col);
+        this.columnWidths[col] = this.preCollapseWidths[col] || this.DEFAULT_COL_WIDTH;
+      });
+    } else {
+      this.collapsedGroups.add(group.label);
+      group.columns.forEach((col) => {
+        this.preCollapseWidths[col] = this.columnWidths[col] || this.DEFAULT_COL_WIDTH;
+        this.collapsedColumns.add(col);
+        this.columnWidths[col] = this.COLLAPSED_COL_WIDTH;
+      });
+    }
+  }
+
+  isGroupCollapsed(group: { label: string; columns: string[] }): boolean {
+    if (!group.label || !group.columns?.length) return false;
+    return this.collapsedGroups.has(group.label);
   }
 
   /**

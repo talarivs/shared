@@ -18,7 +18,8 @@
   <div class="table-scroll-container" *ngIf="!!dataSource.length">
     <div class="table-content-wrapper">
       <!-- Grouped header row (year headers) - uses real table for pixel-perfect alignment -->
-      <table class="grouped-header-table" *ngIf="hasGroupedHeaders">
+      <table class="grouped-header-table" *ngIf="hasGroupedHeaders"
+        [class.has-collapsed-cols]="collapsedColumns.size > 0">
         <colgroup>
           <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]">
         </colgroup>
@@ -30,41 +31,60 @@
             [class.clickable-header]="!!group.label && !isQuarterlyIdentifierGroup(group)"
             [class.quarterly-static-group]="isQuarterlyIdentifierGroup(group)"
             [class.frozen-col]="isFrozenGroup(group)"
+            [class.collapsed-group]="isGroupCollapsed(group)"
             [style.left.px]="getFrozenGroupLeft(group)"
-            (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">{{ group.label
-            }}</th>
+            (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">
+            <span class="group-label-text">{{ group.label }}</span>
+            <span *ngIf="!!group.label && group.columns.length > 0" class="collapse-group-toggle"
+              (click)="toggleGroupCollapse(group, $event)"
+              [title]="isGroupCollapsed(group) ? 'Expand ' + group.label : 'Collapse ' + group.label">
+              {{ isGroupCollapsed(group) ? '&#9654;' : '&#9664;' }}
+            </span>
+          </th>
         </tr>
       </table>
 
-      <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table">
+      <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table"
+        [class.has-collapsed-cols]="collapsedColumns.size > 0">
         <colgroup>
           <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]">
         </colgroup>
         <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
           <th class="tableheader" mat-header-cell *matHeaderCellDef
-            [class.clickable-header]="!isQuarterlyIdentifierColumn(column)"
+            [class.clickable-header]="!isQuarterlyIdentifierColumn(column) && !isColumnCollapsed(column)"
             [class.selected-header]="isColumnHeaderSelected(column)"
             [class.frozen-col]="isFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.no-freeze-row]="data?.freezeRow === false"
+            [class.collapsed-col-header]="isColumnCollapsed(column)"
             [style.width.px]="columnWidths[column]"
             [style.min-width.px]="columnWidths[column]"
             [style.left.px]="getFrozenColumnLeft(column)"
-            (mousedown)="onHeaderMouseDown($event, column)"
-            (click)="isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event)">
-            <span class="header-label">{{ columnLabels[column] }}</span>
+            (mousedown)="isColumnCollapsed(column) ? null : onHeaderMouseDown($event, column)"
+            (click)="isColumnCollapsed(column) ? toggleColumnCollapse(column, $event) : (isQuarterlyIdentifierColumn(column) ? null : onColumnHeaderClick(column, $event))">
+            <div class="header-content" *ngIf="!isColumnCollapsed(column)">
+              <span class="header-label">{{ columnLabels[column] }}</span>
+              <span class="collapse-col-toggle"
+                (mousedown)="$event.stopPropagation()"
+                (click)="toggleColumnCollapse(column, $event)"
+                title="Collapse column">&#9664;</span>
+            </div>
+            <span class="collapsed-col-label" *ngIf="isColumnCollapsed(column)"
+              [title]="'Expand ' + columnLabels[column]">{{ columnLabels[column] }}</span>
             <!-- Resize handle -->
-            <div class="resize-handle" (mousedown)="onResizeStart($event, column)" (click)="$event.stopPropagation()">
+            <div class="resize-handle" *ngIf="!isColumnCollapsed(column)"
+              (mousedown)="onResizeStart($event, column)" (click)="$event.stopPropagation()">
             </div>
           </th>
           <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
             [class.frozen-col]="isFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
+            [class.collapsed-col-cell]="isColumnCollapsed(column)"
             [style.width.px]="columnWidths[column]" [style.min-width.px]="columnWidths[column]"
             [style.left.px]="getFrozenColumnLeft(column)"
             [class.selected-cell]="isCellSelected(row, column)"
             [class.highlighted-column]="isColumnHighlighted(column)">
-            {{ row[column] }}
+            <span *ngIf="!isColumnCollapsed(column)">{{ row[column] }}</span>
           </td>
         </ng-container>
 
