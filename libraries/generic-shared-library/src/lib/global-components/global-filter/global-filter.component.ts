@@ -111,6 +111,13 @@ export class GlobalFilterComponent {
           if (shouldApplyDefault) {
             const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
             control?.setValue(defaultValue, { emitEvent: false });
+            this.globalFilterService.updateFilterSelection(
+              filter?.key,
+              defaultValue,
+              filter?.isQueryParam || false,
+              undefined,
+              false,
+            );
             this.defaultAppliedKeys.add(filter?.key);
           }
 
@@ -124,6 +131,13 @@ export class GlobalFilterComponent {
           ) {
             const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
             control?.setValue(defaultValue, { emitEvent: false });
+            this.globalFilterService.updateFilterSelection(
+              filter?.key,
+              defaultValue,
+              filter?.isQueryParam || false,
+              undefined,
+              false,
+            );
             this.defaultAppliedKeys.add(filter?.key);
           }
         });
