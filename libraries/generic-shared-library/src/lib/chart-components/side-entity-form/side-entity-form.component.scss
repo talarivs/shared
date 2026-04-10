@@ -32,12 +32,13 @@
   padding: 10px;
   cursor: pointer;
   font-weight: bold;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
   user-select: none;
 }
 
 /* ── Scrollable content area ────────────────── */
 .section-content {
-  font-size: small;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   padding: 15px;
   border: 1px solid #ddd;
   border-top: none;
@@ -58,7 +59,7 @@
   font-weight: 700;
   color: #333;
   padding-right: 15px;
-  font-size: 13px;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
   flex-shrink: 0;
 }
 
@@ -92,7 +93,7 @@
     }
 
     .mat-mdc-input-element {
-      font-size: 13px !important;
+      font-size: calc(13px * var(--dvm-font-scale, 1)) !important;
       padding: 0 !important;
     }
 
@@ -123,7 +124,7 @@
   button {
     width: 140px;
     height: 42px;
-    font-size: 15px;
+    font-size: calc(15px * var(--dvm-font-scale, 1));
     font-weight: bold;
     border-radius: 8px !important;
   }

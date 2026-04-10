@@ -46,6 +46,7 @@ import { SideEntityFormComponent } from '@shared-lib/chart-components/side-entit
 import { EntityManagementComponent } from '@shared-lib/chart-components/entity-management/entity-management.component';
 import { StackedLineChartComponent } from '../chart-components/stacked-line-chart/stacked-line-chart.component';
 
+import { HorizontalBarChartSegmentComponent } from '@shared-lib/chart-components/horizontal-bar-chart-segment/horizontal-bar-chart-segment.component';
 
 @Injectable({
     providedIn: 'root'
@@ -209,6 +210,9 @@ export class ChartRendererService {
                 break;
             case 'entity-form':
                 component = SideEntityFormComponent;
+                break;
+            case 'horizontal-bar-chart-segment':
+                component = HorizontalBarChartSegmentComponent;
                 break;
 
             default:

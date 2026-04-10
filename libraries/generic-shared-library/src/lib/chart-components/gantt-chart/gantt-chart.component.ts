@@ -79,7 +79,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private currentDomain: { min: number; max: number } | null = null;
 
   ngAfterViewInit(): void {
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => this.allSeriesNames,
@@ -88,8 +88,11 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       onResetCategoryHighlight: () => this.resetCategoryHighlight(),
     });
 
-    this.loadAndRenderChart();
+    this.loadAndRenderChart(initialFilters ?? undefined);
      this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      // Recompute height from updated --dvm-chart-height-lg CSS variable,
+      // then resize the chart so it fills the new vertical space.
+      this.refreshResponsiveLayout();
       this.myChart?.resize();
     });
   }
@@ -675,7 +678,23 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     if (typeof configuredHeight === 'number') return `${configuredHeight}px`;
     if (typeof configuredHeight === 'string' && configuredHeight.trim()) return configuredHeight;
     const rowHeight = this.useWrappedTaskLabels() ? 54 : 46;
-    return `${Math.max(320, count * rowHeight + 96)}px`;
+    const taskBased = Math.max(320, count * rowHeight + 96);
+    // Also respect the responsive CSS variable so on large/TV screens
+    // the chart fills more vertical space rather than collapsing to task count.
+    const cssVarPx = this.readCssVarPx('--dvm-chart-height-lg');
+    return `${Math.max(taskBased, cssVarPx)}px`;
+  }
+
+  private readCssVarPx(name: string): number {
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      if (!raw) return 0;
+      const m = raw.match(/^([\d.]+)px$/);
+      if (m) return parseFloat(m[1]);
+      return 0;
+    } catch {
+      return 0;
+    }
   }
 
   private resolveTimelineGridPadding(position: 'top' | 'bottom', hasUpperAxis: boolean): number {

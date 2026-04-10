@@ -46,6 +46,11 @@ export class TableComponent implements AfterViewInit {
   private pageSize: number = 11;
   private pageIndex: number = 0;
 
+  // Column collapse/expand properties
+  collapsedColumns = new Set<string>();
+  private preCollapseWidths: { [col: string]: number } = {};
+  protected readonly COLLAPSED_COL_WIDTH = 36;
+
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
   // ─── Freeze Row / Column (delegated to shared utility) ─────────────────────
@@ -142,6 +147,24 @@ export class TableComponent implements AfterViewInit {
     const startIndex = (this.pageIndex || 0) * (this.pageSize || 10);
     const endIndex = startIndex + (this.pageSize || 10);
     this.pagedData = this.dataSource.slice(startIndex, endIndex);
+  }
+
+  // ─── Column Collapse / Expand ──────────────────────────────────────────────
+
+  toggleColumnCollapse(column: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.collapsedColumns.has(column)) {
+      this.collapsedColumns.delete(column);
+      this.columnWidths[column] = this.preCollapseWidths[column] || this.DEFAULT_COL_WIDTH;
+    } else {
+      this.preCollapseWidths[column] = this.columnWidths[column] || this.DEFAULT_COL_WIDTH;
+      this.collapsedColumns.add(column);
+      this.columnWidths[column] = this.COLLAPSED_COL_WIDTH;
+    }
+  }
+
+  isColumnCollapsed(column: string): boolean {
+    return this.collapsedColumns.has(column);
   }
 
   filterByLegend(legendType: string | null): void {

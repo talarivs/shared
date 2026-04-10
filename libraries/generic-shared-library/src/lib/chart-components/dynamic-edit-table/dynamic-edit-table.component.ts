@@ -38,6 +38,10 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
 
   protected filterSub?: Subscription;
 
+  // Column collapse/expand properties
+  collapsedColumns = new Set<string>();
+  protected readonly COLLAPSED_COL_WIDTH = 36;
+
   get isEditable(): boolean {
     return this.data?.isEditable && !this.isTableLocked;
   }
@@ -517,6 +521,21 @@ handleAction(action: any): void {
   }
 }
 
+
+  // ─── Column Collapse / Expand ──────────────────────────────────────────────
+
+  toggleColumnCollapse(column: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.collapsedColumns.has(column)) {
+      this.collapsedColumns.delete(column);
+    } else {
+      this.collapsedColumns.add(column);
+    }
+  }
+
+  isColumnCollapsed(column: string): boolean {
+    return this.collapsedColumns.has(column);
+  }
 
   refreshTable(): void {
     this.loadAndRenderTable(this.currentFilters);

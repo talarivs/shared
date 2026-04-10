@@ -56,7 +56,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   get currentlySelectedIndices(): number[] { return this.wrapper.currentlySelectedIndices; }
 
   ngAfterViewInit(): void {
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => this.allSliceNames,
@@ -65,7 +65,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       onSelectLegendsByIndices: (indices) => this.dimNonSelectedSlices(indices),
     }, 'legend-only');
 
-    this.loadAndRenderChart();
+    this.loadAndRenderChart(initialFilters ?? undefined);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => this.myChart?.resize());
   }
