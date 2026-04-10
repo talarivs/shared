@@ -34,7 +34,7 @@ import { ImageShow } from '@shared-lib/global-components/image-show/image-show';
 
 
 import { TreeDrillDownComponent } from '../chart-components/tree-drill-down/tree-drill-down.component';
-import {DonutChartComponent} from '../chart-components/donut-chart/donut-chart.component';
+import { DonutChartComponent } from '../chart-components/donut-chart/donut-chart.component';
 // import { MixedStackbarChartComponent } from '../chart-components/mixed-stackbar-chart/mixed-stackbar-chart.component';
 import { StackedHorizontalBarChartComponent } from '@shared-lib/chart-components/stacked-horizontal-bar-chart/stacked-horizontal-bar-chart.component';
 import { ComparisonBarChartComponent } from '../chart-components/comparison-bar-chart/comparison-bar-chart.component';
@@ -44,7 +44,7 @@ import { Stacked100BarComponent } from '@shared-lib/chart-components/stacked-bar
 import { GanttChartComponent } from '@shared-lib/chart-components/gantt-chart/gantt-chart.component';
 import { SideEntityFormComponent } from '@shared-lib/chart-components/side-entity-form/side-entity-form.component';
 import { EntityManagementComponent } from '@shared-lib/chart-components/entity-management/entity-management.component';
-
+import { HorizontalBarChartSegmentComponent } from '@shared-lib/chart-components/horizontal-bar-chart-segment/horizontal-bar-chart-segment.component';
 
 @Injectable({
     providedIn: 'root'
@@ -128,7 +128,7 @@ export class ChartRendererService {
             case 'input-box':
                 component = InputBoxComponent;
 
-                break;  
+                break;
             case 'configurable-form':
                 component = ConfigurableFormComponent;
 
@@ -165,12 +165,12 @@ export class ChartRendererService {
             case 'multi-level-comparison-chart':
                 component = MultiLevelComparisonChartComponent;
                 break;
-            case 'clustered-bar-chart': 
+            case 'clustered-bar-chart':
                 component = ClusteredBarComponent;
                 break;
             case 'stacked-100-bar-chart':
                 component = Stacked100BarComponent;
-                break;    
+                break;
 
             // Generic components (use utilities for all functionality)
             case 'generic-stack-bar-chart':
@@ -181,28 +181,31 @@ export class ChartRendererService {
             case 'table-generic':
                 component = GenericTableComponent;
 
-                    break;  
-             case 'tree-drill-down':
+                break;
+            case 'tree-drill-down':
                 component = TreeDrillDownComponent;
-                break; 
-             case 'donut-chart':
+                break;
+            case 'donut-chart':
                 component = DonutChartComponent;
-                break;  
+                break;
             case 'mixed-stackbar-chart':
                 component = MixedStackbarChartComponent;
-                break; 
+                break;
             case 'stacked-horizontal-bar-chart':
                 component = StackedHorizontalBarChartComponent;
-                break; 
+                break;
             case 'gantt-chart':
                 component = GanttChartComponent;
-                break; 
-             case 'entity-table':
+                break;
+            case 'entity-table':
                 component = EntityManagementComponent;
-                break;   
+                break;
             case 'entity-form':
                 component = SideEntityFormComponent;
-                break;                          
+                break;
+            case 'horizontal-bar-chart-segment':
+                component = HorizontalBarChartSegmentComponent;
+                break;
 
             default:
                 console.error(`Unknown chart type: ${type}`);
