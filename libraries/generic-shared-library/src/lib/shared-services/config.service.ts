@@ -21,6 +21,19 @@ export class ConfigService {
 
   constructor(protected http: HttpClient) { }
 
+  /** Exclude internal keys (UI state, widget records) from API request params */
+  private static readonly INTERNAL_KEYS = new Set(['loading']);
+  protected cleanRequestParams(params: any): any {
+    if (!params) return {};
+    const cleaned: any = {};
+    for (const key of Object.keys(params)) {
+      if (ConfigService.INTERNAL_KEYS.has(key)) continue;
+      if (key.startsWith('widget-')) continue;
+      cleaned[key] = params[key];
+    }
+    return cleaned;
+  }
+
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
   }
@@ -189,28 +202,28 @@ export class ConfigService {
 
     // Payload Logic
     let payload: any = null;
-    // Use defaultPayload only if no dynamic requestParams are provided
-    const hasRequestParams =
-      filters?.requestParams && Object.keys(filters.requestParams).length > 0;
     const defaultRequestData =
       data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
+
+    const filteredRequestParams = this.cleanRequestParams(filters?.requestParams);
+    const hasFilteredRequestParams = Object.keys(filteredRequestParams).length > 0;
 
     if (data?.skipDefaultPayload) {
       // When skipDefaultPayload is true, still merge filters into customPayload
       payload = JSON.parse(JSON.stringify(data?.customPayload || {}));
 
       // Merge request params into the payload's requestData
-      if (hasRequestParams && payload.requestData) {
+      if (hasFilteredRequestParams && payload.requestData) {
         payload.requestData = {
           ...payload.requestData,
-          ...filters.requestParams,
+          ...filteredRequestParams,
         };
       }
     } else {
       payload = {
         requestData: {
-          ...(!hasRequestParams ? defaultRequestData : {}),
-          ...(filters?.requestParams || {}),
+          ...(!hasFilteredRequestParams ? defaultRequestData : {}),
+          ...filteredRequestParams,
           ...(data?.customPayload || {}),
         },
         responseList: [],
@@ -367,8 +380,8 @@ export class ConfigService {
     let payload: any = null;
 
     // Use defaultPayload only if no dynamic requestParams are provided
-    const hasRequestParams =
-      filters?.requestParams && Object.keys(filters.requestParams).length > 0;
+    const filteredReqParams = this.cleanRequestParams(filters?.requestParams);
+    const hasFilteredReqParams = Object.keys(filteredReqParams).length > 0;
     const defaultRequestData =
       data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
 
@@ -380,8 +393,8 @@ export class ConfigService {
       //  USE BASE PAYLOAD
       payload = {
         requestData: {
-          ...(!hasRequestParams ? defaultRequestData : {}),
-          ...(filters?.requestParams || {}),
+          ...(!hasFilteredReqParams ? defaultRequestData : {}),
+          ...filteredReqParams,
           ...(data?.customPayload || {}),
         },
         responseList: [],

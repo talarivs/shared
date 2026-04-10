@@ -140,11 +140,19 @@ export class ChartWrapperInstance {
    * @param callbacks - Component callbacks for reload, getChart, etc.
    * @param chartType - 'category' for axis charts, 'legend-only' for pie/donut/treemap
    */
-  attach(data: any, callbacks: ChartWrapperCallbacks, chartType: ChartType = 'category'): void {
+  attach(data: any, callbacks: ChartWrapperCallbacks, chartType: ChartType = 'category'): any | null {
     this.data = data;
     this.callbacks = callbacks;
     this.chartType = chartType;
     this.subscribeToFilters();
+
+    // When requiredFilterKey is set and met, this chart was dynamically created
+    // after the required filter was selected. Return current filters so the chart
+    // can use them in its initial load (avoids a wasted empty-payload call).
+    if (data?.requiredFilterKey && this.isRequiredFilterMet()) {
+      return this.globalFilterService.getCurrentFilters();
+    }
+    return null;
   }
 
   /**
@@ -229,11 +237,28 @@ export class ChartWrapperInstance {
   // FILTER SUBSCRIPTION
   // ========================
 
+  /**
+   * Check whether the requiredFilterKey (if configured) has at least one value selected.
+   * Returns true if no requiredFilterKey is set, or the condition is met.
+   */
+  isRequiredFilterMet(): boolean {
+    const key = this.data?.requiredFilterKey;
+    if (!key) return true;
+    const filters = this.globalFilterService.getCurrentFilters();
+    const value = filters?.requestParams?.[key] ?? filters?.queryParams?.[key];
+    return Array.isArray(value) && value.length >= 1;
+  }
+
   private subscribeToFilters(): void {
     this.filterSub?.unsubscribe();
 
     this.filterSub = this.globalFilterService.filter$.subscribe((filters) => {
       if (!this.data?.widgetId || !this.callbacks) return;
+
+      // Skip reload if requiredFilterKey is set but not satisfied
+      if (!this.isRequiredFilterMet()) {
+        return;
+      }
 
       if (!this.chartFilterHandler.shouldReload(filters, this.data.widgetId)) {
         return;

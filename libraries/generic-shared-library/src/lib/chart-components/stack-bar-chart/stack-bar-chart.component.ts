@@ -29,14 +29,14 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => this.allSeriesNames,
       getCategories: () => this.allCategories,
     });
 
-    setTimeout(() => this.loadAndRenderChart(), 0);
+    setTimeout(() => this.loadAndRenderChart(initialFilters ?? undefined), 0);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();

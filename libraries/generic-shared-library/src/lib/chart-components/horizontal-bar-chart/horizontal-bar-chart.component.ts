@@ -33,7 +33,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => [],
@@ -43,7 +43,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       onResetCategoryHighlight: () => this.resetCategoryHighlight(),
     });
 
-    this.loadAndRenderChart();
+    this.loadAndRenderChart(initialFilters ?? undefined);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();

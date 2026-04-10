@@ -28,15 +28,15 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     // Attach wrapper — handles filter subscription, click events, legend sync, etc.
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => [],
       getCategories: () => this.allCategories,
     });
 
-    // Initial load
-    this.loadAndRenderChart();
+    // Initial load (uses pre-existing filters if available)
+    this.loadAndRenderChart(initialFilters ?? undefined);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
