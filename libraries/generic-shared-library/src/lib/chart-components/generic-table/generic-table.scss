@@ -68,12 +68,8 @@
 ::ng-deep .mat-mdc-table {
   table-layout: fixed; // distribute column widths evenly
   width: max-content; // fix max-content for stretch inside wrapper
-  min-width: 100%;
+  min-width: auto;
   border-collapse: collapse;
-
-  &.has-collapsed-cols {
-    min-width: auto;
-  }
 }
 
 ::ng-deep .mat-mdc-header-row {
@@ -119,12 +115,15 @@
   align-items: center;
   gap: 2px;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   padding-right: 8px; /* leave room for resize handle */
 }
 
 /* Header label — takes up available space */
 .header-label {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -201,11 +200,7 @@
   table-layout: fixed;
   border-collapse: collapse;
   width: max-content;
-  min-width: 100%;
-
-  &.has-collapsed-cols {
-    min-width: auto;
-  }
+  min-width: auto;
   background: #000000;
   color: #ffffff;
   border: 1px solid #e0e0e0;
