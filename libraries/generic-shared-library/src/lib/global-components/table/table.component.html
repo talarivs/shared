@@ -24,11 +24,25 @@
             [class.frozen-col]="isFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.no-freeze-row]="data?.freezeRow === false"
-            [style.left.px]="getFrozenColumnLeft(column)"> {{ columnLabels[column] }} </th>
+            [class.collapsed-col-header]="isColumnCollapsed(column)"
+            [style.left.px]="getFrozenColumnLeft(column)"
+            (click)="isColumnCollapsed(column) ? toggleColumnCollapse(column, $event) : null">
+          <div class="header-content" *ngIf="!isColumnCollapsed(column)">
+            <span class="header-label">{{ columnLabels[column] }}</span>
+            <span class="collapse-col-toggle"
+              (click)="toggleColumnCollapse(column, $event)"
+              title="Collapse column">&#9664;</span>
+          </div>
+          <span class="collapsed-col-label" *ngIf="isColumnCollapsed(column)"
+            [title]="'Expand ' + columnLabels[column]">{{ columnLabels[column] }}</span>
+        </th>
         <td class="tablebody" mat-cell *matCellDef="let row"
             [class.frozen-col]="isFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
-            [style.left.px]="getFrozenColumnLeft(column)"> {{ row[column] }} </td>
+            [class.collapsed-col-cell]="isColumnCollapsed(column)"
+            [style.left.px]="getFrozenColumnLeft(column)">
+          <span *ngIf="!isColumnCollapsed(column)">{{ row[column] }}</span>
+        </td>
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>

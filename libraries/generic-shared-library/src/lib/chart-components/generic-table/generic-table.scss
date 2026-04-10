@@ -18,7 +18,7 @@
 }
 
 .tablebody {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   font-weight: 400;
 
 }
@@ -68,7 +68,7 @@
 ::ng-deep .mat-mdc-table {
   table-layout: fixed; // distribute column widths evenly
   width: max-content; // fix max-content for stretch inside wrapper
-  min-width: 100%;
+  min-width: auto;
   border-collapse: collapse;
 }
 
@@ -109,14 +109,24 @@
   padding: 0 6px !important;
 }
 
-/* Header label — takes up available space, leaving room for resize handle */
+/* Header content — flex container for label + collapse toggle */
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 8px; /* leave room for resize handle */
+}
+
+/* Header label — takes up available space */
 .header-label {
-  display: inline-block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding-right: 8px;
-  width: 100%;
   text-align: center;
 }
 
@@ -168,6 +178,7 @@
   cursor: pointer;
   padding: 5px;
   border-radius: 5px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
 }
 
 .legend-item.active {
@@ -177,8 +188,8 @@
 }
 
 .legend-color-box {
-  width: 15px;
-  height: 15px;
+  width: calc(15px * var(--dvm-font-scale, 1));
+  height: calc(15px * var(--dvm-font-scale, 1));
   margin-right: 5px;
   border: 1px solid #ccc;
 }
@@ -189,7 +200,7 @@
   table-layout: fixed;
   border-collapse: collapse;
   width: max-content;
-  min-width: 100%;
+  min-width: auto;
   background: #000000;
   color: #ffffff;
   border: 1px solid #e0e0e0;
@@ -298,6 +309,96 @@
 /* Prevent text selection during column resize drag */
 .resizable-table {
   user-select: none;
+}
+
+// ─── Column Collapse / Expand ───────────────────────────────────────────────
+
+.collapse-col-toggle {
+  flex-shrink: 0;
+  font-size: 8px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 2px;
+  line-height: 1;
+
+  &:hover {
+    opacity: 1 !important;
+    color: #fff;
+  }
+}
+
+.tableheader:hover .collapse-col-toggle {
+  opacity: 0.6;
+}
+
+.collapsed-col-header {
+  cursor: pointer !important;
+  padding: 2px 0 !important;
+  overflow: hidden;
+  background: #1a1a1a !important;
+
+  &:hover {
+    background: #333 !important;
+  }
+}
+
+.collapsed-col-label {
+  display: block;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 80px;
+  margin: auto;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.collapsed-col-cell {
+  background: #fafafa !important;
+  border-right: 1px dashed #ddd;
+}
+
+.collapse-group-toggle {
+  display: inline-block;
+  font-size: 8px;
+  cursor: pointer;
+  margin-left: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  color: rgba(255, 255, 255, 0.7);
+  vertical-align: middle;
+
+  &:hover {
+    opacity: 1 !important;
+    color: #fff;
+  }
+}
+
+.grouped-header-cell:hover .collapse-group-toggle {
+  opacity: 0.6;
+}
+
+.collapsed-group {
+  cursor: pointer !important;
+  background: #1a1a1a !important;
+
+  .group-label-text {
+    font-size: 10px;
+  }
+
+  .collapse-group-toggle {
+    opacity: 0.8;
+  }
+
+  &:hover {
+    background: #333 !important;
+  }
 }
 
 // ─── Freeze Row / Column ────────────────────────────────────────────────────
