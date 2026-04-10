@@ -18,7 +18,7 @@
 }
 
 .tablebody {
-  font-size: 11px;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
   font-weight: 400;
 
 }
@@ -179,6 +179,7 @@
   cursor: pointer;
   padding: 5px;
   border-radius: 5px;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
 }
 
 .legend-item.active {
@@ -188,8 +189,8 @@
 }
 
 .legend-color-box {
-  width: 15px;
-  height: 15px;
+  width: calc(15px * var(--dvm-font-scale, 1));
+  height: calc(15px * var(--dvm-font-scale, 1));
   margin-right: 5px;
   border: 1px solid #ccc;
 }
