@@ -219,3 +219,11 @@
 .frozen-col-last {
   border-right: 2px solid #d0d0d0 !important;
 }
+
+// Optional sticky body rows configured via freezeBodyRows/freezeBodyRowCount
+::ng-deep .mat-mdc-row.frozen-body-row .mat-mdc-cell {
+  position: sticky !important;
+  top: var(--frozen-row-top, auto);
+  bottom: var(--frozen-row-bottom, auto);
+  z-index: 3;
+}

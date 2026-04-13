@@ -46,7 +46,11 @@
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;" [ngClass]="{
+      <tr mat-row *matRowDef="let row; columns: displayedColumns; let i = index;"
+        [style.--frozen-row-top.px]="getFrozenBodyRowTop(i)"
+        [style.--frozen-row-bottom.px]="getFrozenBodyRowBottom(i)"
+        [ngClass]="{
+      'frozen-body-row': isFrozenBodyRow(i),
       'common-background': row.option_impact_drivers?.toLowerCase() === 'impact drivers',
       'non-common-background': row.option_impact_drivers?.toLowerCase() === 'non-impact drivers'
     }">

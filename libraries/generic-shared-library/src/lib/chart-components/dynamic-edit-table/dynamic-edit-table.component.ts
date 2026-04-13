@@ -14,6 +14,9 @@ import {
   isFrozenColumnIndex as _isFrozenColumnIndex,
   isLastFrozenColumnIndex as _isLastFrozenColumnIndex,
   getFrozenColumnLeftByIndex as _getFrozenColumnLeftByIndex,
+  isFrozenBodyRow as _isFrozenBodyRow,
+  getFrozenBodyRowTop as _getFrozenBodyRowTop,
+  getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from '../../utils/table-freeze.utils';
 
 @Component({
@@ -58,6 +61,18 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
 
   getFrozenColumnLeftByIndex(index: number): number | null {
     return _getFrozenColumnLeftByIndex(this.data, index);
+  }
+
+  isFrozenBodyRow(rowIndex: number, rowCount: number): boolean {
+    return _isFrozenBodyRow(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowTop(rowIndex: number, rowCount: number): number | null {
+    return _getFrozenBodyRowTop(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowBottom(rowIndex: number, rowCount: number): number | null {
+    return _getFrozenBodyRowBottom(this.data, rowIndex, rowCount);
   }
 
   constructor(

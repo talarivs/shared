@@ -36,12 +36,15 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let row of table.tableData">
+              <tr *ngFor="let row of table.tableData; let rowIdx = index" [class.frozen-body-row]="isFrozenBodyRow(rowIdx, table.tableData.length)">
                 <td *ngFor="let col of table.columns; let colIdx = index"
                     [class.frozen-col]="isFrozenColumnIndex(colIdx)"
                     [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
+                    [class.frozen-body-row-cell]="isFrozenBodyRow(rowIdx, table.tableData.length)"
                     [class.collapsed-col-cell]="isColumnCollapsed(col)"
-                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)">
+                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)"
+                    [style.top.px]="getFrozenBodyRowTop(rowIdx, table.tableData.length)"
+                    [style.bottom.px]="getFrozenBodyRowBottom(rowIdx, table.tableData.length)">
                   <ng-container *ngIf="!isColumnCollapsed(col)">
                     <ng-container *ngIf="isEditable && !table.isError; else viewMode">
                       <input

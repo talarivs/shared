@@ -13,6 +13,9 @@ import {
   isFrozenColumn as _isFrozenColumn,
   isLastFrozenColumn as _isLastFrozenColumn,
   getFrozenColumnLeft as _getFrozenColumnLeft,
+  isFrozenBodyRow as _isFrozenBodyRow,
+  getFrozenBodyRowTop as _getFrozenBodyRowTop,
+  getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from '../../utils/table-freeze.utils';
 
 @Component({
@@ -65,6 +68,21 @@ export class TableComponent implements AfterViewInit {
 
   getFrozenColumnLeft(column: string): number | null {
     return _getFrozenColumnLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, column);
+  }
+
+  isFrozenBodyRow(rowIndex: number): boolean {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _isFrozenBodyRow(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowTop(rowIndex: number): number | null {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _getFrozenBodyRowTop(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowBottom(rowIndex: number): number | null {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _getFrozenBodyRowBottom(this.data, rowIndex, rowCount);
   }
 
   protected initColumnWidths(): void {

@@ -307,3 +307,9 @@
 .frozen-col-last {
   border-right: 2px solid #d0d0d0 !important;
 }
+
+// Optional sticky body rows configured via freezeBodyRows/freezeBodyRowCount
+.custom-table td.frozen-body-row-cell {
+  position: sticky !important;
+  z-index: 3;
+}
