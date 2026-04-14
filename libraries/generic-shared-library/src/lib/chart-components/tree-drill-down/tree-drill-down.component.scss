@@ -2,7 +2,6 @@
 .tree-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
   background: #fff;
   border-radius: 8px;
   border: 1px solid #e0e0e0;
@@ -27,10 +26,17 @@
 }
 
 // ── Body (scrollable) ────────────────────────────────────────────────────────
+.tree-content {
+  display: flex;
+  flex-direction: column;
+}
+
 .tree-body {
   overflow-y: auto;
-  padding: 8px 10px;
+  padding: 8px 10px 4px;
+  box-sizing: border-box;
   flex: 1 1 auto;
+  min-height: 0;
 }
 
 // ── Loader ───────────────────────────────────────────────────────────────────
@@ -45,6 +51,10 @@
 // ── Node ─────────────────────────────────────────────────────────────────────
 .tree-node {
   margin-bottom: 2px;
+}
+
+.tree-node:last-child {
+  margin-bottom: 0;
 }
 
 .node-row {

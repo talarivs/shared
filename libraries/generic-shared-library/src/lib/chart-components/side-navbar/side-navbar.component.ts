@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ViewChild } from '@angular/core';
+import { Component } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
-import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
@@ -32,6 +33,8 @@ export class SideNavbarComponent {
   isShowing = false;
   showSubSubMenu: boolean = false;
   isCollapsed = true;
+  isMobileLayout = false;
+  isMobileDrawerOpen = false;
   username!: string;
   logo!: string;
   companyText = environment.COMPANY_LOGO_TEXT;
@@ -82,17 +85,26 @@ export class SideNavbarComponent {
     private http: HttpClient,
     private keycloakService: KeycloakService,
     private router: Router,
-    private responsiveLayoutService: ResponsiveLayoutService
+    private responsiveLayoutService: ResponsiveLayoutService,
+    private breakpointObserver: BreakpointObserver
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event: any) => {
         this.isChatRoute = event.urlAfterRedirects.includes('/chat');
+        if (this.isMobileLayout) {
+          this.isMobileDrawerOpen = false;
+        }
       });
   }
 
 
   async ngOnInit(): Promise<void> {
+    this.breakpointObserver.observe(['(max-width: 991.98px)']).subscribe((state) => {
+      this.isMobileLayout = state.matches;
+      this.isMobileDrawerOpen = false;
+    });
+
     this.ngOnInit_initLogosAndColors();
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
@@ -116,6 +128,10 @@ export class SideNavbarComponent {
   }
 
   toggleSidebar() {
+    if (this.isMobileLayout) {
+      this.isMobileDrawerOpen = !this.isMobileDrawerOpen;
+      return;
+    }
     this.isCollapsed = !this.isCollapsed;
     // Trigger reflow after sidebar CSS transition completes (300ms)
     setTimeout(() => this.responsiveLayoutService.triggerReflow(), 350);

@@ -15,6 +15,29 @@
 .custom-toolbar-shadow {
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); 
 }
+
+.primary-logo {
+  width: clamp(72px, 8vw, 100px);
+  height: auto;
+  max-height: 40px;
+  object-fit: contain;
+}
+
+.secondary-logo {
+  width: clamp(92px, 12vw, 150px);
+  height: auto;
+  max-height: 60px;
+  object-fit: contain;
+}
+
+.company-text {
+  white-space: nowrap;
+}
+
+.top-toolbar-right {
+  min-width: 0;
+}
+
 .sidenav {
   border-radius: 0;
 }
@@ -93,4 +116,14 @@ button {
 
 .menuItems.child-menu:hover {
   background-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 991.98px) {
+  .secondary-logo {
+    display: none;
+  }
+
+  .company-text {
+    font-size: 1rem;
+  }
 }

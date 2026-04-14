@@ -24,9 +24,39 @@ export class ResponsiveLayoutService {
   // Track a representative post-scaling font size per element to detect option resets
   private fontFingerprints = new Map<Element, number>();
   private lastEffectiveScale = 1;
+  private readonly dprZoomEnabled = false;
+  private defaultWidgetHeight = '30vh';
 
   get screenFloating(): boolean {
     return this._screenFloating;
+  }
+
+  getDefaultWidgetHeight(): string {
+    return this.defaultWidgetHeight;
+  }
+
+  setDefaultWidgetHeight(height: string): void {
+    const normalizedHeight = (height || '').trim();
+    if (!normalizedHeight) return;
+    this.defaultWidgetHeight = normalizedHeight;
+  }
+
+  resolveWidgetHeight(height: unknown): string {
+    if (height !== undefined && height !== null && height !== '') {
+      if (typeof height === 'number') {
+        return `${height}px`;
+      }
+
+      if (typeof height === 'string') {
+        const trimmed = height.trim();
+        if (/^\d+(\.\d+)?$/.test(trimmed)) {
+          return `${trimmed}px`;
+        }
+        return trimmed;
+      }
+    }
+
+    return this.defaultWidgetHeight;
   }
 
   /**
@@ -42,8 +72,6 @@ export class ResponsiveLayoutService {
   constructor(private ngZone: NgZone) {}
 
   init(): void {
-    // Always re-apply DPR zoom — handles HMR / hot-reload where
-    // index.html inline script doesn't re-execute
     this.ensureDprZoom();
 
     if (this.initialized) return;
@@ -105,6 +133,13 @@ export class ResponsiveLayoutService {
   }
 
   private ensureDprZoom(): void {
+    if (!this.dprZoomEnabled) {
+      const tag = document.getElementById('dvm-dpr-zoom');
+      if (tag) tag.remove();
+      document.documentElement.style.setProperty('--dvm-dpr-active', '0');
+      return;
+    }
+
     const dpr = window.devicePixelRatio || 1;
     const isLargeScreen = window.screen.width >= 1024;
     const shouldBeActive = dpr !== 1 && isLargeScreen;
@@ -136,6 +171,7 @@ export class ResponsiveLayoutService {
    * index.html sets --dvm-dpr-active:1 when zoom is applied.
    */
   private isDprZoomActive(): boolean {
+    if (!this.dprZoomEnabled) return false;
     return getComputedStyle(document.documentElement)
       .getPropertyValue('--dvm-dpr-active')?.trim() === '1';
   }

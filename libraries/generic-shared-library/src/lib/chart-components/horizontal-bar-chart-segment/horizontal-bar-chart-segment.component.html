@@ -1,4 +1,8 @@
-<div class="card mb-5 horizontal-bar-chart-segment" [ngStyle]="rootStyleVars">
+<div
+  class="card mb-5 horizontal-bar-chart-segment"
+  [ngStyle]="rootStyleVars"
+  [style.min-height]="data?.height || '36vh'"
+>
   <div class="card-header" style="border-bottom: none">
     <div class="card-title d-flex flex-column">
       <h4>{{ data?.title }}</h4>

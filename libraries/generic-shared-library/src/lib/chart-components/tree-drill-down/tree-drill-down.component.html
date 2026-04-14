@@ -1,27 +1,28 @@
-<div class="tree-card" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'">
-
-  <!-- Header -->
-  <div class="tree-header">
-    <h5 class="tree-title">{{ data?.title }}</h5>
+<div class="card mb-5 tree-card">
+  <div class="card-header" style="border-bottom: none;">
+    <div class="card-title d-flex flex-column">
+      <h4>{{ data?.title }}</h4>
+    </div>
   </div>
 
-  <!-- Loader -->
-  <div *ngIf="loading && !hasError" class="loader-container">
-    <mat-progress-spinner mode="indeterminate" diameter="40" strokeWidth="4" color="primary">
-    </mat-progress-spinner>
-  </div>
+  <div class="card-body tree-content" [style.height]="resolvedHeight">
+    <!-- Loader -->
+    <div *ngIf="loading && !hasError" class="loader-container">
+      <mat-progress-spinner mode="indeterminate" diameter="40" strokeWidth="4" color="primary">
+      </mat-progress-spinner>
+    </div>
 
-  <!-- Error state -->
-  <app-data-error *ngIf="hasError" [message]="errorMessage"></app-data-error>
+    <!-- Error state -->
+    <app-data-error *ngIf="hasError" [message]="errorMessage"></app-data-error>
 
-  <!-- Tree content -->
-  <div *ngIf="!loading && !hasError" class="tree-body">
-    <ng-container *ngFor="let node of treeData">
-      <ng-container *ngTemplateOutlet="renderNode; context: { $implicit: node, level: 0 }">
+    <!-- Tree content -->
+    <div *ngIf="!loading && !hasError" class="tree-body">
+      <ng-container *ngFor="let node of treeData">
+        <ng-container *ngTemplateOutlet="renderNode; context: { $implicit: node, level: 0 }">
+        </ng-container>
       </ng-container>
-    </ng-container>
+    </div>
   </div>
-
 </div>
 
 <!-- Recursive node template -->

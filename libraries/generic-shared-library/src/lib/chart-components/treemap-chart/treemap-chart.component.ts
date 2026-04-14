@@ -147,6 +147,9 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     } else {
       this.hasError = false;
       this.renderChart(treeData);
+      // Legend visibility changes can shrink chart container after render.
+      // Force ECharts to resize to the final container box to avoid overflow.
+      setTimeout(() => this.myChart?.resize(), 0);
     }
 
     this.myChart.hideLoading();
@@ -348,6 +351,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     };
 
     this.myChart.setOption(option);
+    this.myChart.resize();
     setTimeout(() => this.myChart.hideLoading(), 800);
 
     if (this.data?.filterKey) {
