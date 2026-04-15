@@ -246,7 +246,6 @@ export class ResponsiveLayoutService {
   getFontScale(): number {
     // Determine the effective viewport width:
     // - DPR zoom active: body zoom = targetDpr/dpr, effective width = innerWidth * dpr/targetDpr
-    //   (e.g., 3840x2400 at 250%: targetDpr=1.5, innerWidth=1536, effective=1536*2.5/1.5=2560)
     // - No DPR zoom: use the larger of screen.width and innerWidth
     //   (screen.width works on real TVs, innerWidth works in DevTools)
     const dpr = window.devicePixelRatio || 1;
@@ -254,6 +253,10 @@ export class ResponsiveLayoutService {
     const w = this.isDprZoomActive()
       ? Math.round((window.innerWidth || 0) * dpr / targetDpr)
       : Math.max(window.screen.width || 0, window.innerWidth || 0);
+
+    // Tablet: shrink ECharts fonts slightly to prevent label overlap
+    if (w >= 768 && w < 1024) return 0.85;
+
     if (w <= 1920) return 1;
     // Linear scale: 1 at 1920, 2 at 3840, capped at 3
     return Math.min(3, w / 1920);
@@ -267,14 +270,17 @@ export class ResponsiveLayoutService {
     // Font scale for large / TV screens.
     // When DPR zoom is active, body has zoom:targetDpr/dpr which shrinks everything,
     // so multiply fontScale by dpr/targetDpr to compensate for that shrinkage.
+    // CSS font-scale: only used for scaling UP (large/TV). Tablet shrink (< 1) is
+    // applied only to ECharts labels, not to CSS-based card headers / sidenav.
     const rawFontScale = this.getFontScale();
+    const cssFontScale = Math.max(1, rawFontScale); // CSS variable never goes below 1
     const dprZoom = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
     const targetDpr = this.getTargetDpr();
     const dprCompensation = dpr / targetDpr; // e.g., 2.5/1.5=1.67 for ultra-high-res
-    const fontScale = (dprZoom && dprCompensation !== 1 && rawFontScale > 1)
-      ? rawFontScale * dprCompensation
-      : (dprZoom && dprCompensation !== 1) ? dprCompensation : rawFontScale;
+    const fontScale = (dprZoom && dprCompensation !== 1 && cssFontScale > 1)
+      ? cssFontScale * dprCompensation
+      : (dprZoom && dprCompensation !== 1) ? dprCompensation : cssFontScale;
     root.style.setProperty('--dvm-font-scale', fontScale.toString());
 
     // Re-scale ECharts fonts if scale changed (e.g., window moved between monitors)
@@ -392,12 +398,21 @@ export class ResponsiveLayoutService {
     const dpr = window.devicePixelRatio || 1;
     const targetDpr = this.getTargetDpr();
 
-    // Compute effective font scale once per scan
+    // Compute effective ECharts font scale once per scan.
+    // rawFS can be < 1 (tablet shrink), 1 (normal), or > 1 (large/TV).
     const rawFS = this.getFontScale();
     const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-    const effectiveScale = (dprFactor > 1 && rawFS > 1)
-      ? dprFactor * rawFS    // both: multiply to compensate body zoom + large screen
-      : Math.max(dprFactor, rawFS); // one or neither
+    let effectiveScale: number;
+    if (rawFS < 1) {
+      // Tablet: shrink fonts, DPR factor doesn't apply
+      effectiveScale = rawFS;
+    } else if (dprFactor > 1 && rawFS > 1) {
+      // Both DPR compensation and large screen: multiply
+      effectiveScale = dprFactor * rawFS;
+    } else {
+      // One or neither: take the larger deviation from 1
+      effectiveScale = Math.max(dprFactor, rawFS);
+    }
 
     root.querySelectorAll('.card-body > div[id]').forEach((el) => {
       const chart = echarts.getInstanceByDom(el as HTMLElement);
@@ -407,15 +422,19 @@ export class ResponsiveLayoutService {
       if (!option) return;
 
       // --- Font scaling (re-applied when chart rebuilds) ---
-      if (effectiveScale > 1) {
+      // Applies on both large screens (scale > 1) and tablets (scale < 1)
+      if (effectiveScale !== 1) {
         const currentFingerprint = this.getFontFingerprint(option);
         const storedFingerprint = this.fontFingerprints.get(el);
 
         // Apply scaling when:
         // - chart was never scaled (no fingerprint stored)
         // - chart was rebuilt and fonts reset to unscaled defaults
-        //   (current fingerprint is significantly smaller than stored)
-        if (storedFingerprint == null || currentFingerprint < storedFingerprint * 0.8) {
+        //   (fingerprint diverged significantly from stored value)
+        const fingerprintChanged = storedFingerprint == null
+          || (effectiveScale > 1 && currentFingerprint < storedFingerprint * 0.8)
+          || (effectiveScale < 1 && currentFingerprint > storedFingerprint * 1.2);
+        if (fingerprintChanged) {
           this.scaleFontSizes(chart, option, effectiveScale);
           this.fontScaleMap.set(el, effectiveScale);
           // Read post-scaling font sizes as the new fingerprint
@@ -435,13 +454,14 @@ export class ResponsiveLayoutService {
         return;
       }
 
-      // Apply responsive percentage-based grid with containLabel.
+      // Apply responsive percentage-based grid with containLabel,
+      // and add hideOverlap to all axes to prevent label collisions on compact screens.
       const existingGrid = option.grid?.[0] || {};
       const parsePct = (v: any, fallback: number) => {
         if (typeof v === 'string' && v.endsWith('%')) return parseFloat(v) || fallback;
         return fallback;
       };
-      chart.setOption({
+      const axisPatch: any = {
         grid: {
           top: Math.max(parsePct(existingGrid.top, 0), 10) + '%',
           left: Math.max(parsePct(existingGrid.left, 0), 2) + '%',
@@ -449,7 +469,21 @@ export class ResponsiveLayoutService {
           bottom: Math.max(parsePct(existingGrid.bottom, 0), 5) + '%',
           containLabel: true,
         },
-      });
+      };
+
+      // hideOverlap: ECharts will automatically hide overlapping axis labels
+      if (option.xAxis?.length) {
+        axisPatch.xAxis = option.xAxis.map(() => ({
+          axisLabel: { hideOverlap: true },
+        }));
+      }
+      if (option.yAxis?.length) {
+        axisPatch.yAxis = option.yAxis.map(() => ({
+          axisLabel: { hideOverlap: true },
+        }));
+      }
+
+      chart.setOption(axisPatch);
 
       this.gridAppliedElements.add(el);
     });
@@ -478,9 +512,14 @@ export class ResponsiveLayoutService {
     const targetDpr = this.getTargetDpr();
     const rawFS = this.getFontScale();
     const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-    const newScale = (dprFactor > 1 && rawFS > 1)
-      ? dprFactor * rawFS
-      : Math.max(dprFactor, rawFS);
+    let newScale: number;
+    if (rawFS < 1) {
+      newScale = rawFS;
+    } else if (dprFactor > 1 && rawFS > 1) {
+      newScale = dprFactor * rawFS;
+    } else {
+      newScale = Math.max(dprFactor, rawFS);
+    }
 
     if (Math.abs(newScale - this.lastEffectiveScale) < 0.01) return;
 
@@ -503,8 +542,8 @@ export class ResponsiveLayoutService {
       this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
     });
 
-    // Charts that were never scaled (oldScale=1) also need scaling if newScale > 1
-    if (newScale > 1 && this.lastEffectiveScale <= 1) {
+    // Charts that were never scaled (oldScale=1) also need scaling if newScale !== 1
+    if (newScale !== 1 && this.lastEffectiveScale === 1) {
       document.querySelectorAll('.card-body > div[id]').forEach((el) => {
         if (this.fontScaleMap.has(el)) return; // already handled above
         const chart = echarts.getInstanceByDom(el as HTMLElement);
