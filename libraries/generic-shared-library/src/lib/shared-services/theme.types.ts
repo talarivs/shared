@@ -1,0 +1,170 @@
+/**
+ * Theme System — Type Definitions
+ *
+ * Centralized theme configuration types.
+ * Every UI element reads its colors/styles from these interfaces.
+ *
+ * Resolution order (highest to lowest priority):
+ *   widgetOverrides > dashboardOverrides > centralTheme
+ */
+
+// ============ CATEGORY INTERFACES ============
+
+export interface SidebarTheme {
+  bg: string;
+  text: string;
+  hoverBg: string;
+  activeBg: string;
+  borderColor: string;
+}
+
+export interface ToolbarTheme {
+  bg: string;
+  text: string;
+  shadow: string;
+}
+
+export interface ContentTheme {
+  bg: string;
+  text: string;
+  headingText: string;
+}
+
+export interface LayoutTheme {
+  sidebar: SidebarTheme;
+  toolbar: ToolbarTheme;
+  content: ContentTheme;
+}
+
+export interface CardTheme {
+  bg: string;
+  headerBg: string;
+  headerText: string;
+  bodyBg: string;
+  borderColor: string;
+  shadow: string;
+  hoverShadow: string;
+}
+
+export interface ChartTheme {
+  palette: string[];
+  bg: string;
+  textColor: string;
+  axisLineColor: string;
+  axisLabelColor: string;
+  splitLineColor: string;
+  legendTextColor: string;
+  emphasisShadowColor: string;
+  dataLabelInside: string;
+  dataLabelOutside: string;
+}
+
+export interface TooltipTheme {
+  bg: string;
+  borderColor: string;
+  textColor: string;
+  fontSize: number;
+}
+
+export interface TableTheme {
+  headerBg: string;
+  headerText: string;
+  rowBg: string;
+  altRowBg: string;
+  hoverBg: string;
+  borderColor: string;
+  commonBg: string;
+  nonCommonBg: string;
+  frozenBg: string;
+  frozenBorderColor: string;
+}
+
+export interface FilterTheme {
+  bg: string;
+  borderColor: string;
+  text: string;
+  iconColor: string;
+}
+
+export interface StatCardTheme {
+  bg: string;
+  titleColor: string;
+  valueColor: string;
+  borderColor: string;
+  shadow: string;
+}
+
+export interface LegendTheme {
+  textColor: string;
+  borderColor: string;
+  hoverBg: string;
+  activeBg: string;
+  arrowColor: string;
+}
+
+export interface DialogTheme {
+  bg: string;
+  headerBg: string;
+  headerText: string;
+  bodyText: string;
+  borderColor: string;
+  confirmBtnBg: string;
+  confirmBtnText: string;
+  cancelBtnBg: string;
+  cancelBtnText: string;
+}
+
+export interface FormTheme {
+  bg: string;
+  labelColor: string;
+  inputBg: string;
+  inputBorder: string;
+  inputText: string;
+  focusBorder: string;
+  errorColor: string;
+  placeholderColor: string;
+}
+
+export interface ButtonTheme {
+  primaryBg: string;
+  primaryText: string;
+  primaryHoverBg: string;
+  secondaryBg: string;
+  secondaryText: string;
+  disabledBg: string;
+}
+
+export interface ScrollbarTheme {
+  trackBg: string;
+  thumbBg: string;
+  borderColor: string;
+}
+
+// ============ ROOT THEME ============
+
+export interface Theme {
+  name: string;
+  layout: LayoutTheme;
+  card: CardTheme;
+  chart: ChartTheme;
+  tooltip: TooltipTheme;
+  table: TableTheme;
+  filter: FilterTheme;
+  statCard: StatCardTheme;
+  legend: LegendTheme;
+  dialog: DialogTheme;
+  form: FormTheme;
+  button: ButtonTheme;
+  scrollbar: ScrollbarTheme;
+}
+
+// ============ UTILITY TYPES ============
+
+/** Recursive partial — allows overriding any subset of the theme. */
+export type DeepPartial<T> = {
+  [P in keyof T]?: T[P] extends (infer U)[]
+    ? U[]
+    : T[P] extends object
+      ? DeepPartial<T[P]>
+      : T[P];
+};
