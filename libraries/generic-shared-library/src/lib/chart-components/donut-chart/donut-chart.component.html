@@ -53,9 +53,14 @@
     </div>
 
     <div
-      [id]="data.widgetId"
-      [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'"
-      style="width: 100%;"
-    ></div>
+      class="donut-chart-shell"
+      [class.with-legend]="chartData.length > 0"
+      [style.--donut-target-height]="getChartHeight()"
+    >
+      <div
+        [id]="data.widgetId"
+        class="donut-chart-canvas"
+      ></div>
+    </div>
   </div>
 </div>

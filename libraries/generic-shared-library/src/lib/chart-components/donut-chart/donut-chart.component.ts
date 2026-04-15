@@ -54,6 +54,36 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
   // Template-bound getter (donut-chart.component.html references currentlySelectedIndices)
   get currentlySelectedIndices(): number[] { return this.wrapper.currentlySelectedIndices; }
+  getChartHeight(): string {
+    const widget = this.data;
+    const width = window.innerWidth;
+
+    const normalize = (h: any): string | null => {
+      if (h === undefined || h === null || h === '') return null;
+      if (typeof h === 'number') return `${h}px`;
+      const s = String(h).trim();
+      if (!s) return null;
+      return /^\d+(\.\d+)?$/.test(s) ? `${s}px` : s;
+    };
+
+    if (widget && typeof widget === 'object') {
+      if (width < 768) {
+        const sm = normalize(widget.heightSm);
+        if (sm) return sm;
+      }
+      if (width < 1024) {
+        const md = normalize(widget.heightMd);
+        if (md) return md;
+      }
+      const lg = normalize(widget.heightLg);
+      if (lg) return lg;
+
+      const base = normalize(widget.height);
+      if (base) return base;
+    }
+
+    return 'var(--dvm-chart-height-lg, 58vh)';
+  }
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
