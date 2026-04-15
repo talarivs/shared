@@ -41,22 +41,58 @@ export class ResponsiveLayoutService {
     this.defaultWidgetHeight = normalizedHeight;
   }
 
-  resolveWidgetHeight(height: unknown): string {
-    if (height !== undefined && height !== null && height !== '') {
-      if (typeof height === 'number') {
-        return `${height}px`;
+  resolveWidgetHeight(heightOrWidget: unknown): string {
+    const candidate = this.resolveHeightCandidate(heightOrWidget);
+    const normalized = this.normalizeHeightValue(candidate);
+    return normalized ?? this.defaultWidgetHeight;
+  }
+
+  private resolveHeightCandidate(heightOrWidget: unknown): unknown {
+    if (
+      heightOrWidget &&
+      typeof heightOrWidget === 'object' &&
+      !Array.isArray(heightOrWidget)
+    ) {
+      const widget = heightOrWidget as Record<string, unknown>;
+      const width = window.innerWidth;
+
+      if (width < 768 && widget['heightSm'] != null && widget['heightSm'] !== '') {
+        return widget['heightSm'];
       }
 
-      if (typeof height === 'string') {
-        const trimmed = height.trim();
-        if (/^\d+(\.\d+)?$/.test(trimmed)) {
-          return `${trimmed}px`;
-        }
-        return trimmed;
+      if (width < 1024 && widget['heightMd'] != null && widget['heightMd'] !== '') {
+        return widget['heightMd'];
       }
+
+      if (widget['heightLg'] != null && widget['heightLg'] !== '') {
+        return widget['heightLg'];
+      }
+
+      return widget['height'];
     }
 
-    return this.defaultWidgetHeight;
+    return heightOrWidget;
+  }
+
+  private normalizeHeightValue(height: unknown): string | null {
+    if (height === undefined || height === null || height === '') {
+      return null;
+    }
+
+    if (typeof height === 'number') {
+      return `${height}px`;
+    }
+
+    if (typeof height === 'string') {
+      const trimmed = height.trim();
+      if (!trimmed) return null;
+      if (/^\d+(\.\d+)?$/.test(trimmed)) {
+        return `${trimmed}px`;
+      }
+      return trimmed;
+    }
+
+    return null;
   }
 
   /**

@@ -95,9 +95,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
       setTimeout(() => this.initializeChart(), 100);
       return;
     }
-    // Update visible height based on data height
-    const heightStr = this.data?.height || '250px';
-    this.visibleHeight = parseInt(heightStr, 10);
+    this.syncVisibleHeightFromContainer();
     this.initializeChart();
   }
 
@@ -134,6 +132,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     setTimeout(() => this.chart?.resize(), 0);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.syncVisibleHeightFromContainer();
       this.chart?.resize();
     });
 
@@ -188,16 +187,8 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.showLegend = (this.data?.chartConfig && typeof this.data.chartConfig.showLegend !== 'undefined')
       ? Boolean(this.data.chartConfig.showLegend)
       : (typeof this.data?.showLegend !== 'undefined' ? Boolean(this.data.showLegend) : this.showLegend);
-    // Update visibleHeight from actual container for scrollbar calculations
-    try {
-      const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
-      if (actualHeight && actualHeight > 0) {
-        this.visibleHeight = actualHeight;
-      }
-      this.chart?.resize();
-    } catch (e) {
-      // ignore if DOM not ready
-    }
+    this.syncVisibleHeightFromContainer();
+    this.chart?.resize();
 
     console.log('ClusteredBar: loadAndRenderChart called, data=', this.data, 'filters=', filters);
     if (!this.data || !this.data.apiUrl) {
@@ -914,7 +905,7 @@ const newOffset = rowsScrolled;
     }
   }
 
-protected transformData(
+  protected transformData(
   rawData: any[],
   categoryKey: string,
   seriesKey: string,
@@ -1000,4 +991,11 @@ protected transformData(
 
   return { category: sortedCategories, series };
 }
+
+  protected syncVisibleHeightFromContainer(): void {
+    const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
+    if (actualHeight && actualHeight > 0) {
+      this.visibleHeight = actualHeight;
+    }
+  }
 }

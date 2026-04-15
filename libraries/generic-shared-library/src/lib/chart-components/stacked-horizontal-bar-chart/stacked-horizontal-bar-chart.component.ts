@@ -79,6 +79,7 @@ export class StackedHorizontalBarChartComponent
     }
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.syncVisibleHeightFromContainer();
       this.chartInstance?.resize();
     });
 
@@ -158,16 +159,11 @@ export class StackedHorizontalBarChartComponent
   protected resolveWidgetHeight(): void {
     const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
     if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
-      let parsed = NaN;
-      if (typeof widgetHeightRaw === 'number') parsed = widgetHeightRaw;
-      else if (typeof widgetHeightRaw === 'string') {
-        const m = widgetHeightRaw.match(/^(\d+)(px)?$/);
-        if (m) parsed = Number(m[1]);
-      }
-      if (!isNaN(parsed) && parsed > 0) {
-        this.visibleHeight = parsed;
+      if (typeof widgetHeightRaw === 'number' && widgetHeightRaw > 0) {
+        this.visibleHeight = widgetHeightRaw;
       }
     }
+    this.syncVisibleHeightFromContainer();
   }
 
   getContainerHeight(): string {
@@ -177,6 +173,13 @@ export class StackedHorizontalBarChartComponent
       if (typeof widgetHeightRaw === 'number') return `${widgetHeightRaw}px`;
     }
     return `${this.visibleHeight}px`;
+  }
+
+  protected syncVisibleHeightFromContainer(): void {
+    const containerHeight = this.chartContainer?.nativeElement?.clientHeight;
+    if (containerHeight && containerHeight > 0) {
+      this.visibleHeight = containerHeight;
+    }
   }
 
   /**
@@ -304,7 +307,12 @@ export class StackedHorizontalBarChartComponent
       this.resolveWidgetHeight();
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch (e) {}
+      try {
+        if (this.chartContainer && this.chartContainer.nativeElement) {
+          this.chartContainer.nativeElement.style.height = this.getContainerHeight();
+          this.syncVisibleHeightFromContainer();
+        }
+      } catch (e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
       return;
     }
@@ -328,7 +336,12 @@ export class StackedHorizontalBarChartComponent
       const nonCumminsColor = s1?.itemStyle?.color || s1?.color || (widgetChartConfig.barColors && widgetChartConfig.barColors[1]) || '';
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch (e) {}
+      try {
+        if (this.chartContainer && this.chartContainer.nativeElement) {
+          this.chartContainer.nativeElement.style.height = this.getContainerHeight();
+          this.syncVisibleHeightFromContainer();
+        }
+      } catch (e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
     } else {
       this.chartInstance.setOption({});

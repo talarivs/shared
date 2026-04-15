@@ -22,8 +22,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
 
-  @ViewChild('legendContainer')
-  legendContainerRef!: ElementRef<HTMLDivElement>;
   @ViewChild('chartContainer')
   chartContainerRef!: ElementRef<HTMLDivElement>;
 
@@ -48,8 +46,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   private lastRawComputeRows?: any[];
 
   legendItems: { name: string; color: string }[] = [];
-  showLeftArrow = false;
-  showRightArrow = false;
 
   protected unSubscribe$ = new Subject<void>();
   protected filterSub!: Subscription;
@@ -62,7 +58,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:resize')
   onResize() {
     this.myChart?.resize();
-    this.updateArrowVisibility();
   }
 
   constructor(
@@ -108,8 +103,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       this.myChart?.resize();
     });
 
-    // Update arrow visibility after view is ready
-    setTimeout(() => this.updateArrowVisibility(), 200);
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -741,7 +734,12 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
         },
       },
       legend: {
-        show: false, // Disable default legend
+        show: true,
+        type: 'scroll',
+        top: 4,
+        itemWidth: 10,
+        itemHeight: 10,
+        textStyle: { fontSize: 11 },
       },
       grid: {
         left: '20px',
@@ -843,8 +841,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       }
       // Re-apply active visual selection after data reload
       _reapplySelection();
-      this.updateArrowVisibility();
-      setTimeout(() => this.updateArrowVisibility(), 300);
       console.log('Chart rendered successfully');
     } catch (error) {
       console.error('Error setting chart option:', error);
@@ -923,7 +919,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   }
 
 
-   protected setupChartClickEvent(): void {
+  protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       // Handle x-axis label clicks
@@ -979,6 +975,15 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
 
       this.chartFilterHandler.updateFilterSelection(this.data, values);
       this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+    });
+
+    this.myChart.off('legendselectchanged');
+    this.myChart.on('legendselectchanged', (params: any) => {
+      if (!this.data?.enableLegendClick) return;
+      this.myChart.setOption({
+        legend: { selected: { [params.name]: true } },
+      });
+      this.onLegendItemClick(params.name);
     });
   }
 
@@ -1055,31 +1060,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   protected handleResize = (): void => {
     this.myChart?.resize();
   };
-
-  // Legend pagination
-  scrollLegend(direction: 'left' | 'right'): void {
-    const element = this.legendContainerRef?.nativeElement;
-    if (!element) return;
-
-    const scrollAmount = element.clientWidth * 0.8;
-
-    element.scrollBy({
-      left: direction === 'right' ? scrollAmount : -scrollAmount,
-      behavior: 'smooth'
-    });
-  }
-
-  updateArrowVisibility(): void {
-    if (!this.legendContainerRef) return;
-
-    setTimeout(() => {
-      const element = this.legendContainerRef.nativeElement;
-
-      this.showLeftArrow = element.scrollLeft > 0;
-      this.showRightArrow =
-        element.scrollWidth - element.scrollLeft - element.clientWidth > 0;
-    }, 0);
-  }
 
   // ==================== CROSS-FILTERING METHODS ====================
 
