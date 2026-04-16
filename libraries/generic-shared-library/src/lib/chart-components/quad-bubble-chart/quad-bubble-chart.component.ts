@@ -27,6 +27,9 @@ const ecStat: any = ecStatRaw;
   styleUrl: './quad-bubble-chart.component.scss'
 })
 export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
+  get resolvedHeight(): string {
+    return this.responsiveLayoutService.resolveWidgetHeight(this.data);
+  }
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;

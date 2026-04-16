@@ -22,6 +22,9 @@ import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '.
   styleUrl: './line-column-chart.component.scss',
 })
 export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
+  get resolvedHeight(): string {
+    return this.responsiveLayoutService.resolveWidgetHeight(this.data);
+  }
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   protected reflowSub?: Subscription;
@@ -488,3 +491,4 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     this.removeInput();
   }
 }
+
