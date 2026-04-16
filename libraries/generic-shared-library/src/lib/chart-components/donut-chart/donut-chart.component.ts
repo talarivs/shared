@@ -13,6 +13,7 @@ import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { Subscription } from 'rxjs';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
@@ -43,6 +44,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   showRightArrow = false;
 
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
   private configService = inject(ConfigService);
 
@@ -139,7 +141,8 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     categoryKey: string,
     valueKey: string,
   ): DonutSegment[] {
-    const defaultPalette = [
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
+    const defaultPalette = theme.chart?.palette || [
       '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de',
       '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc',
     ];
@@ -177,11 +180,12 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   private buildChart(): void {
     if (!this.chartData?.length) return;
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     const topN = this.data?.top || this.chartData.length;
@@ -206,6 +210,12 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
@@ -216,7 +226,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
             const valueKey = this.data?.valueKey || 'Value';
             const value =
               typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
-            return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
+            return `<div style="text-align:left;"><div><b>${categoryKey}:</b> ${param.name}</div><div><b>${valueKey}:</b> ${value}</div></div>`;
           };
         })(),
       },
@@ -236,7 +246,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
             itemStyle: {
               shadowBlur: 15,
               shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.7)',
+              shadowColor: theme.chart?.emphasisShadowColor || 'rgba(0, 0, 0, 0.7)',
             },
             label: { show: true },
           },

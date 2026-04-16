@@ -6,6 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption } from '../../utils/axis.utils';
 
@@ -24,6 +25,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   private configService = inject(ConfigService);
   private globalFilterService = inject(GlobalFilterService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
@@ -48,7 +50,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -84,6 +86,9 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
     if (!this.data) return;
 
+    // Resolve effective theme: central + dashboard + widget overrides
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
+
     this.allCategories = chartData?.category || [];
 
     const tooltipCfg = this.data?.chartConfig?.tooltip;
@@ -117,6 +122,12 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         ...(formatter ? { formatter } : {}),
       },
       grid: {
@@ -132,7 +143,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
         {
           type: 'bar',
           data: chartData?.value || [],
-          itemStyle: { color: '#5470C6' },
+          itemStyle: { color: theme.chart?.palette?.[0] || '#5470C6' },
         },
       ],
     };

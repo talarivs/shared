@@ -13,6 +13,7 @@ import {
   formatStat,
   formatStatOneDecimal,
 } from './format.utils';
+import { formatValueSafely, TextCaseMode } from './text-case.utils';
 
 // ============ TYPES ============
 
@@ -40,6 +41,12 @@ export interface ChartConfig {
   categoryMatchMode?: 'exact' | 'contains' | 'startsWith' | 'endsWith';
   colorSyncEnabled?: boolean;
   enableFilterSync?: boolean;
+  /** Theme: color for data labels rendered inside bars */
+  dataLabelInsideColor?: string;
+  /** Theme: color for data labels rendered outside bars */
+  dataLabelOutsideColor?: string;
+  /** Theme: color for the total label series */
+  totalLabelColor?: string;
   tooltip?: TooltipConfig;
   yAxis?: AxisConfig;
   /** For dual-axis charts (line-column) */
@@ -236,18 +243,25 @@ export function buildGridConfig(
 // ============ TOOLTIP UTILITIES ============
 
 /**
- * Build default tooltip configuration
+ * Build default tooltip configuration.
+ *
+ * @param customConfig - per-chart tooltip config from widget JSON
+ * @param themeTooltip - optional theme tooltip tokens (bg, borderColor, textColor, fontSize).
+ *                      When provided, replaces the hardcoded defaults.
  */
-export function buildTooltipConfig(customConfig?: TooltipConfig): any {
+export function buildTooltipConfig(
+  customConfig?: TooltipConfig,
+  themeTooltip?: { bg?: string; borderColor?: string; textColor?: string; fontSize?: number },
+): any {
   const defaultConfig = {
     trigger: customConfig?.trigger || 'item',
-    backgroundColor: '#fff',
-    borderColor: '#ccc',
+    backgroundColor: themeTooltip?.bg || '#fff',
+    borderColor: themeTooltip?.borderColor || '#ccc',
     borderWidth: 1,
     padding: [10, 14],
     textStyle: {
-      color: '#333',
-      fontSize: 13,
+      color: themeTooltip?.textColor || '#333',
+      fontSize: themeTooltip?.fontSize || 13,
     },
   };
 
@@ -410,7 +424,7 @@ export function buildConfigurableTooltipFormatter(
       title = title.replace('{param.name}', data?.name || '');
       title = title.replace('{param.seriesName}', data?.seriesName || '');
       title = title.replace('{param.value}', data?.value ?? '');
-      lines.push(`<b>${title}</b>`);
+      lines.push(`<div style="text-align:left;"><b>${title}</b></div>`);
     }
 
     for (const field of tooltipConfig.fields!) {
@@ -429,14 +443,16 @@ export function buildConfigurableTooltipFormatter(
       }
 
       const formattedValue = formatTooltipValue(rawValue, field);
-      lines.push(`<div><b>${label}:</b> ${formattedValue}</div>`);
+      // Keys bold + left-aligned per UI Standards (Point 2)
+      lines.push(`<div style="text-align:left;"><b>${label}:</b> ${formattedValue}</div>`);
     }
 
     if (tooltipConfig.showPercentage && data?.percent !== undefined) {
-      lines.push(`<div><b>Percentage:</b> ${Number(data.percent).toFixed(1)}%</div>`);
+      lines.push(`<div style="text-align:left;"><b>Percentage:</b> ${Number(data.percent).toFixed(1)}%</div>`);
     }
 
-    return `<div style="line-height: 1.8;">${lines.join('')}</div>`;
+    // Left-aligned wrapper per UI Standards (Point 2)
+    return `<div style="text-align:left; line-height: 1.8;">${lines.join('')}</div>`;
   };
 }
 
@@ -490,11 +506,12 @@ export function buildConfigurableStackedTooltipFormatter(
 
         if (rawValue !== undefined) {
           const formattedValue = formatTooltipValue(rawValue, field);
-          lines.push(`<div><b>${label}:</b> ${formattedValue}</div>`);
+          // Keys bold + left-aligned per UI Standards (Point 2)
+          lines.push(`<div style="text-align:left;"><b>${label}:</b> ${formattedValue}</div>`);
         }
       }
 
-      return `<div style="line-height: 1.8;">${lines.join('')}</div>`;
+      return `<div style="text-align:left; line-height: 1.8;">${lines.join('')}</div>`;
     };
   }
 
@@ -531,10 +548,11 @@ export function buildTreemapTooltipFormatter(
       else rawValue = params.data?.[field.key];
 
       const formattedValue = formatTooltipValue(rawValue, field);
-      lines.push(`${label}: ${formattedValue}`);
+      // Keys bold + left-aligned per UI Standards (Point 2)
+      lines.push(`<div style="text-align:left;"><b>${label}:</b> ${formattedValue}</div>`);
     }
 
-    return lines.join('<br/>');
+    return `<div style="text-align:left; line-height:1.8;">${lines.join('')}</div>`;
   };
 }
 
@@ -579,7 +597,9 @@ export function buildSeriesWithLabels(
             ? formatPercentageLabel(params.value)
             : formatValueLabel(params.value),
         fontSize: 10,
-        color: dataLabelPosition === 'inside' ? '#fff' : '#333',
+        color: dataLabelPosition === 'inside'
+          ? (config?.dataLabelInsideColor || '#fff')
+          : (config?.dataLabelOutsideColor || '#333'),
       };
     }
 
@@ -595,7 +615,7 @@ export function buildSeriesWithLabels(
 export function buildTotalLabelSeries(
   totals: number[],
   stackType: 'normal' | 'percentage',
-  config?: { offset?: [number, number] },
+  config?: { offset?: [number, number]; totalLabelColor?: string },
 ): SeriesConfig {
   return {
     name: 'Total',
@@ -608,7 +628,7 @@ export function buildTotalLabelSeries(
       formatter: (params: any) =>
         stackType === 'percentage' ? '100%' : formatValueLabel(totals[params.dataIndex]),
       fontSize: 11,
-      color: '#333',
+      color: config?.totalLabelColor || '#333',
       fontWeight: 'bold',
     },
     itemStyle: { color: 'transparent' },
@@ -673,6 +693,25 @@ export function buildXAxisConfig(categories: string[], enableClickEvents: boolea
       clickable: enableClickEvents,
     },
   };
+}
+
+/**
+ * Build a category-axis label formatter that applies Capital/Camel case
+ * per UI Standards (Point 4). Numbers and quarter codes (Q1..Q4) are passed through.
+ *
+ * Usage in chart components:
+ *   xAxis: { ..., axisLabel: { formatter: buildCategoryAxisFormatter(data?.textCase) } }
+ */
+export function buildCategoryAxisFormatter(mode: TextCaseMode = 'capital'): (value: any) => string {
+  return (value: any) => formatValueSafely(value, mode);
+}
+
+/**
+ * Format legend item names per UI Standards (Point 4).
+ * Pass the formatter to legend.formatter in the ECharts option.
+ */
+export function buildLegendNameFormatter(mode: TextCaseMode = 'capital'): (name: string) => string {
+  return (name: string) => formatValueSafely(name, mode);
 }
 
 /**

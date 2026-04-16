@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption } from '../../utils/axis.utils';
 
@@ -22,6 +23,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
@@ -44,7 +46,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -78,6 +80,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allCategories = chartData?.category || [];
 
     const tooltipCfg = this.data?.chartConfig?.tooltip;
@@ -105,6 +108,12 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         ...(formatter ? { formatter } : {}),
       },
       grid: {
@@ -122,7 +131,7 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
           data: chartData?.value || [],
           smooth: true,
           lineStyle: { width: 2 },
-          itemStyle: { color: '#91cc75' },
+          itemStyle: { color: theme.chart?.palette?.[1] || '#91cc75' },
         },
       ],
     };

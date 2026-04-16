@@ -4,13 +4,11 @@
   <!-- TOP TOOLBAR -->
       <mat-toolbar
       class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
-      [style.background-image]="toolbarBackgroundImage"
-      [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'"
-      style="position: fixed; top: 0; left: 0; right: 0; z-index: 1001; padding: 0.5rem; height: var(--top-toolbar-height); min-height: var(--top-toolbar-height); box-sizing: border-box;">
+      style="position: fixed; top: 0; left: 0; right: 0; z-index: 1001; padding: 0.5rem; height: var(--top-toolbar-height); min-height: var(--top-toolbar-height); box-sizing: border-box; background-color: var(--dvm-toolbar-bg, #9ccafb); color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
 
     <div class="d-flex align-items-center">
       <button mat-icon-button class="mobile-menu-toggle me-2" *ngIf="isMobileLayout" (click)="toggleSidebar()"
-        [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'" aria-label="Toggle navigation menu">
+        style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));" aria-label="Toggle navigation menu">
         <mat-icon>menu</mat-icon>
       </button>
       <img [src]="logo" alt="Logo"
@@ -26,10 +24,10 @@
       <img *ngIf="!useAltSidenav" [src]="secondaryLogo" alt="Secondary Logo"
            class="secondary-logo"
            style="margin-right: 6px;">
-      <div [style.color]="useAltSidenav ? 'white' : 'inherit'" style="font-weight: 500;">Welcome {{ username }}</div>
+      <div style="font-weight: 500; color: var(--dvm-toolbar-text, inherit);">Welcome {{ username }}</div>
 
       <button mat-icon-button (click)="logout()" title="Logout"
-              [style.color]="useAltSidenav ? 'white' : 'rgb(37, 32, 97)'">
+              style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
         <mat-icon>logout</mat-icon>
       </button>
     </div>
@@ -43,17 +41,18 @@
                       [mode]="isMobileLayout ? 'over' : 'side'"
                       [opened]="isMobileLayout ? isMobileDrawerOpen : true"
                       class="sidenav transition-all duration-300 ease-in-out"
-                      [style.background-color]="useAltSidenav ? '#000' : (secondaryColor2 || secondaryColor || '#97c6f9')"
                       [style.overflow]="'hidden'"
                       style="top: var(--top-toolbar-height);
                         height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));
                         box-shadow: 4px 0 10px rgba(1,12,60,0.2);
-                        z-index: 1000;"
+                        z-index: 1000;
+                        background-color: var(--dvm-sidebar-bg, #97c6f9);
+                        color: var(--dvm-sidebar-text, #000);"
                       [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : 'clamp(220px, 16vw, 320px)')">
 
       <div class="flex items-center justify-between px-3" style="padding-top: 24px; padding-bottom: 8px;">
         <button mat-icon-button (click)="toggleSidebar()"
-          [style.color]="useAltSidenav ? 'white' : 'rgb(18,17,17)'">
+          style="color: var(--dvm-sidebar-text, rgb(18,17,17));">
           <mat-icon>menu</mat-icon>
         </button>
       </div>
@@ -72,11 +71,11 @@
              [matTooltip]="item.name"
              matTooltipPosition="right">
 
-            <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+            <mat-icon style="color: var(--dvm-sidebar-text, black);" class="pt-2">
               {{ item.icon }}
             </mat-icon>
 
-            <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;"
+            <span style="padding-left:20px; font-weight:500; color: var(--dvm-sidebar-text, black);"
                   [ngClass]="{'hidden': isCollapsed}">
               {{ item.name }}
             </span>
@@ -91,17 +90,16 @@
                [matTooltip]="item.name"
                matTooltipPosition="right">
 
-              <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+              <mat-icon style="color: var(--dvm-sidebar-text, black);" class="pt-2">
                 {{ item.icon }}
               </mat-icon>
 
-              <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;"
+              <span style="padding-left:20px; font-weight:500; color: var(--dvm-sidebar-text, black);"
                     [ngClass]="{'hidden': isCollapsed}">
                 {{ item.name }}
               </span>
 
-              <mat-icon *ngIf="!isCollapsed && item.name !== 'Quotes'" style="margin-left:auto;"
-                        [style.color]="useAltSidenav ? 'white' : 'black'">
+              <mat-icon *ngIf="!isCollapsed && item.name !== 'Quotes'" style="margin-left:auto; color: var(--dvm-sidebar-text, black);">
                 {{ isMenuExpanded(item.name) ? 'expand_less' : 'expand_more' }}
               </mat-icon>
             </a>
@@ -119,11 +117,11 @@
                    [matTooltip]="child.name"
                    matTooltipPosition="right">
 
-                  <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                  <mat-icon style="color: var(--dvm-sidebar-text, black);" class="pt-2">
                     {{ child.icon }}
                   </mat-icon>
 
-                  <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;">
+                  <span style="padding-left:20px; font-weight:500; color: var(--dvm-sidebar-text, black);">
                     {{ child.name }}
                   </span>
                 </a>
@@ -136,16 +134,15 @@
                      [matTooltip]="child.name"
                      matTooltipPosition="right">
 
-                    <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                    <mat-icon style="color: var(--dvm-sidebar-text, black);" class="pt-2">
                       {{ child.icon }}
                     </mat-icon>
 
-                    <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:20px; font-weight:500;">
+                    <span style="padding-left:20px; font-weight:500; color: var(--dvm-sidebar-text, black);">
                       {{ child.name }}
                     </span>
 
-                    <mat-icon *ngIf="child.name !== 'Manage Quotes'" style="margin-left:auto;"
-                              [style.color]="useAltSidenav ? 'white' : 'black'">
+                    <mat-icon *ngIf="child.name !== 'Manage Quotes'" style="margin-left:auto; color: var(--dvm-sidebar-text, black);">
                       {{ isMenuExpanded(child.name) ? 'expand_less' : 'expand_more' }}
                     </mat-icon>
                   </a>
@@ -160,11 +157,11 @@
                        [matTooltip]="grandchild.name"
                        matTooltipPosition="right">
 
-                      <mat-icon [style.color]="useAltSidenav ? 'white' : 'black'" class="pt-2">
+                      <mat-icon style="color: var(--dvm-sidebar-text, black);" class="pt-2">
                         {{ grandchild.icon }}
                       </mat-icon>
 
-                       <span [style.color]="useAltSidenav ? 'white' : 'black'" style="padding-left:40px; font-weight:500;">
+                       <span style="padding-left:40px; font-weight:500; color: var(--dvm-sidebar-text, black);">
                         {{ grandchild.name }}
                       </span>
                     </a>

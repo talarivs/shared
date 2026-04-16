@@ -17,6 +17,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 @Component({
@@ -32,6 +33,7 @@ export class MultiLevelComparisonChartComponent
   private destroy$ = new Subject<void>();
   private lastFilters: any = null;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
 
   // Cross-filtering state
@@ -133,7 +135,7 @@ export class MultiLevelComparisonChartComponent
   }
 
   ngAfterViewInit(): void {
-    this.chart = echarts.init(this.chartRef.nativeElement);
+    this.chart = echarts.init(this.chartRef.nativeElement, 'dvm');
     this.renderChart();
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
@@ -252,10 +254,12 @@ export class MultiLevelComparisonChartComponent
   renderChart(): void {
     // Ensure chart DOM is available (template uses *ngIf="data")
     if (!this.chart && this.chartRef && this.chartRef.nativeElement) {
-      this.chart = echarts.init(this.chartRef.nativeElement);
+      this.chart = echarts.init(this.chartRef.nativeElement, 'dvm');
     }
 
     if (!this.response) return;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
 
     // Resolve all keys from JSON config (this.data)
     const engineField   = this.key('engineKey');
@@ -451,7 +455,12 @@ const barSeriesName =
 
       tooltip: {
         trigger: 'axis',
-        textStyle: { fontSize: s(12) },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || s(12),
+        },
         formatter: (params: any) => {
           if (!Array.isArray(params) || !params.length) return '';
           const idx = params[0].dataIndex;

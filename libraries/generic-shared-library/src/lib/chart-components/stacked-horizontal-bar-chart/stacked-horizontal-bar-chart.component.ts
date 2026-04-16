@@ -15,6 +15,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { CommonModule } from '@angular/common';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
@@ -45,6 +46,7 @@ export class StackedHorizontalBarChartComponent
 
   chartInstance!: echarts.ECharts;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
   protected unSubscribe$: Subject<void> = new Subject();
   // Scroll / slice support
@@ -73,7 +75,7 @@ export class StackedHorizontalBarChartComponent
   ) {}
 
   ngAfterViewInit(): void {
-    this.chartInstance = echarts.init(this.chartContainer.nativeElement);
+    this.chartInstance = echarts.init(this.chartContainer.nativeElement, 'dvm');
     if (this.chartData) {
       this.initChart(this.chartData);
     }
@@ -377,6 +379,7 @@ export class StackedHorizontalBarChartComponent
   }
 
   protected renderChartWithVisibleData(cumminsLabel: string, nonCumminsLabel: string, cumminsColor: string, nonCumminsColor: string): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const displayCategories = (this.visibleCategories || []).slice();
     const series0 = (this.visibleSeries[0]?.data || []).slice();
     const series1 = (this.visibleSeries[1]?.data || []).slice();
@@ -402,7 +405,16 @@ export class StackedHorizontalBarChartComponent
 
     const option = {
       grid: gridConfig,
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
+      },
       legend: { data: [cumminsLabel, nonCumminsLabel] },
       xAxis: {
         type: 'value',

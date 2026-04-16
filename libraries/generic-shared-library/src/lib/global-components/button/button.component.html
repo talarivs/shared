@@ -1,6 +1,6 @@
 <div class="button-wrap" [ngClass]="{ 'icon-only': !showMainButton }">
   <button *ngIf="showMainButton" class="btn" [ngClass]="{ 'btn-selected': isSelected() }" (click)="onClick(data.key)">
-    {{ data.label }}
+    {{ displayLabel }}
   </button>
 
   <button *ngIf="isResetVisible" type="button" mat-icon-button class="reset-icon-btn" [style.height]="data?.iconHeight"

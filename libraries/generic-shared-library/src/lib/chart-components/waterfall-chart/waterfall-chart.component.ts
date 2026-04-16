@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { CommonModule } from '@angular/common';
@@ -25,6 +26,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
@@ -50,7 +52,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -104,6 +106,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allCategories = chartData?.category || [];
 
     const categories = this.allCategories;
@@ -128,6 +131,12 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
         trigger: 'axis',
         appendToBody: true,
         axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);

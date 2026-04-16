@@ -1,6 +1,6 @@
 
 .dropdown {
-  background-color: #ffffff;
+  background-color: var(--dvm-filter-bg, #ffffff);
   padding-top: 5px;
 
   .mat-label {
@@ -16,7 +16,7 @@
 ::ng-deep
   .mat-mdc-form-field-type-mat-select:not(.mat-form-field-disabled)
   .mat-mdc-text-field-wrapper {
-  background-color: #ffffff;
+  background-color: var(--dvm-filter-bg, #ffffff);
 }
 .reset {
   padding-top: 20px;

@@ -6,7 +6,7 @@
   h3 {
     font-size: calc(18px * var(--dvm-font-scale, 1));
     font-weight: 600;
-    color: #333;
+    color: var(--dvm-content-text, #333);
     margin: 0;
   }
 }
@@ -24,10 +24,10 @@
   overflow: auto;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  background: #fff;
+  background: var(--dvm-card-bg, #fff);
   padding: 0;
 
-  border: 2px solid #d1d0d0; /* ✅ outer border here */
+  border: 2px solid var(--dvm-table-border-color, #d1d0d0); /*  outer border here */
 }
 
 
@@ -42,7 +42,7 @@
   border-collapse: separate;
   border-spacing: 0;
   font-size: calc(14px * var(--dvm-font-scale, 1));
-  color: #333;
+  color: var(--dvm-content-text, #333);
 
   table-layout: auto;  /* auto width based on content */
   width: 100%;      /* fill container width */
@@ -58,17 +58,17 @@
 .table-header th {
   position: sticky;
   top: 0;
-  background: #cdcdcdcb;
+  background: var(--dvm-table-header-bg, #cdcdcdcb);
   padding: 16px 12px;
   font-weight: 700;
   text-align: left;
-  border-bottom: 2px solid #e2e8f0;
-  color: #1e293b;
+  border-bottom: 2px solid var(--dvm-table-border-color, #e2e8f0);
+  color: var(--dvm-table-header-text, #1e293b);
   z-index: 2;
   text-transform: uppercase;
   font-size: calc(12px * var(--dvm-font-scale, 1));
   letter-spacing: 0.5px;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--dvm-table-border-color, #e2e8f0);
   white-space: nowrap; /* headers also don’t wrap */
   min-width: 180px; /* minimum column width */
 }
@@ -80,10 +80,10 @@
 /* Table cells */
 .custom-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--dvm-table-border-color, #f0f0f0);
   vertical-align: middle;
   transition: background 0.2s ease;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--dvm-table-border-color, #e2e8f0);
   min-width: 180px; /* minimum column width */
 }
 
@@ -98,8 +98,14 @@
   border-right: none;
 }
 
+// ── Configurable column partition lines (UI Standards Point 5) ──
+.custom-table th.column-divider,
+.custom-table td.column-divider {
+  border-right: 1px solid var(--dvm-table-border-color, #e2e8f0);
+}
+
 .custom-table tr:hover td {
-  background: #f6f8fa;
+  background: var(--dvm-table-alt-row-bg, #f6f8fa);
 }
 
 /* Editable input */
@@ -153,7 +159,7 @@
   justify-content: flex-end;
   gap: 16px;
   padding-top: 16px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--dvm-table-border-color, #e2e8f0);
 }
 
 
@@ -184,7 +190,7 @@
 }
 
 .btn-cancel {
-  background-color: #f44336 !important; /* Red */
+  background-color: var(--dvm-form-error-color, #f44336) !important; /* Red */
   color: white !important;
 }
 .btn-cancel:hover {
@@ -194,17 +200,17 @@
 
 
 .action-button:disabled {
-  background-color: #e0e0e0 !important;
+  background-color: var(--dvm-btn-disabled-bg, #e0e0e0) !important;
   color: rgba(0, 0, 0, 0.38) !important;
 }
 
 .error-message {
-  color: #f44336;
-  
+  color: var(--dvm-form-error-color, #f44336);
+
 }
 
 .error-link {
-  color: #f44336;
+  color: var(--dvm-form-error-color, #f44336);
   text-decoration: underline;
   cursor: pointer;
   font-weight: 500;
@@ -291,11 +297,11 @@
 
 // Frozen body cells need opaque background
 .custom-table td.frozen-col {
-  background-color: #fff;
+  background-color: var(--dvm-table-frozen-bg, #fff);
 }
 
 .custom-table tr:hover td.frozen-col {
-  background-color: #f6f8fa;
+  background-color: var(--dvm-table-alt-row-bg, #f6f8fa);
 }
 
 // Frozen header cells — highest z-index

@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
 @Component({
@@ -19,6 +20,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
@@ -43,7 +45,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -66,6 +68,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allSliceNames = (chartData || []).map((item) => item.name);
 
     const option = {
@@ -75,6 +78,12 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: buildConfigurableTooltipFormatter(this.data?.chartConfig?.tooltip) || '{a} <br/>{b} : {c} ({d}%)',
       },
       legend: {
@@ -91,7 +100,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
             itemStyle: {
               shadowBlur: 10,
               shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.5)',
+              shadowColor: theme.chart?.emphasisShadowColor || 'rgba(0, 0, 0, 0.5)',
             },
           },
         },

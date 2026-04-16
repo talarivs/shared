@@ -34,6 +34,7 @@ import {
   NgSelectModule,
 } from '@ng-select/ng-select';
 import { MatIcon } from '@angular/material/icon';
+import { formatDisplayText, formatValueSafely } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-global-dropdown',
@@ -231,6 +232,22 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   setDisabledState?(isDisabled: boolean): void {}
+
+  /**
+   * Display-formatting helpers for template.
+   * Per UI Standards (Point 3): filter/dropdown names and values in Capital Case.
+   * The textCase can be overridden per-widget via `data.textCase` config.
+   */
+  formatLabel(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(value, mode);
+  }
+
+  formatOption(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatValueSafely(value, mode);
+  }
+
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();

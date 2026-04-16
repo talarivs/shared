@@ -5,6 +5,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HttpClient } from '@angular/common/http';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-button',
@@ -48,6 +49,14 @@ export class ButtonComponent implements OnInit {
 
   get showMainButton(): boolean {
     return this.data?.iconOnly !== true;
+  }
+
+  /**
+   * Per UI Standards (Point 3): button label in Capital Case unless overridden.
+   */
+  get displayLabel(): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(this.data?.label, mode);
   }
 
   get insightTooltipText(): string {

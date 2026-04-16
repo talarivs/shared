@@ -2,24 +2,24 @@
 .tree-card {
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--dvm-card-bg, #fff);
   border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--dvm-table-border-color, #e0e0e0);
   overflow: hidden;
 }
 
 // ── Header ───────────────────────────────────────────────────────────────────
 .tree-header {
   padding: 10px 14px 8px;
-  border-bottom: 1px solid #ececec;
-  background: #f8f9fb;
+  border-bottom: 1px solid var(--dvm-table-border-color, #ececec);
+  background: var(--dvm-card-header-bg, #f8f9fb);
 }
 
 .tree-title {
   margin: 0;
   font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: 700;
-  color: #2b3846;
+  color: var(--dvm-card-header-text, #2b3846);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -67,7 +67,7 @@
   cursor: default;
 
   &:hover {
-    background: #f0f4f8;
+    background: var(--dvm-table-hover-bg, #f0f4f8);
   }
 
   &.clickable {
@@ -82,7 +82,7 @@
   // Indent by level using padding-left
   &.level-0 {
     padding-left: 4px;
-    background: #eef2f7;
+    background: var(--dvm-table-alt-row-bg, #eef2f7);
     margin-bottom: 2px;
     border-radius: 6px;
   }
@@ -105,7 +105,7 @@
   font-size: calc(18px * var(--dvm-font-scale, 1));
   width: calc(18px * var(--dvm-font-scale, 1));
   height: calc(18px * var(--dvm-font-scale, 1));
-  color: #607080;
+  color: var(--dvm-filter-icon-color, #607080);
   cursor: pointer;
   transition: transform 0.2s ease;
   flex-shrink: 0;

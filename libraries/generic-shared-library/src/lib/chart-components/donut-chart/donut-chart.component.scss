@@ -21,18 +21,18 @@
 
 .scroll-arrow {
   flex-shrink: 0;
-  border: 1px solid #d1d1d1;
-  background: #fff;
+  border: 1px solid var(--dvm-legend-border-color, #d1d1d1);
+  background: var(--dvm-card-bg, #fff);
   cursor: pointer;
   font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: bold;
   padding: 1px 6px;
-  color: #333;
+  color: var(--dvm-legend-text-color, #333);
   transition: background-color 0.2s;
 }
 
 .scroll-arrow:hover {
-  background-color: #e0e0e0;
+  background-color: var(--dvm-legend-hover-bg, #e0e0e0);
 }
 
 .legend-item {
@@ -51,7 +51,7 @@
 
 .legend-label {
   font-size: calc(11px * var(--dvm-font-scale, 1));
-  color: #333;
+  color: var(--dvm-legend-text-color, #333);
   white-space: nowrap;
 }
 

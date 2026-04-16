@@ -7,7 +7,8 @@ import {
   ElementRef,
   ViewChild,
   AfterViewInit,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
@@ -16,6 +17,7 @@ import * as echarts from 'echarts';
 import { ConfigService} from '@shared-lib/shared-services/config.service';
 import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
+import { ThemeService } from '@shared-lib/shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 
 export interface StackedBarSeries {
@@ -63,6 +65,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
 
   protected chart!: echarts.ECharts;
   private resizeObserver!: ResizeObserver;
+  private themeService = inject(ThemeService);
   protected lastRawBar: any[] = [];
   protected exclusiveLegendName: string | null = null;
 
@@ -95,7 +98,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
     if (!this.chartContainer) {
       console.error('Stacked100Bar: chartContainer still not available');
       return;
-    }    this.chart = echarts.init(this.chartContainer.nativeElement);
+    }    this.chart = echarts.init(this.chartContainer.nativeElement, 'dvm');
     this.resizeObserver.observe(this.chartContainer.nativeElement);
     console.log('Stacked100Bar: Chart instance initialized:', this.chart);
     this.filterSub = this.globalFilterService.filter$
@@ -210,6 +213,8 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       return;
     }
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
+
     console.log('Stacked100Bar: Creating chart option...');
     // Compact number formatter for K/M display
     const formatCompact = (n: number) => {
@@ -310,6 +315,12 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (params: any) => {
           // params is an array of series items for the hovered category
           if (!Array.isArray(params) || params.length === 0) return '';

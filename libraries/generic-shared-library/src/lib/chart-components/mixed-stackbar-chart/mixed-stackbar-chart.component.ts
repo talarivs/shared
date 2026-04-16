@@ -6,6 +6,7 @@ import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-s
 import { formatStat } from '@shared-lib/utils/format.utils';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '@shared-lib/shared-services/responsive-layout.service';
+import { ThemeService } from '@shared-lib/shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '@shared-lib/utils/filter.utils';
 
@@ -20,6 +21,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   private myChart!: echarts.ECharts;
   private resizeObserver!: ResizeObserver;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
 
   @ViewChild('chartContainer')
@@ -115,7 +117,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     }
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
       this.resizeObserver.observe(chartDom);
     }
 
@@ -282,6 +284,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       'lineChartData:',
       lineChartData,
     );
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const labelPrefix = this.data?.labelPrefix || '';
 
     // Determine x-axis label rotation:
@@ -681,6 +684,12 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (param: any) => {
           const humanize = (s: any) => {
             if (s === null || s === undefined) return '';

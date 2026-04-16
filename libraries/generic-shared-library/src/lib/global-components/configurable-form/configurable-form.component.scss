@@ -1,6 +1,6 @@
 .configurable-form {
   border-radius: 24px;
-  background: #ffffff;
+  background: var(--dvm-form-bg, #ffffff);
   box-shadow: 0 12px 36px rgba(26, 32, 44, 0.12);
   overflow: hidden;
   font-family: 'Segoe UI', Arial, sans-serif;
@@ -115,26 +115,26 @@
 .field-label {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--dvm-form-label-color, #1f2937);
 }
 
 .required {
-  color: #ef4444;
+  color: var(--dvm-form-error-color, #ef4444);
   margin-left: 4px;
 }
 
 .field-control {
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--dvm-form-input-border, #d1d5db);
   border-radius: 10px;
   padding: 12px 14px;
   font-size: 14px;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  background-color: #ffffff;
+  background-color: var(--dvm-form-bg, #ffffff);
 }
 
 .field-control:focus {
-  border-color: #3a7ced;
+  border-color: var(--dvm-form-focus-border, #3a7ced);
   box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
 }
 
@@ -149,7 +149,7 @@ select.field-control {
 
 .field-error {
   font-size: 12px;
-  color: #dc2626;
+  color: var(--dvm-form-error-color, #dc2626);
 }
 
 .form-actions {

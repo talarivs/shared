@@ -16,6 +16,7 @@ import { debounceTime, EMPTY, Subject, Subscription, switchMap, takeUntil } from
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'lib-drill-down',
@@ -213,8 +214,10 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
           return null;
         }
 
+        // Per UI Standards (Point 4): headers in Capital Case unless overridden
+        const headerCase = (this.data?.textCase || 'capital') as any;
         const column: any = {
-          name: header.name,
+          name: formatDisplayText(header.name, headerCase),
           prop: header.prop,
           width: header.width || undefined,
           type: header.type || undefined,

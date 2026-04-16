@@ -6,6 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { getSeriesColor, ColorConfig } from '../../utils/color.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
@@ -26,6 +27,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   private configService = inject(ConfigService);
   private chartFilterHandler = inject(ChartFilterHandlerService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
@@ -48,7 +50,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -70,6 +72,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   protected initChart(chartData: any): void {
     if (!chartData) return;
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
     let categories: string[] = [];
     let seriesData: any[] = [];
@@ -145,6 +148,12 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         axisPointer: { type: 'shadow' },
         ...(formatter ? { formatter } : {}),
       },

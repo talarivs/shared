@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildTooltipConfig } from '../../utils/chart.utils';
 import { getDefaultColor, getContrastingTextColor } from '../../utils/color.utils';
 
@@ -72,6 +73,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
   private allTasks: TaskItem[] = [];
   private visibleTasks: TaskItem[] = [];
@@ -110,7 +112,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   protected loadAndRenderChart(filters?: any): void {
     if (!this.myChart) {
-      this.myChart = echarts.init(this.chartHost.nativeElement);
+      this.myChart = echarts.init(this.chartHost.nativeElement, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -361,6 +363,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const left = this.resolveLeft(tasks);
     const showProgressLabel = this.data?.chartConfig?.showProgressLabel !== false;
     const useProgressTrack = this.data?.chartConfig?.showProgressTrack !== false;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const tooltipConfig = buildTooltipConfig(this.data?.chartConfig?.tooltip);
     const taskLabelFontSize = this.resolveTaskLabelFontSize();
     const axisPosition = String(this.data?.chartConfig?.axisPosition || 'top').toLowerCase() === 'bottom'
@@ -382,6 +385,12 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         ...tooltipConfig,
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
       },
       xAxis: this.buildTimelineAxes(mode, domain, axisPosition, responsiveUpperMode),
       yAxis: {
