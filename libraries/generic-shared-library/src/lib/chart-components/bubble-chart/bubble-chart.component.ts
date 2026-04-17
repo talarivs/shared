@@ -129,8 +129,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
         {
           type: 'scatter',
           data: chartData?.points,
-          symbolSize: function (data: any[]) {
-            return Math.sqrt(data[2]) / 100;
+          symbolSize: (data: any[]) => {
+            const pointCount = chartData?.points?.length || 0;
+            const raw = Math.sqrt(data[2]) / 100;
+            // Single bubble: ensure a visible minimum size for better readability
+            if (pointCount === 1) return Math.max(raw, 50);
+            return Math.max(raw, 8);
           },
           emphasis: {
             focus: 'series',

@@ -196,7 +196,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
               return '';
             }
             const diff = params.value[2] - params.value[1];
-            return `${params.value[0]}<br/>Value: ${oneDecimalWithCommas(diff)}`;
+            return `<div style="text-align:left;"><b>${params.value[0]}</b><br/><b>Value:</b> ${oneDecimalWithCommas(diff)}</div>`;
           }
 
           // For top labels on 'DBU Cost' and 'DBU Out' (seriesIndex 1)
@@ -205,7 +205,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
               return '';
             }
             const value = params.value[3]; // Raw value from data
-            return `${params.value[0]}<br/>Value: ${oneDecimalWithCommas(value)}`;
+            return `<div style="text-align:left;"><b>${params.value[0]}</b><br/><b>Value:</b> ${oneDecimalWithCommas(value)}</div>`;
           }
 
           return '';
