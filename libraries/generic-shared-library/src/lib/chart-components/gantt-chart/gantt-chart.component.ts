@@ -403,7 +403,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         axisTick: { show: false },
         axisLabel: {
           width: left - 24,
-          color: '#0f172a',
+          color: theme.chart?.textColor || '#0f172a',
           fontWeight: 500,
           fontSize: taskLabelFontSize,
           lineHeight: Math.round(taskLabelFontSize * 1.25),

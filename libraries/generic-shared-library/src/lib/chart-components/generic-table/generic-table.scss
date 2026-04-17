@@ -465,7 +465,7 @@
 ::ng-deep .mat-mdc-header-cell.column-divider,
 ::ng-deep .mat-mdc-cell.column-divider,
 .tableheader.column-divider {
-  border-right: 1px solid var(--dvm-table-border-color, #e0e0e0);
+  border-right: 2px solid var(--dvm-table-frozen-border-color, #b0b0b0) !important;
 }
 
 // Optional sticky body rows configured via freezeBodyRows/freezeBodyRowCount

@@ -219,3 +219,13 @@
   border-right: 1px solid #ccc;
   text-align: left;
 }
+
+// ── Configurable column partition lines (UI Standards Point 5) ──
+// Applied via cellClass/headerClass 'column-divider' on ngx-datatable columns.
+// Config:
+//   data.showColumnDividers = true   → show on ALL columns
+//   data.dividerColumns = ['prop1']  → show only after specified columns
+::ng-deep .datatable-header-cell.column-divider,
+::ng-deep .datatable-body-cell.column-divider {
+  border-right: 2px solid var(--dvm-table-frozen-border-color, #b0b0b0) !important;
+}
