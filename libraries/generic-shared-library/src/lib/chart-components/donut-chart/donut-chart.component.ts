@@ -23,10 +23,12 @@ interface DonutSegment {
   color: string;
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-donut-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './donut-chart.component.html',
   styleUrls: ['./donut-chart.component.scss'],
 })

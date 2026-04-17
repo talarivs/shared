@@ -19,10 +19,12 @@ import { ThemeService } from '../../shared-services/theme.service';
 import { CommonModule } from '@angular/common';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-stacked-horizontal-bar-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './stacked-horizontal-bar-chart.component.html',
   styleUrls: ['./stacked-horizontal-bar-chart.component.scss']
 })

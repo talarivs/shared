@@ -19,6 +19,7 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeService } from '../../shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 export interface ClusteredBarSeries {
   name: string;
@@ -29,7 +30,7 @@ export interface ClusteredBarSeries {
 @Component({
   selector: 'app-clustered-bar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe],
   templateUrl: './clustered-bar-chart.component.html',
   styleUrls: ['./clustered-bar-chart.component.scss']
 })

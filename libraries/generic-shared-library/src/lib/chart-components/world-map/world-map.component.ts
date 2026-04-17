@@ -22,10 +22,12 @@ interface RegionBounds {
   zoom: number;
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-world-map',
   standalone: true,
-  imports: [CommonModule, GlobalFilterComponent],
+  imports: [CommonModule, CapitalCasePipe, GlobalFilterComponent],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss']
 })

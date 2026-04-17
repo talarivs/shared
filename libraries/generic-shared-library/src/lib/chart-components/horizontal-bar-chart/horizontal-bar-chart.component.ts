@@ -12,10 +12,12 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeService } from '../../shared-services/theme.service';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-horizontal-bar-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './horizontal-bar-chart.component.html',
   styleUrl: './horizontal-bar-chart.component.scss',
 })

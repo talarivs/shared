@@ -8,9 +8,11 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWithCommas } from '../../utils/format.utils';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'lib-waterfall-stack-chart',
-  imports: [],
+  imports: [CapitalCasePipe],
   templateUrl: './waterfall-stack-chart.component.html',
   styleUrl: './waterfall-stack-chart.component.scss',
 })

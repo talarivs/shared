@@ -34,10 +34,12 @@ interface NormalizedInputResult {
   };
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'bar-line',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './bar-line.html',
   styleUrls: ['./bar-line.css'],
 })

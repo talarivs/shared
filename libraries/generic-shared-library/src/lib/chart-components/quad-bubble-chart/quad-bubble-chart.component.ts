@@ -13,6 +13,8 @@ import { buildConfigurableTooltipFormatter, formatTooltipValue, getTooltipLabel,
 
 const ecStat: any = ecStatRaw;
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-quad-bubble-chart',
   standalone: true,
@@ -23,6 +25,7 @@ const ecStat: any = ecStatRaw;
     CommonModule,
     MatIconModule,
     MatTooltipModule,
+    CapitalCasePipe,
   ],
   templateUrl: './quad-bubble-chart.component.html',
   styleUrl: './quad-bubble-chart.component.scss'

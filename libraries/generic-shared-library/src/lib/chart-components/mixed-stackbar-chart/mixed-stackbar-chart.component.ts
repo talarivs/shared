@@ -10,9 +10,11 @@ import { ThemeService } from '@shared-lib/shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '@shared-lib/utils/filter.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-mixed-stackbar-chart',
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './mixed-stackbar-chart.component.html',
   styleUrl: './mixed-stackbar-chart.component.scss',
 })

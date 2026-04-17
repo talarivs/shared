@@ -10,9 +10,11 @@ import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-bar-chart',
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './bar-chart.component.html',
   styleUrl: './bar-chart.component.scss',
 })

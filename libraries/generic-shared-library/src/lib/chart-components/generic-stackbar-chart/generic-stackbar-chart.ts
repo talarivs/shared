@@ -22,10 +22,12 @@ import {
   ColorConfig,
 } from './../../utils/color.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'generic-stackbar-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './generic-stackbar-chart.html',
   styleUrl: './generic-stackbar-chart.scss',
 })

@@ -20,10 +20,12 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeService } from '../../shared-services/theme.service';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-multi-level-comparison-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './multi-level-comparison-chart.component.html',
   styleUrls: ['./multi-level-comparison-chart.component.scss']
 })

@@ -15,10 +15,12 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-line-column-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './line-column-chart.component.html',
   styleUrl: './line-column-chart.component.scss',
 })

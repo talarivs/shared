@@ -11,9 +11,11 @@ import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '.
 import { getSeriesColor, ColorConfig } from '../../utils/color.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-stacked-area-chart',
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './stacked-area-chart.component.html',
   styleUrl: './stacked-area-chart.component.scss',
 })

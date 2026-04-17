@@ -302,11 +302,12 @@ export function buildStackedBarTooltipFormatter(
     totalLabel?: string;
   },
 ): (params: any) => string {
-  const categoryLabel = labels?.categoryLabel || 'Category';
-  const seriesLabel = labels?.seriesLabel || 'Series';
-  const valueLabel = labels?.valueLabel || 'Value';
-  const percentageLabel = labels?.percentageLabel || 'Percentage';
-  const totalLabel = labels?.totalLabel || 'Total';
+  // UI Standards (Point 2): keys in Capital Case, Bold, Left-aligned, key-value format.
+  const categoryLabel = formatValueSafely(labels?.categoryLabel || 'Category', 'capital');
+  const seriesLabel = formatValueSafely(labels?.seriesLabel || 'Series', 'capital');
+  const valueLabel = formatValueSafely(labels?.valueLabel || 'Value', 'capital');
+  const percentageLabel = formatValueSafely(labels?.percentageLabel || 'Percentage', 'capital');
+  const totalLabel = formatValueSafely(labels?.totalLabel || 'Total', 'capital');
 
   return (params: any) => {
     if (params.seriesName === 'Total') return '';
@@ -319,7 +320,7 @@ export function buildStackedBarTooltipFormatter(
       const originalValue = originalSeries?.data[categoryIndex] || 0;
 
       return `
-        <div style="line-height: 1.8;">
+        <div style="text-align:left; line-height: 1.8;">
           <div><b>${categoryLabel}:</b> ${params.name}</div>
           <div><b>${seriesLabel}:</b> ${params.seriesName}</div>
           <div><b>${percentageLabel}:</b> ${params.value.toFixed(1)}%</div>
@@ -330,7 +331,7 @@ export function buildStackedBarTooltipFormatter(
     }
 
     return `
-      <div style="line-height: 1.8;">
+      <div style="text-align:left; line-height: 1.8;">
         <div><b>${categoryLabel}:</b> ${params.name}</div>
         <div><b>${seriesLabel}:</b> ${params.seriesName}</div>
         <div><b>${valueLabel}:</b> ${formatNumberWithCommas(params.value)}</div>
@@ -391,13 +392,15 @@ export function formatTooltipValue(value: any, fieldConfig?: TooltipFieldConfig)
  * Uses explicit label if provided, otherwise auto-capitalizes the key.
  */
 export function getTooltipLabel(fieldConfig: TooltipFieldConfig, autoCapitalize: boolean = true): string {
-  if (fieldConfig.label) return fieldConfig.label;
+  // UI Standards (Point 2): enforce Capital Case on tooltip keys even when a
+  // custom label is provided via widget JSON — unless autoCapitalize is explicitly disabled.
+  const shouldCapitalize = autoCapitalize !== false && fieldConfig.autoCapitalize !== false;
+  if (fieldConfig.label) {
+    return shouldCapitalize ? formatValueSafely(fieldConfig.label, 'capital') : fieldConfig.label;
+  }
   // Strip leading underscore from special keys for auto-capitalize
   const cleanKey = fieldConfig.key.startsWith('_') ? fieldConfig.key.slice(1) : fieldConfig.key;
-  if (autoCapitalize || fieldConfig.autoCapitalize !== false) {
-    return capitalizeKey(cleanKey);
-  }
-  return cleanKey;
+  return shouldCapitalize ? capitalizeKey(cleanKey) : cleanKey;
 }
 
 /**

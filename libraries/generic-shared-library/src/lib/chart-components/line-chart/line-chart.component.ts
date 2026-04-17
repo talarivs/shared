@@ -8,10 +8,12 @@ import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-line-chart',
   standalone: true,
-  imports: [],
+  imports: [CapitalCasePipe],
   templateUrl: './line-chart.component.html',
   styleUrl: './line-chart.component.scss',
 })

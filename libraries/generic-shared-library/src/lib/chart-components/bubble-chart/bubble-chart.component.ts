@@ -9,9 +9,11 @@ import { ThemeService } from '../../shared-services/theme.service';
 import { formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { matchValue, MatchMode } from '../../utils/filter.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-bubble-chart',
-  imports: [],
+  imports: [CapitalCasePipe],
   standalone: true,
   templateUrl: './bubble-chart.component.html',
   styleUrl: './bubble-chart.component.scss',

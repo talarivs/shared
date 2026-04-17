@@ -2,7 +2,7 @@
 <div class="card mb-5" [attr.style]="(data?.colStyle || '') + (data?.rowStyle || '')" [style.margin-left]="data.marginleft" *ngIf="data">
   <div class="card-header" style="border-bottom: none;">
     <div class="card-title d-flex flex-column">
-      <h4 [style.text-align]="data.titleAlignment || 'center'">{{data.title}}</h4>
+      <h4 [style.text-align]="data.titleAlignment || 'center'">{{ data.title | capitalCase }}</h4>
     </div>
   </div>
   <div class="card-body" style="padding: 10px 12px 10px; position: relative;">

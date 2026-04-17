@@ -10,9 +10,11 @@ import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '.
 import { CommonModule } from '@angular/common';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-waterfall-chart',
-  imports: [DataErrorComponent, CommonModule],
+  imports: [DataErrorComponent, CommonModule, CapitalCasePipe],
   templateUrl: './waterfall-chart.component.html',
   styleUrl: './waterfall-chart.component.scss',
 })

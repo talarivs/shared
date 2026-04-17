@@ -11,9 +11,11 @@ import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '.
 import { getSeriesColor, ColorConfig } from '../../utils/color.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-stack-bar-chart',
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './stack-bar-chart.component.html',
   styleUrl: './stack-bar-chart.component.scss',
 })

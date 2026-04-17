@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-search-container',
@@ -27,6 +28,15 @@ export class SearchContainerComponent {
   searchTerm = '';
   private debounceTimer: any;
   private lastEmittedValue = '';
+
+  /**
+   * Format filter display text per UI Standards (Point 3).
+   * Override via data.textCase ('capital' | 'camel' | 'none').
+   */
+  formatLabel(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(value, mode);
+  }
 
   onTyping() {
     clearTimeout(this.debounceTimer);

@@ -19,6 +19,7 @@ import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-s
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
 import { ThemeService } from '@shared-lib/shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 export interface StackedBarSeries {
   name: string;
@@ -29,7 +30,7 @@ export interface StackedBarSeries {
 @Component({
   selector: 'app-stacked-100-bar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe],
   templateUrl: './stacked-barchart-hundred-percentage.component.html',
   styleUrls: ['./stacked-barchart-hundred-percentage.component.scss']
 })

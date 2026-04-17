@@ -2,7 +2,7 @@
   <div class="card-header" style="border-bottom: none; padding: 6px 8px;">
     <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
       <div class="card-title d-flex flex-column">
-        <h6 style="margin: 0; font-size: calc(16px * var(--dvm-font-scale, 1));" [style.text-align]="data.titleAlignment || 'center'">{{ data.title }}</h6>
+        <h6 style="margin: 0; font-size: calc(16px * var(--dvm-font-scale, 1));" [style.text-align]="data.titleAlignment || 'center'">{{ data.title | capitalCase }}</h6>
       </div>
 
       <div class="card-actions" style="display:flex; gap:8px; align-items:center;">

@@ -1,7 +1,7 @@
 <div class="card mb-5" [attr.style]="(data?.colStyle || '') + (data?.rowStyle || '')" *ngIf="data">
   <div class="card-header" style="border-bottom: none; padding: 10px 12px 8px;">
     <div class="card-title d-flex flex-column">
-      <h6 style="margin: 0; font-size: calc(16px * var(--dvm-font-scale, 1));" [style.text-align]="data.titleAlignment || 'center'">{{chartTitle || data.title}}</h6>
+      <h6 style="margin: 0; font-size: calc(16px * var(--dvm-font-scale, 1));" [style.text-align]="data.titleAlignment || 'center'">{{ (chartTitle || data.title) | capitalCase }}</h6>
     </div>
   </div>
   <div class="card-body" style="padding: 10px 12px 10px; position: relative;">

@@ -3,9 +3,11 @@ import * as echarts from 'echarts';
 import { combineLatest, Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-count',
-  imports: [],
+  imports: [CapitalCasePipe],
   templateUrl: './count.component.html',
   styleUrl: './count.component.scss'
 })

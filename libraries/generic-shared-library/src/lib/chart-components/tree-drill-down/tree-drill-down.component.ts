@@ -11,6 +11,8 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-tree-drill-down',
   imports: [
@@ -19,6 +21,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
     MatTooltipModule,
     DataErrorComponent,
     MatProgressSpinnerModule,
+    CapitalCasePipe,
   ],
   templateUrl: './tree-drill-down.component.html',
   styleUrl: './tree-drill-down.component.scss',

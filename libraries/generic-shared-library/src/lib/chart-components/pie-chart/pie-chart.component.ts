@@ -7,8 +7,12 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-pie-chart',
+  standalone: true,
+  imports: [CapitalCasePipe],
   templateUrl: './pie-chart.component.html',
   styleUrls: ['./pie-chart.component.scss'],
 })

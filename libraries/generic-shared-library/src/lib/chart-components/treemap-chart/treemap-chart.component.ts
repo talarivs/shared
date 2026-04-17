@@ -30,10 +30,12 @@ import {
   ColorConfig,
 } from '../../utils/color.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-tree-map-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './treemap-chart.component.html',
   styleUrl: './treemap-chart.component.scss',
 })
