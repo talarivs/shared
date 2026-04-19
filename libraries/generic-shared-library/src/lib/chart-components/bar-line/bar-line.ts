@@ -7,6 +7,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildCategoryFilterData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 type SeriesMode = 'bar' | 'line';
@@ -33,10 +34,12 @@ interface NormalizedInputResult {
   };
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'bar-line',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './bar-line.html',
   styleUrls: ['./bar-line.css'],
 })
@@ -48,6 +51,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
   private filterSubscription!: Subscription;
   private resizeObserver: ResizeObserver | null = null;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
   private renderRetryCount = 0;
   private readonly maxRenderRetries = 12;
@@ -119,7 +123,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
     }
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
     this.myChart.showLoading();
 
@@ -154,6 +158,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
       return;
     }
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
     // Font scale for large / TV screens
     const fs = this.responsiveLayoutService.getFontScale();
@@ -360,7 +365,12 @@ export class BarLine implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        textStyle: { fontSize: sc(12) },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || sc(12),
+        },
         formatter: (items: any) => {
           const rows = Array.isArray(items) ? items : [items];
           const title = rows[0]?.axisValueLabel || rows[0]?.name || '';
@@ -371,10 +381,10 @@ export class BarLine implements AfterViewInit, OnDestroy {
                 point.seriesType === 'line'
                   ? `${Number(rawValue).toFixed(lineDecimals)}${lineSuffix}`
                   : `${Math.round(Number(rawValue) / (barScale || 1))}${barSuffix}`;
-              return `${point.marker} ${point.seriesName}: ${valueText}`;
+              return `${point.marker} <b>${point.seriesName}:</b> ${valueText}`;
             })
             .join('<br/>');
-          return `<b>${title}</b><br/>${body}`;
+          return `<div style="text-align:left;"><b>${title}</b><br/>${body}</div>`;
         },
       },
       legend: {

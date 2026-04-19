@@ -3,10 +3,11 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  border: 1px solid #ddd;
+  border: 1px solid var(--dvm-table-border-color, #ddd);
   border-radius: 4px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--dvm-card-bg, #ffffff);
+  color: var(--dvm-content-text, #222);
 }
 
 /* ── Section ────────────────────────────────── */
@@ -27,8 +28,8 @@
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
-  background-color: rgba(1, 24, 48, 0.803);
-  color: white;
+  background-color: var(--dvm-table-header-bg, rgba(1, 24, 48, 0.803));
+  color: var(--dvm-table-header-text, white);
   padding: 10px;
   cursor: pointer;
   font-weight: bold;
@@ -40,11 +41,12 @@
 .section-content {
   font-size: calc(13px * var(--dvm-font-scale, 1));
   padding: 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--dvm-table-border-color, #ddd);
   border-top: none;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+  background-color: var(--dvm-card-body-bg, #fff);
 }
 
 /* ── Form rows ──────────────────────────────── */
@@ -57,7 +59,7 @@
 .form-label {
   width: 100px;
   font-weight: 700;
-  color: #333;
+  color: var(--dvm-form-label-color, #333);
   padding-right: 15px;
   font-size: calc(13px * var(--dvm-font-scale, 1));
   flex-shrink: 0;
@@ -95,6 +97,7 @@
     .mat-mdc-input-element {
       font-size: calc(13px * var(--dvm-font-scale, 1)) !important;
       padding: 0 !important;
+      color: var(--dvm-form-input-text, inherit);
     }
 
     .mdc-line-ripple {
@@ -107,11 +110,12 @@
 .form-actions {
   flex-shrink: 0;
   padding: 12px 15px;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--dvm-table-border-color, #ddd);
+  background-color: var(--dvm-card-bg, #fff);
 
   .divider {
     border: none;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--dvm-table-border-color, #eee);
     margin: 0 0 16px 0;
   }
 
@@ -158,7 +162,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #888;
+  color: var(--dvm-filter-icon-color, #888);
   padding: 20px;
 }
 

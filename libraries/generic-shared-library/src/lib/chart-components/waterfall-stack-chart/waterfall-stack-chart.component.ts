@@ -2,14 +2,17 @@ import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/cor
 import * as echarts from 'echarts';
 import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { formatDecimalWithCommas, formatStat, formatStatOneDecimal, oneDecimalWithCommas } from '../../utils/format.utils';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'lib-waterfall-stack-chart',
-  imports: [],
+  imports: [CapitalCasePipe],
   templateUrl: './waterfall-stack-chart.component.html',
   styleUrl: './waterfall-stack-chart.component.scss',
 })
@@ -19,6 +22,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
   }
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   protected subscription!: Subscription;
@@ -58,7 +62,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -67,6 +71,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const apiResponse: any = chartData;
 
     const categories = [
@@ -150,6 +155,12 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
 
         formatter: (params: any) => {
           // Try configurable tooltip first (if configured and not custom mode)
@@ -185,7 +196,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
               return '';
             }
             const diff = params.value[2] - params.value[1];
-            return `${params.value[0]}<br/>Value: ${oneDecimalWithCommas(diff)}`;
+            return `<div style="text-align:left;"><b>${params.value[0]}</b><br/><b>Value:</b> ${oneDecimalWithCommas(diff)}</div>`;
           }
 
           // For top labels on 'DBU Cost' and 'DBU Out' (seriesIndex 1)
@@ -194,13 +205,11 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
               return '';
             }
             const value = params.value[3]; // Raw value from data
-            return `${params.value[0]}<br/>Value: ${oneDecimalWithCommas(value)}`;
+            return `<div style="text-align:left;"><b>${params.value[0]}</b><br/><b>Value:</b> ${oneDecimalWithCommas(value)}</div>`;
           }
 
           return '';
         },
-
-        backgroundColor: '#fafcfe',
       },
       dataset: {
         source: waterfallData,
@@ -402,7 +411,8 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     const tooltipDom = document.getElementById('tooltip-chart');
     if (!tooltipDom) return;
 
-    const tooltipChart = echarts.init(tooltipDom);
+    const tooltipChart = echarts.init(tooltipDom, 'dvm');
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
 
     const stackLabels = Object.keys(popover);
     const stackValues = Object.values(popover);
@@ -425,7 +435,15 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
 
     tooltipChart.setOption({
       color: ['#00578A', '#424242', '#AB8B43', '#64AC97'],
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
+      },
       legend: {
 
         data: stackLabels,

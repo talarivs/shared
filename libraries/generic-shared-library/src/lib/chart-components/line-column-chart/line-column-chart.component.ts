@@ -12,12 +12,15 @@ import {
 } from '../../utils/format.utils';
 import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-line-column-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './line-column-chart.component.html',
   styleUrl: './line-column-chart.component.scss',
 })
@@ -27,6 +30,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   }
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
   protected myChart!: echarts.ECharts;
   public hasError = false;
@@ -91,7 +95,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
     this.myChart.showLoading();
 
@@ -181,6 +185,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   protected renderChart(fullData: any): void {
     if (!fullData) return;
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const xAxisData = this.resolvePath(fullData, this.data.xAxis);
     const barData = this.resolvePath(fullData, this.data.barSeries) || [];
     const lineData = this.resolvePath(fullData, this.data.lineSeries) || [];
@@ -215,6 +220,12 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         axisPointer: { type: 'shadow' },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
@@ -227,9 +238,9 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
               const formattedValue = isPercentage
                 ? formatStat(p.value, '%')
                 : formatDecimalWithCommas(p.value);
-              return `${p.seriesName}: ${formattedValue}`;
+              return `<div style="text-align:left;"><b>${p.seriesName}:</b> ${formattedValue}</div>`;
             });
-            return items.join('<br/>');
+            return items.join('');
           }) as echarts.TooltipComponentOption['formatter'];
         })(),
       },

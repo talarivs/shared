@@ -38,36 +38,25 @@ export class SideNavbarComponent {
   username!: string;
   logo!: string;
   companyText = environment.COMPANY_LOGO_TEXT;
-  secondaryColor!: string;
-  secondaryColor2!: string;
   secondaryLogo!: string;
-  toolbarBackgroundImage!: string;
-  sidenavBackgroundImage!: string;
   useAltSidenav: boolean = false;
 
-  ngOnInit_initLogosAndColors(): void {
-    // If USE_ALT_SIDENAV is true, use alt logos and red color; else use default logos and default color
+  /**
+   * Select logos based on environment USE_ALT_SIDENAV flag.
+   * Colors (toolbar/sidebar bg + text) are now controlled by ThemeService
+   * via CSS variables (--dvm-toolbar-*, --dvm-sidebar-*).
+   */
+  private initLogos(): void {
     const env = environment as any;
     const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
     this.useAltSidenav = useAlt;
 
-    console.log('USE_ALT_SIDENAV:', env.USE_ALT_SIDENAV, 'useAlt:', useAlt);
-
     if (useAlt) {
       this.logo = env.ALT_COMPANY_LOGO_SRC;
       this.secondaryLogo = env.ALT_SECONDARY_LOGO_SRC;
-      // use requested red gradient
-      this.toolbarBackgroundImage = 'linear-gradient(to right, rgb(216, 45, 45), #8b0000)';
-      this.sidenavBackgroundImage = this.toolbarBackgroundImage;
-      this.secondaryColor = '#ff0000'; // keep a color fallback
-      this.secondaryColor2 = '#ff0000';
     } else {
       this.logo = environment.COMPANY_LOGO_SRC;
       this.secondaryLogo = environment.SECONDARY_LOGO_SRC;
-      this.secondaryColor = environment.SECONDARY_COLOR ;
-      this.secondaryColor2 = env.SECONDARY_COLOR_2 || this.secondaryColor;
-      this.toolbarBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor + ', ' + this.secondaryColor + ')';
-      this.sidenavBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor2 + ', ' + this.secondaryColor2 + ')';
     }
   }
 
@@ -105,7 +94,7 @@ export class SideNavbarComponent {
       this.isMobileDrawerOpen = false;
     });
 
-    this.ngOnInit_initLogosAndColors();
+    this.initLogos();
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();

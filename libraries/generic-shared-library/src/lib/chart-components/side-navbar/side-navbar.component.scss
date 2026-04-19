@@ -88,7 +88,7 @@ button {
 }
 
 .submenu {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--dvm-sidebar-hover-bg, rgba(255, 255, 255, 0.05));
 
   .child-menu {
     padding-left: 30px !important;
@@ -103,7 +103,7 @@ button {
 }
 
 .submenu-collapsed {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--dvm-sidebar-hover-bg, rgba(255, 255, 255, 0.05));
 
   .child-menu {
     min-height: calc(36px * var(--dvm-font-scale, 1));
@@ -115,7 +115,7 @@ button {
 }
 
 .menuItems.child-menu:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: var(--dvm-sidebar-hover-bg, rgba(255, 255, 255, 0.1));
 }
 
 @media (max-width: 991.98px) {

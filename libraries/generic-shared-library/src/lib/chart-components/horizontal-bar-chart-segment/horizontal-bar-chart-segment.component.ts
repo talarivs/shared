@@ -33,10 +33,12 @@ interface SegmentParentGroup extends SegmentDistributionRow {
 
 type StyleVarMap = Record<string, string>;
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-horizontal-bar-chart-segment',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './horizontal-bar-chart-segment.component.html',
   styleUrl: './horizontal-bar-chart-segment.component.scss',
 })

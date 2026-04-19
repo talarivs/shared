@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, inject, Input, OnChanges, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -11,6 +12,8 @@ import * as ecStatRaw from 'echarts-stat';
 import { buildConfigurableTooltipFormatter, formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 
 const ecStat: any = ecStatRaw;
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-quad-bubble-chart',
@@ -22,6 +25,7 @@ const ecStat: any = ecStatRaw;
     CommonModule,
     MatIconModule,
     MatTooltipModule,
+    CapitalCasePipe,
   ],
   templateUrl: './quad-bubble-chart.component.html',
   styleUrl: './quad-bubble-chart.component.scss'
@@ -32,13 +36,14 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   }
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
   protected chart!: echarts.ECharts;
 
   ngAfterViewInit(): void {
     const chartDom = document.getElementById(this.data.widgetId);
     if (chartDom) {
-      this.chart = echarts.init(chartDom);
+      this.chart = echarts.init(chartDom, 'dvm');
       this.renderChart();
       window.addEventListener('resize', this.resizeChart);
     }
@@ -49,6 +54,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     echarts.registerTransform(ecStat.transform.clustering);
 
     const raw = this.resolvePath(this.data, this.data.series);
@@ -86,6 +92,12 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           if (tooltipCfg?.fields?.length) {

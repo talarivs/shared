@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { Component, inject, OnDestroy } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
+import { ThemeService } from '../../shared-services/theme.service';
 
 @Component({
   selector: 'app-comparison-bar-chart',
@@ -13,6 +14,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 })
 export class ComparisonBarChartComponent implements OnDestroy {
   private destroy$ = new Subject<void>();
+  private themeService = inject(ThemeService);
 
   private _data: any;
   labels: string[] = [];
@@ -362,8 +364,9 @@ export class ComparisonBarChartComponent implements OnDestroy {
   }
 
   getBarColor(index: number): string {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const configuredPalette = Array.isArray(this.data?.barColors) ? this.data.barColors : [];
-    const fallbackPalette = ['#162c62', '#3f3f3f', '#1f67b8', '#f2bc00', '#df2a21', '#6d6d6d'];
+    const fallbackPalette = theme.chart?.palette || ['#162c62', '#3f3f3f', '#1f67b8', '#f2bc00', '#df2a21', '#6d6d6d'];
     const palette = configuredPalette.length ? configuredPalette : fallbackPalette;
     return palette[index % palette.length];
   }

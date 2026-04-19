@@ -13,6 +13,7 @@ import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 
@@ -21,10 +22,12 @@ interface RegionBounds {
   zoom: number;
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-world-map',
   standalone: true,
-  imports: [CommonModule, GlobalFilterComponent],
+  imports: [CommonModule, CapitalCasePipe, GlobalFilterComponent],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss']
 })
@@ -43,6 +46,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
   protected unSubscribe$ = new Subject<void>();
   protected resizeListener: (() => void) | null = null;
   protected clickListener: ((params: any) => void) | null = null;
+  private themeService = inject(ThemeService);
 
   protected setRiskConfig(cfg: any) {
     this.riskConfig = cfg || null;
@@ -218,7 +222,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     if (!chartDom) return;
 
     if (!this.chart) {
-      this.chart = echarts.init(chartDom);
+      this.chart = echarts.init(chartDom, 'dvm');
     }
 
     this.chart.showLoading();
@@ -279,6 +283,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
   protected renderChart(chartData?: any): void {
     if (!this.data) return;
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const isStatic = this.data?.static === true || this.data?.isStatic === true;
 
     // Build series array
@@ -397,6 +402,12 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     const option: any = {
       tooltip: {
         trigger: 'item',
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (params: any) => {
           if (params.seriesType === 'effectScatter') {
             const val = Array.isArray(params.value) ? params.value[2] : params.value;

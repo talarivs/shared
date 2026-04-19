@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildTooltipConfig } from '../../utils/chart.utils';
 import { getDefaultColor, getContrastingTextColor } from '../../utils/color.utils';
 
@@ -45,10 +46,12 @@ interface LegendItem {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-gantt-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './gantt-chart.component.html',
   styleUrls: ['./gantt-chart.component.scss'],
 })
@@ -72,6 +75,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
   private allTasks: TaskItem[] = [];
   private visibleTasks: TaskItem[] = [];
@@ -110,7 +114,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   protected loadAndRenderChart(filters?: any): void {
     if (!this.myChart) {
-      this.myChart = echarts.init(this.chartHost.nativeElement);
+      this.myChart = echarts.init(this.chartHost.nativeElement, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -361,6 +365,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const left = this.resolveLeft(tasks);
     const showProgressLabel = this.data?.chartConfig?.showProgressLabel !== false;
     const useProgressTrack = this.data?.chartConfig?.showProgressTrack !== false;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const tooltipConfig = buildTooltipConfig(this.data?.chartConfig?.tooltip);
     const taskLabelFontSize = this.resolveTaskLabelFontSize();
     const axisPosition = String(this.data?.chartConfig?.axisPosition || 'top').toLowerCase() === 'bottom'
@@ -382,6 +387,12 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         ...tooltipConfig,
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
       },
       xAxis: this.buildTimelineAxes(mode, domain, axisPosition, responsiveUpperMode),
       yAxis: {
@@ -392,7 +403,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         axisTick: { show: false },
         axisLabel: {
           width: left - 24,
-          color: '#0f172a',
+          color: theme.chart?.textColor || '#0f172a',
           fontWeight: 500,
           fontSize: taskLabelFontSize,
           lineHeight: Math.round(taskLabelFontSize * 1.25),

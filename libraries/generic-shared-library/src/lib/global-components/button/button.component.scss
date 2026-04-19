@@ -7,7 +7,7 @@
 }
 
 .btn {
-    background: #b4061b;
+    background: var(--dvm-btn-primary-bg, #b4061b);
     color: white;
     border: none;
     padding: 6px;
@@ -47,10 +47,10 @@
 }
 
 ::ng-deep .insight-tooltip-panel .mdc-tooltip__surface {
-    background-color: #ffffff !important;
-    color: #1f2937 !important;
+    background-color: var(--dvm-card-bg, #ffffff) !important;
+    color: var(--dvm-content-text, #1f2937) !important;
     border-radius: 4px !important;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--dvm-filter-border-color, #d1d5db);
     width: min(560px, 92vw);
     max-width: 92vw !important;
     max-height: min(70vh, 520px);

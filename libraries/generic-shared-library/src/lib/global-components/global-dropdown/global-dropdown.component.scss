@@ -7,15 +7,15 @@
 .search-wrapper {
   display: flex;
   align-items: center;
-  border: 1px solid #ccc;
+  border: 1px solid var(--dvm-filter-border-color, #ccc);
   border-radius: 6px;
   padding: 2px 6px;
-  background: #fff;
+  background: var(--dvm-filter-bg, #fff);
 }
 
 .search-icon {
   font-size: calc(20px * var(--dvm-font-scale, 1));
-  color: #888;
+  color: var(--dvm-filter-icon-color, #888);
   // margin-right: 4px;
   padding-top: 1px;
 }
@@ -28,14 +28,13 @@
 }
 
 .filter-label {
-
   font-size: calc(0.8rem * var(--dvm-font-scale, 1));
-
   font-weight: 600;
   line-height: 1;
   margin: 0 0 4px 2px;
   padding: 0;
   text-align: left;
+  color: var(--dvm-content-text, inherit);
 }
 
 ::ng-deep .ng-select {
@@ -69,8 +68,10 @@
 
   box-sizing: border-box;
   margin: 0 !important;
-  border: 1px solid #ccc !important;
+  border: 1px solid var(--dvm-filter-border-color, #ccc) !important;
   border-radius: 0 !important;
+  background-color: var(--dvm-filter-bg, #fff) !important;
+  color: var(--dvm-content-text, #222);
 }
 
 .searchInput {
@@ -84,7 +85,11 @@
 
 .custom-option {
   padding-top: 10px;
+  color: var(--dvm-content-text, inherit);
 
+  label {
+    color: var(--dvm-content-text, inherit);
+  }
 
   input[type="checkbox"] {
     width: calc(14px * var(--dvm-font-scale, 1));
@@ -93,10 +98,45 @@
   }
 }
 
+// Theme support for ng-select dropdown panel
+::ng-deep .ng-dropdown-panel {
+  background-color: var(--dvm-card-bg, #fff) !important;
+  border-color: var(--dvm-filter-border-color, #ccc) !important;
+  color: var(--dvm-content-text, #222);
+
+  .ng-dropdown-panel-items {
+    background-color: var(--dvm-card-bg, #fff);
+  }
+
+  .ng-option {
+    background-color: var(--dvm-card-bg, #fff) !important;
+    color: var(--dvm-content-text, #222) !important;
+
+    &.ng-option-marked {
+      background-color: var(--dvm-table-hover-bg, #f0f0f0) !important;
+    }
+
+    &.ng-option-selected {
+      background-color: var(--dvm-legend-active-bg, rgba(2, 9, 46, 0.12)) !important;
+    }
+  }
+
+  .ng-dropdown-header {
+    background-color: var(--dvm-card-bg, #fff);
+    border-bottom-color: var(--dvm-filter-border-color, #ccc);
+    color: var(--dvm-content-text, #222);
+  }
+}
+
+// Search input inside dropdown
+.search-input {
+  background: var(--dvm-filter-bg, #fff);
+  color: var(--dvm-content-text, #222);
+}
+
 // Scale option checkboxes in dropdown panel
 ::ng-deep .ng-option input[type="checkbox"] {
   width: calc(14px * var(--dvm-font-scale, 1));
   height: calc(14px * var(--dvm-font-scale, 1));
   cursor: pointer;
-
 }

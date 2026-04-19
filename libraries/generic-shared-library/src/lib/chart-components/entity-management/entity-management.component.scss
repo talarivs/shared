@@ -3,11 +3,12 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  border: 1px solid #ccc;
+  border: 1px solid var(--dvm-table-border-color, #ccc);
   border-radius: 4px;
   overflow: hidden;
   font-family: Arial, sans-serif;
-  background: #fff;
+  background: var(--dvm-card-bg, #fff);
+  color: var(--dvm-content-text, #222);
 }
 
 /* ── Header ─────────────────────────────────── */
@@ -16,8 +17,8 @@
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  background-color: #000910;
-  color: white;
+  background-color: var(--dvm-table-header-bg, #000910);
+  color: var(--dvm-table-header-text, white);
   padding: 5px 10px;
   border-radius: 4px 4px 0 0;
 }
@@ -49,7 +50,7 @@
 }
 
 .header-icon {
-  color: #e0e0e0;
+  color: var(--dvm-table-header-text, #e0e0e0);
 }
 
 /* ── Dropdown inside header ─────────────────── */
@@ -60,7 +61,7 @@
 
   label {
     font-size: calc(14px * var(--dvm-font-scale, 1));
-    color: white;
+    color: var(--dvm-table-header-text, white);
     white-space: nowrap;
   }
 
@@ -82,12 +83,12 @@
 
     .mat-mdc-select-value {
       margin-top: 5px;
-      color: rgb(16, 2, 2);
+      color: var(--dvm-content-text, rgb(16, 2, 2));
       font-size: small;
     }
 
     .mat-mdc-select-arrow {
-      color: rgb(15, 1, 1);
+      color: var(--dvm-content-text, rgb(15, 1, 1));
     }
 
     .mat-mdc-form-field-label-wrapper,
@@ -116,9 +117,9 @@ th {
   text-align: left;
   font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: bold;
-  border-bottom: 1px solid #ddd;
-  background-color: rgba(1, 24, 48, 0.803);
-  color: white;
+  border-bottom: 1px solid var(--dvm-table-border-color, #ddd);
+  background-color: var(--dvm-table-header-bg, rgba(1, 24, 48, 0.803));
+  color: var(--dvm-table-header-text, white);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -138,7 +139,7 @@ th {
     height: calc(16px * var(--dvm-font-scale, 1));
     width: calc(16px * var(--dvm-font-scale, 1));
     vertical-align: middle;
-    color: white;
+    color: var(--dvm-table-header-text, white);
   }
 
   .header-content {
@@ -161,16 +162,17 @@ th {
 }
 
 tbody tr {
-  background-color: #ffffff !important;
-  border-bottom: 1px solid #eee;
+  background-color: var(--dvm-table-row-bg, #ffffff) !important;
+  border-bottom: 1px solid var(--dvm-table-border-color, #eee);
   cursor: pointer;
+  color: var(--dvm-content-text, inherit);
 
   &:hover {
-    background-color: #f1f0f0 !important;
+    background-color: var(--dvm-table-hover-bg, #f1f0f0) !important;
   }
 
   &.selected {
-    background-color: #c7c6c6 !important;
+    background-color: var(--dvm-table-hover-bg, #c7c6c6) !important;
   }
 }
 
@@ -180,6 +182,7 @@ td {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--dvm-content-text, inherit);
 }
 
 .checkbox-col {
@@ -191,7 +194,7 @@ td {
 .no-records {
   text-align: center;
   padding: 20px;
-  color: #888;
+  color: var(--dvm-filter-icon-color, #888);
 }
 
 /* ── Overlay spinner ────────────────────────── */
@@ -209,10 +212,10 @@ td {
 .entity-card-footer {
   flex-shrink: 0;
   padding: 8px 12px;
-  background-color: #f2f2f2;
-  border-top: 1px solid #ddd;
+  background-color: var(--dvm-table-alt-row-bg, #f2f2f2);
+  border-top: 1px solid var(--dvm-table-border-color, #ddd);
   font-size: calc(12px * var(--dvm-font-scale, 1));
-  color: #555;
+  color: var(--dvm-filter-text, #555);
 
   span {
     margin: 0 5px;
