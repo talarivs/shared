@@ -39,17 +39,30 @@ export class SideNavbarComponent {
   logo!: string;
   companyText = environment.COMPANY_LOGO_TEXT;
   secondaryLogo!: string;
+  clientLogo: string = '';
+  clientIcon: string = '';
+  clientText: string = '';
+  hasClientLogo: boolean = false;
   useAltSidenav: boolean = false;
 
   /**
-   * Select logos based on environment USE_ALT_SIDENAV flag.
-   * Colors (toolbar/sidebar bg + text) are now controlled by ThemeService
-   * via CSS variables (--dvm-toolbar-*, --dvm-sidebar-*).
+   * Select logos based on environment flags.
+   * Use Case 1: CLIENT_LOGO_SRC empty → show default SIM Advisory branding (logo + company text).
+   * Use Case 2: CLIENT_LOGO_SRC provided → show client logo alone.
+   * Colors (toolbar/sidebar bg + text) are controlled by ThemeService via CSS variables.
    */
   private initLogos(): void {
     const env = environment as any;
     const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
     this.useAltSidenav = useAlt;
+
+    const clientSrc = (env.CLIENT_LOGO_SRC || '').trim();
+    const clientIcon = (env.CLIENT_LOGO_ICON || '').trim();
+    const clientText = (env.CLIENT_LOGO_TEXT || '').trim();
+    this.clientLogo = clientSrc;
+    this.clientIcon = clientIcon;
+    this.clientText = clientText;
+    this.hasClientLogo = !!clientSrc || !!clientIcon;
 
     if (useAlt) {
       this.logo = env.ALT_COMPANY_LOGO_SRC;

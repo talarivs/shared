@@ -34,6 +34,24 @@
   white-space: nowrap;
 }
 
+.client-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  margin-right: 8px;
+
+  .client-icon {
+    color: var(--dvm-toolbar-text, #ffffff);
+    font-size: 20px !important;
+    width: 20px !important;
+    height: 20px !important;
+  }
+}
+
 .top-toolbar-right {
   min-width: 0;
 }
@@ -125,5 +143,93 @@ button {
 
   .company-text {
     font-size: 1rem;
+  }
+}
+
+// Use Case 2: SIM Advisory branding block pinned to sidebar bottom
+.sidenav-branding-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 1002;
+
+  &.collapsed {
+    padding: 8px 8px 20px;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .sim-branding.collapsed {
+    .sim-logo {
+      max-width: 100%;
+      height: auto;
+    }
+  }
+
+  .help-card {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: center;
+    color: var(--dvm-sidebar-text, #ffffff);
+
+    .help-title {
+      font-weight: 600;
+      font-size: calc(13px * var(--dvm-font-scale, 1));
+      margin-bottom: 2px;
+    }
+
+    .help-subtitle {
+      font-size: calc(11px * var(--dvm-font-scale, 1));
+      opacity: 0.8;
+      margin-bottom: 8px;
+    }
+
+    .get-support-btn {
+      background: #ffffff;
+      color: var(--dvm-sidebar-bg, #043D63);
+      border: none;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-weight: 600;
+      font-size: calc(12px * var(--dvm-font-scale, 1));
+      cursor: pointer;
+      width: 100%;
+
+      &:hover {
+        opacity: 0.9;
+      }
+    }
+  }
+
+  .sim-branding {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 0;
+    color: var(--dvm-sidebar-text, #ffffff);
+
+    &.collapsed {
+      justify-content: center;
+      padding: 0;
+    }
+
+    .sim-logo {
+      height: 28px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .sim-text {
+      font-weight: 600;
+      font-size: calc(14px * var(--dvm-font-scale, 1));
+      white-space: nowrap;
+    }
   }
 }

@@ -11,12 +11,31 @@
         style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));" aria-label="Toggle navigation menu">
         <mat-icon>menu</mat-icon>
       </button>
-      <img [src]="logo" alt="Logo"
+
+      <!-- Use Case 2a: Client logo image provided → show image alone -->
+      <img *ngIf="hasClientLogo && clientLogo"
+           [src]="clientLogo"
+           alt="Client Logo"
            class="primary-logo"
-           [style.height.px]="useAltSidenav ? 30 : null"
-           [style.width.px]="useAltSidenav ? 40 : null"
            style="margin-right: 6px;">
-      <span class="fw-bold fs-5 company-text">{{ companyText }}</span>
+
+      <!-- Use Case 2b: Client icon + text provided → show mat-icon + text -->
+      <ng-container *ngIf="hasClientLogo && !clientLogo && clientIcon">
+        <span class="client-icon-wrap">
+          <mat-icon class="client-icon">{{ clientIcon }}</mat-icon>
+        </span>
+        <span class="fw-bold fs-5 company-text">{{ clientText }}</span>
+      </ng-container>
+
+      <!-- Use Case 1: No client logo → show SIM Advisory default branding (logo + company text) -->
+      <ng-container *ngIf="!hasClientLogo">
+        <img [src]="logo" alt="Logo"
+             class="primary-logo"
+             [style.height.px]="useAltSidenav ? 30 : null"
+             [style.width.px]="useAltSidenav ? 40 : null"
+             style="margin-right: 6px;">
+        <span class="fw-bold fs-5 company-text">{{ companyText }}</span>
+      </ng-container>
     </div>
 
 
@@ -185,6 +204,25 @@
            [style.bottom.px]="isCollapsed ? 20 : 12"
            [style.width]="isCollapsed ? '90px' : '180px'"
            />
+
+      <!-- Sidebar bottom branding block (shown in both use cases when alt sidenav is off) -->
+      <div *ngIf="!useAltSidenav"
+           class="sidenav-branding-bottom"
+           [class.collapsed]="isCollapsed">
+
+        <!-- Need Help / Get Support card — shown in both Use Case 1 and Use Case 2 -->
+        <div *ngIf="!isCollapsed" class="help-card">
+          <div class="help-title">Need Help?</div>
+          <div class="help-subtitle">Contact support for assistance</div>
+          <button class="get-support-btn" (click)="goToHelp()">Get Support</button>
+        </div>
+
+        <!-- SIM Advisory logo + text — only Use Case 2 (client logo in toolbar means SIMA moves here) -->
+        <div *ngIf="hasClientLogo" class="sim-branding" [class.collapsed]="isCollapsed">
+          <img [src]="logo" alt="SIM Advisory" class="sim-logo">
+          <span *ngIf="!isCollapsed" class="sim-text">{{ companyText }}</span>
+        </div>
+      </div>
 
     </mat-sidenav>
 
