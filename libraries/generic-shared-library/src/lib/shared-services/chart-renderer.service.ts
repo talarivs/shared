@@ -45,18 +45,29 @@ import { GanttChartComponent } from '@shared-lib/chart-components/gantt-chart/ga
 import { SideEntityFormComponent } from '@shared-lib/chart-components/side-entity-form/side-entity-form.component';
 import { EntityManagementComponent } from '@shared-lib/chart-components/entity-management/entity-management.component';
 import { HorizontalBarChartSegmentComponent } from '@shared-lib/chart-components/horizontal-bar-chart-segment/horizontal-bar-chart-segment.component';
+import { ResponsiveLayoutService } from './responsive-layout.service';
 
 @Injectable({
     providedIn: 'root'
 })
 export class ChartRendererService {
-    constructor(private componentFactoryResolver: ComponentFactoryResolver) { }
+    constructor(
+        private componentFactoryResolver: ComponentFactoryResolver,
+        private responsiveLayoutService: ResponsiveLayoutService
+    ) { }
 
     renderChart(
         type: string,
         viewContainerRef: ViewContainerRef,
         chartData: any
     ): void {
+        // Enforce a unified height contract for every widget:
+        // 1) use JSON-configured height variants when present (heightSm/heightMd/heightLg/height),
+        // 2) otherwise fallback to global default widget height.
+        if (chartData && typeof chartData === 'object') {
+            chartData.height = this.responsiveLayoutService.resolveWidgetHeight(chartData);
+        }
+
         viewContainerRef.clear();
 
         let component: any;
