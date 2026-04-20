@@ -238,6 +238,25 @@ export class ResponsiveLayoutService {
   }
 
   /**
+   * Chart-only zoom factor (does not transform body/layout).
+   * Keeps charts readable on Windows display scaling (125/150/175%) and browser zoom.
+   */
+  private getChartZoomScale(): number {
+    const vvScale = window.visualViewport?.scale;
+    if (typeof vvScale === 'number' && isFinite(vvScale) && vvScale > 1) {
+      return Math.min(2, vvScale);
+    }
+
+    const dpr = window.devicePixelRatio || 1;
+    const isWindows = /Windows/i.test(navigator.userAgent || '');
+    if (isWindows && dpr > 1 && dpr <= 2) {
+      return dpr;
+    }
+
+    return 1;
+  }
+
+  /**
    * Compute a font scale factor for large/TV screens.
    * On screens wider than 1920 CSS-px the factor grows linearly so
    * text stays readable at 4K / TV resolutions.
@@ -266,6 +285,7 @@ export class ResponsiveLayoutService {
     const vh = this.getEffectiveVh();
     const root = document.documentElement;
     const screen = this.getScreenCategory();
+    const chartZoomScale = this.getChartZoomScale();
 
     // Font scale for large / TV screens.
     // When DPR zoom is active, body has zoom:targetDpr/dpr which shrinks everything,
@@ -312,7 +332,8 @@ export class ResponsiveLayoutService {
       }[screen];
 
       const available = vh - noScrollOverheads.fixed - (this.rowCount * noScrollOverheads.row);
-      const chartHeight = Math.max(overheads.minChartNoScroll, Math.round(available / this.rowCount));
+      const baseNoScroll = Math.max(overheads.minChartNoScroll, Math.round(available / this.rowCount));
+      const chartHeight = Math.round(baseNoScroll * chartZoomScale);
       root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
       root.style.setProperty('--dvm-chart-height-md', `${Math.round(chartHeight * 1.1)}px`);
       root.style.setProperty('--dvm-chart-height-lg', `${Math.round(chartHeight * 1.25)}px`);
@@ -322,18 +343,22 @@ export class ResponsiveLayoutService {
       // NOT divided by rowCount — users can scroll, so charts don't need to
       // squeeze into one screen.
       const factor = screen === 'small' ? 0.45 : screen === 'medium' ? 0.40 : 0.35;
-      const chartHeight = Math.max(overheads.minChart, Math.round((vh - overheads.fixed) * factor));
+      const baseChartHeight = Math.max(overheads.minChart, Math.round((vh - overheads.fixed) * factor));
+      const chartHeight = Math.round(baseChartHeight * chartZoomScale);
       root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
 
-      const chartHeightMd = Math.max(overheads.minChart + 50, Math.round((vh - overheads.fixed) * (factor + 0.07)));
+      const baseChartHeightMd = Math.max(overheads.minChart + 50, Math.round((vh - overheads.fixed) * (factor + 0.07)));
+      const chartHeightMd = Math.round(baseChartHeightMd * chartZoomScale);
       root.style.setProperty('--dvm-chart-height-md', `${chartHeightMd}px`);
 
-      const chartHeightLg = Math.max(overheads.minChart + 100, Math.round((vh - overheads.fixed) * (factor + 0.15)));
+      const baseChartHeightLg = Math.max(overheads.minChart + 100, Math.round((vh - overheads.fixed) * (factor + 0.15)));
+      const chartHeightLg = Math.round(baseChartHeightLg * chartZoomScale);
       root.style.setProperty('--dvm-chart-height-lg', `${chartHeightLg}px`);
 
       // XL: full-panel widgets (entity table/form, gantt) — ~70% of viewport.
       // At 1920x1080: ~630px. At 1366x768: ~450px. At 4K: ~1500px.
-      const chartHeightXl = Math.max(overheads.minChart + 250, Math.round((vh - overheads.fixed) * (factor + 0.35)));
+      const baseChartHeightXl = Math.max(overheads.minChart + 250, Math.round((vh - overheads.fixed) * (factor + 0.35)));
+      const chartHeightXl = Math.round(baseChartHeightXl * chartZoomScale);
       root.style.setProperty('--dvm-chart-height-xl', `${chartHeightXl}px`);
     }
   }
