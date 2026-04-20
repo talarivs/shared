@@ -594,6 +594,11 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const compactLabel = !emphasizeLabels || chartWidth < 640;
     const labelFontSize = this.resolveTimelineLabelFontSize(emphasizeLabels);
     const splitNumber = this.resolveTimelineSplitNumber(mode, emphasizeLabels, chartWidth);
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
+    const axisLineColor = theme.chart?.axisLineColor || '#cbd5e1';
+    const emphasizedLabelColor = theme.chart?.textColor || '#0f172a';
+    const mutedLabelColor = theme.chart?.axisLabelColor || '#475569';
+    const splitLineColor = theme.chart?.splitLineColor || '#e2e8f0';
     return {
       type: 'time',
       min: domain.min,
@@ -602,14 +607,14 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       splitNumber,
       position,
       offset,
-      axisLine: { lineStyle: { color: '#cbd5e1' } },
+      axisLine: { lineStyle: { color: axisLineColor } },
       axisTick: {
         show: true,
         length: emphasizeLabels ? 8 : 5,
-        lineStyle: { color: '#cbd5e1' },
+        lineStyle: { color: axisLineColor },
       },
       axisLabel: {
-        color: emphasizeLabels ? '#0f172a' : '#475569',
+        color: emphasizeLabels ? emphasizedLabelColor : mutedLabelColor,
         hideOverlap: true,
         margin: emphasizeLabels ? 10 : 12,
         fontWeight: emphasizeLabels ? 600 : 500,
@@ -618,7 +623,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         padding: [0, 4, 0, 4],
         formatter: (value: number) => this.tick(value, mode, compactLabel),
       },
-      splitLine: showSplitLine ? { show: true, lineStyle: { color: '#e2e8f0' } } : { show: false },
+      splitLine: showSplitLine ? { show: true, lineStyle: { color: splitLineColor } } : { show: false },
     };
   }
 

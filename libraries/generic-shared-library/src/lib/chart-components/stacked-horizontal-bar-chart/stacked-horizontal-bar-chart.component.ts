@@ -18,6 +18,7 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeService } from '../../shared-services/theme.service';
 import { CommonModule } from '@angular/common';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
+import { getContrastingTextColor } from '../../utils/color.utils';
 
 import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
@@ -443,6 +444,7 @@ export class StackedHorizontalBarChartComponent
           label: {
             show: true,
             position: 'inside',
+            color: getContrastingTextColor(cumminsColor),
             formatter: (params: any) => {
               const idx = params.dataIndex;
               const a = Number(series0Reversed[idx] || 0);
@@ -463,6 +465,7 @@ export class StackedHorizontalBarChartComponent
           label: {
             show: true,
             position: 'inside',
+            color: getContrastingTextColor(nonCumminsColor),
             formatter: (params: any) => {
               const idx = params.dataIndex;
               const a = Number(series0Reversed[idx] || 0);
@@ -488,6 +491,7 @@ export class StackedHorizontalBarChartComponent
           label: {
             show: true,
             position: 'right',
+            color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#0A0A0A',
             formatter: (params: any) => {
               const v = Number(params?.value || 0);
               return v < (labelMinTotal || 0) ? '' : this.formatLabelValue(v);
