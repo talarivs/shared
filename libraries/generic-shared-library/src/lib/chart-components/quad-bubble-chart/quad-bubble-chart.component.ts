@@ -57,6 +57,10 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     echarts.registerTransform(ecStat.transform.clustering);
 
+    // Responsive font scale — shrinks on tablets (0.85), scales up on TV/4K (> 1)
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.max(1, Math.round(px * fs));
+
     const raw = this.resolvePath(this.data, this.data.series);
     const clusterCount = this.data.clusterCount || 4;
     const symbolSize = this.data.symbolSize || 15;
@@ -120,6 +124,13 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
         type: 'piecewise',
         dimension: dimensionClusterIndex,
         selectedMode: 'multiple',
+        orient: 'horizontal',
+        left: 'center',
+        top: sc(4),
+        itemGap: sc(10),
+        itemWidth: sc(14),
+        itemHeight: sc(12),
+        textStyle: { fontSize: sc(11) },
         pieces: Array.from({ length: clusterCount }, (_, i) => ({
           value: i,
           label: `Cluster ${i}`,
@@ -129,17 +140,20 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       xAxis: {
         min: this.data.xAxis?.min ?? 0,
         max: this.data.xAxis?.max ?? 10,
-        splitLine: { show: false }
+        splitLine: { show: false },
+        axisLabel: { fontSize: sc(10), hideOverlap: true },
       },
       yAxis: {
         min: this.data.yAxis?.min ?? 0,
         max: this.data.yAxis?.max ?? 10,
         splitLine: { show: false },
-        ...( buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-          ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-          : {}),
+        axisLabel: {
+          fontSize: sc(10),
+          hideOverlap: true,
+          ...((buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) as any) || {}),
+        },
       },
-      grid: { left: '2%', right: '4%', top: '10%', bottom: '15%', containLabel: true },
+      grid: { left: '3%', right: '5%', top: '18%', bottom: '10%', containLabel: true },
       series: [
         {
           type: 'scatter',

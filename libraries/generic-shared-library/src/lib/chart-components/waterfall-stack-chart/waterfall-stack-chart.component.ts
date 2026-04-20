@@ -150,6 +150,10 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
       }
     }
 
+    // Responsive font scale — shrinks on tablets (0.85), scales up on TV/4K (> 1)
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.max(1, Math.round(px * fs));
+
     const dbuTotal = apiResponse.base.dbu_prices.dbu_proposed_price <= apiResponse.base.dbu_prices.dbu_current_price ? apiResponse.base.dbu_prices.dbu_current_price : apiResponse.base.dbu_prices.dbu_proposed_price;
     const finalTotal = apiResponse.base.final_prices.proposed_price <= apiResponse.base.final_prices.current_price ? apiResponse.base.final_prices.current_price : apiResponse.base.final_prices.proposed_price;
     const option = {
@@ -218,7 +222,9 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
       xAxis: {
         type: 'category',
         axisLabel: {
-          fontSize: 10,
+          fontSize: sc(10),
+          hideOverlap: true,
+          interval: 0,
           color: theme.chart?.axisLabelColor || theme.chart?.textColor || '#000',
           formatter: function (value: string) {
             return value.split(' ').join('\n');
@@ -234,7 +240,10 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         return {
           type: 'value',
           name: yAxisCfg?.name || 'ESP ($)',
+          nameTextStyle: { fontSize: sc(11) },
           axisLabel: {
+            fontSize: sc(10),
+            hideOverlap: true,
             formatter: configurableLabel?.formatter || ((value: number) => formatStat(value)),
           },
           nameLocation: yAxisCfg?.nameLocation || 'center',
@@ -243,8 +252,11 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         };
       })(),
       grid: {
+        // percentage strings so the global grid scanner's Math.max preserves them
+        top: '18%',         // reserve room for Price Change badge
         right: '5%',
         left: '6%',
+        bottom: '5%',
         containLabel: true,
       },
       series: [
@@ -310,14 +322,14 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
               return formatStatOneDecimal(value);
 
             },
-            fontSize: 10,
+            fontSize: sc(10),
             fontWeight: 'bold',
             color: '#000',
           },
         },
         {
           type: 'custom',
-          renderItem: (function (outsideColor: string) {
+          renderItem: (function (outsideColor: string, scFn: (px: number) => number) {
             return function (params: any, api: any) {
               const categoryName = api.value(0);
               const value = api.value(1);
@@ -330,16 +342,16 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
                 style: {
                   text: labelText,
                   x: coord[0],
-                  y: coord[1] - 10,
+                  y: coord[1] - scFn(10),
                   textAlign: 'center',
                   textVerticalAlign: 'bottom',
-                  fontSize: 12,
+                  fontSize: scFn(12),
                   fontWeight: 'bold',
                   fill: outsideColor,
                 },
               };
             };
-          })(theme.chart?.dataLabelOutside || theme.chart?.textColor || '#000'),
+          })(theme.chart?.dataLabelOutside || theme.chart?.textColor || '#000', sc),
           encode: {
             x: 0,
             y: 1,
@@ -366,14 +378,15 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         elements: [
           {
             type: 'group',
-            right: '0%',
-            top: '0%',
+            // Place at top-LEFT to avoid colliding with DBU Cost / DBU Out top labels (which sit at the right side of the plot)
+            left: sc(60),
+            top: sc(4),
             children: [
               {
                 type: 'rect',
                 shape: {
-                  width: 100,
-                  height: 42,
+                  width: sc(100),
+                  height: sc(42),
                   r: 8, // rounded corners
                 },
                 style: {
@@ -390,11 +403,11 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
                 type: 'text',
                 style: {
                   text: `Price Change\n${apiResponse.price_change.toFixed(1)}%`,
-                  x: 50,
-                  y: 25,
+                  x: sc(50),
+                  y: sc(25),
                   textAlign: 'center',
                   textVerticalAlign: 'middle',
-                  font: 'bold 12px sans-serif',
+                  font: `bold ${sc(12)}px sans-serif`,
                   fill: '#333',
                 },
               },
