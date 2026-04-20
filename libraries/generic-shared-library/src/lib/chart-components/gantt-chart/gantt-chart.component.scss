@@ -4,22 +4,33 @@
 
 .gantt-card .card-title {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
   width: 100%;
+  position: relative;
+}
+
+.title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .title-block h4 {
   margin: 0;
-  color: #0f172a;
+  color: #ffffff;
   font-size: calc(1.25rem * var(--dvm-font-scale, 1));
+  text-align: center;
 }
 
 .timeline-range {
   margin: 4px 0 0;
   font-size: calc(12px * var(--dvm-font-scale, 1));
   color: #64748b;
+  text-align: center;
 }
 
 .timeline-divider {
@@ -36,6 +47,10 @@
   font-size: calc(11px * var(--dvm-font-scale, 1));
   font-weight: 600;
   white-space: nowrap;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .chart-shell {
