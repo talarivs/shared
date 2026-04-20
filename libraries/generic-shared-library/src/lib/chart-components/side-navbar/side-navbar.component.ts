@@ -68,8 +68,12 @@ export class SideNavbarComponent {
       this.logo = env.ALT_COMPANY_LOGO_SRC;
       this.secondaryLogo = env.ALT_SECONDARY_LOGO_SRC;
     } else {
-      this.logo = environment.COMPANY_LOGO_SRC;
-      this.secondaryLogo = environment.SECONDARY_LOGO_SRC;
+      // Prefer DEFAULT_COMPANY_LOGO (local SVG) over COMPANY_LOGO_SRC (remote PNG) when set.
+      const defaultLogo = (env.DEFAULT_COMPANY_LOGO || '').trim();
+      this.logo = defaultLogo || environment.COMPANY_LOGO_SRC;
+      // Prefer DEFAULT_MAKE_INDIA_LOGO (local SVG) over SECONDARY_LOGO_SRC (remote PNG) when set.
+      const defaultMakeIndia = (env.DEFAULT_MAKE_INDIA_LOGO || '').trim();
+      this.secondaryLogo = defaultMakeIndia || environment.SECONDARY_LOGO_SRC;
     }
   }
 

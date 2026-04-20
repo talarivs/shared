@@ -134,8 +134,8 @@
   }
 
   .reset-btn {
-    background-color: #233044;
-    color: white;
+    background-color: var(--dvm-button-primary-bg, #043D63);
+    color: var(--dvm-button-primary-text, #ffffff);
   }
 
   .save-btn {

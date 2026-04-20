@@ -21,7 +21,7 @@
 
 .title-block h4 {
   margin: 0;
-  color: #ffffff;
+  color: var(--dvm-card-header-text, #0f172a);
   font-size: calc(1.25rem * var(--dvm-font-scale, 1));
   text-align: center;
 }
@@ -29,8 +29,8 @@
 .timeline-range {
   margin: 4px 0 0;
   font-size: calc(12px * var(--dvm-font-scale, 1));
-  color: #64748b;
-  text-align: center;
+  color: var(--dvm-card-header-text, #64748b);
+  opacity: 0.75;
 }
 
 .timeline-divider {
@@ -76,7 +76,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #334155;
+  color: var(--dvm-legend-text-color, #334155);
   font-size: calc(12px * var(--dvm-font-scale, 1));
   cursor: pointer;
   transition: opacity 0.18s ease, transform 0.18s ease;

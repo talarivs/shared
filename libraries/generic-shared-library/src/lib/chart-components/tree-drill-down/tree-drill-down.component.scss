@@ -132,13 +132,15 @@
 }
 
 // Score badge (color coded)
+// Uses a fixed dark text color so readability holds against the
+// fixed yellow/green/red badge backgrounds regardless of page theme.
 .score-badge {
   flex-shrink: 0;
   min-width: 46px;
   text-align: center;
   font-size: calc(11.5px * var(--dvm-font-scale, 1));
   font-weight: 600;
-  color: var(--dvm-content-text, #1a1a1a);
+  color: #1a1a1a;
   border-radius: 4px;
   padding: 2px 6px;
   border: 1px solid rgba(0, 0, 0, 0.08);

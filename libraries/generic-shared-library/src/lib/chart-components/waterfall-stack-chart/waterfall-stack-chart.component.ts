@@ -219,7 +219,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         type: 'category',
         axisLabel: {
           fontSize: 10,
-          color: '#000',
+          color: theme.chart?.axisLabelColor || theme.chart?.textColor || '#000',
           formatter: function (value: string) {
             return value.split(' ').join('\n');
           },
@@ -317,27 +317,29 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         },
         {
           type: 'custom',
-          renderItem: function (params: any, api: any) {
-            const categoryName = api.value(0);
-            const value = api.value(1);
-            const labelText = api.value(2);
+          renderItem: (function (outsideColor: string) {
+            return function (params: any, api: any) {
+              const categoryName = api.value(0);
+              const value = api.value(1);
+              const labelText = api.value(2);
 
-            const coord = api.coord([categoryName, value]);
+              const coord = api.coord([categoryName, value]);
 
-            return {
-              type: 'text',
-              style: {
-                text: labelText,
-                x: coord[0],
-                y: coord[1] - 10,
-                textAlign: 'center',
-                textVerticalAlign: 'bottom',
-                fontSize: 12,
-                fontWeight: 'bold',
-                fill: '#000',
-              },
+              return {
+                type: 'text',
+                style: {
+                  text: labelText,
+                  x: coord[0],
+                  y: coord[1] - 10,
+                  textAlign: 'center',
+                  textVerticalAlign: 'bottom',
+                  fontSize: 12,
+                  fontWeight: 'bold',
+                  fill: outsideColor,
+                },
+              };
             };
-          },
+          })(theme.chart?.dataLabelOutside || theme.chart?.textColor || '#000'),
           encode: {
             x: 0,
             y: 1,
