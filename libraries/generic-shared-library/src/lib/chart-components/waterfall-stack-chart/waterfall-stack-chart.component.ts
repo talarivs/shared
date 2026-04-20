@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
-import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, distinctUntilChanged, startWith, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ThemeService } from '../../shared-services/theme.service';
 import { ConfigService } from '../../shared-services/config.service';
@@ -39,7 +39,8 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     this.globalFilterService.filter$
       .pipe(
         takeUntil(this.unSubscribe$),
-        debounceTime(500), // small delay to batch rapid updates
+        startWith(this.globalFilterService.getCurrentFilters()),
+         // small delay to batch rapid updates
         switchMap((filters) => this.loadAndRenderChart(filters))
       )
       .subscribe({
@@ -66,7 +67,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     }
 
     this.myChart.showLoading();
-    return this.configService.getConfig(this.data.apiUrl, filters)
+    return this.configService.getConfig(this.data.apiUrl, this.data, filters)
       .pipe(takeUntil(this.unSubscribe$))
   }
 

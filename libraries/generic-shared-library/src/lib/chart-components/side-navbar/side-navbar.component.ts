@@ -122,8 +122,26 @@ export class SideNavbarComponent {
       return;
     }
     this.isCollapsed = !this.isCollapsed;
-    // Trigger reflow after sidebar CSS transition completes (300ms)
-    setTimeout(() => this.responsiveLayoutService.triggerReflow(), 350);
+    this.scheduleDesktopReflow();
+  }
+
+  /**
+   * Heavy dashboards (like all-charts) may instantiate/defer widgets around the
+   * sidebar transition window. Fire staged reflows so late-mounted widgets also
+   * recalculate dimensions after expand/collapse.
+   */
+  private scheduleDesktopReflow(): void {
+    // Immediate pass
+    this.responsiveLayoutService.triggerReflow();
+
+    // During transition
+    setTimeout(() => this.responsiveLayoutService.triggerReflow(), 180);
+
+    // After transition end
+    setTimeout(() => {
+      this.responsiveLayoutService.triggerReflow();
+      window.dispatchEvent(new Event('resize'));
+    }, 360);
   }
 
   mouseenter() {

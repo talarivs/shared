@@ -10,7 +10,7 @@ import {
   formatStat,
   formatStatOneDecimal,
 } from '../../utils/format.utils';
-import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, distinctUntilChanged, startWith, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
@@ -52,6 +52,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     this.globalFilterService.filter$
       .pipe(
         takeUntil(this.unSubscribe$),
+        startWith(this.globalFilterService.getCurrentFilters()),
         switchMap((filters) => this.loadAndRenderChart(filters)),
       )
       .subscribe({
