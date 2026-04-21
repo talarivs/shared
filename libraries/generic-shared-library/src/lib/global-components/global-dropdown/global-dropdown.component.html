@@ -2,8 +2,8 @@
 <div class="filters-row" style="display: flex;  gap: 16px">
   <div class="filter-container">
     <label class="filter-label">{{ formatLabel(data?.name) }}</label>
-    <ng-select [items]="filteredOptions" [multiple]="data?.isMultiSelect" [closeOnSelect]="false" [(ngModel)]="selected"
-      [searchable]="false" [clearable]="true" [placeholder]="'All'" (change)="onChange($event)" (close)="onDropdownClose()">
+    <ng-select class="global-dropdown-select" [class.is-open]="isDropdownOpen" [items]="filteredOptions" [multiple]="data?.isMultiSelect" [closeOnSelect]="false" [(ngModel)]="selected"
+      [searchable]="false" [clearable]="true" [placeholder]="'All'" (change)="onChange($event)" (open)="onDropdownOpen()" (close)="onDropdownClose()">
       <ng-template ng-header-tmp>
         <div class="custom-header">
           <!-- Search input -->

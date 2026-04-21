@@ -37,6 +37,55 @@
   color: var(--dvm-content-text, inherit);
 }
 
+::ng-deep .ng-select.global-dropdown-select .ng-arrow-wrapper::after {
+  display: inline-block !important;
+  content: '▼' !important;
+  font-size: calc(11px * var(--dvm-font-scale, 1));
+  line-height: 1;
+  color: var(--dvm-content-text, #555);
+  border: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  transform: none !important;
+  position: static !important;
+}
+
+::ng-deep .ng-select.global-dropdown-select .ng-arrow-wrapper {
+  position: absolute !important;
+  right: calc(8px * var(--dvm-font-scale, 1));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: 0;
+  padding-right: 0;
+  width: calc(16px * var(--dvm-font-scale, 1));
+  min-width: calc(16px * var(--dvm-font-scale, 1));
+}
+
+::ng-deep .ng-select.global-dropdown-select.is-open .ng-arrow-wrapper::after {
+  content: '▲' !important;
+}
+
+::ng-deep .ng-select.global-dropdown-select .ng-arrow-wrapper .ng-arrow {
+  display: none !important;
+}
+
+::ng-deep .ng-select.global-dropdown-select .ng-select-container {
+  position: relative !important;
+  padding-right: calc(42px * var(--dvm-font-scale, 1)) !important;
+}
+
+::ng-deep .ng-select.global-dropdown-select .ng-clear-wrapper {
+  position: absolute !important;
+  right: calc(26px * var(--dvm-font-scale, 1));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
 ::ng-deep .ng-select {
 
   min-width: calc(230px * var(--dvm-font-scale, 1)) !important;

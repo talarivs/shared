@@ -73,6 +73,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   selected: any[] = [];
   searchCtrl = new FormControl('');
   filteredOptions: any[] = [];
+  isDropdownOpen = false;
 
   selectedDropdownList: { [key: string]: any[] } = {};
 
@@ -215,7 +216,12 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   onDropdownClose() {
+    this.isDropdownOpen = false;
     this.searchCtrl.setValue('', { emitEvent: true }); // clears input
+  }
+
+  onDropdownOpen(): void {
+    this.isDropdownOpen = true;
   }
 
   writeValue(value: any): void {
