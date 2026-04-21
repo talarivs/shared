@@ -308,6 +308,19 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     const topNColors: string[] = this.data?.chartConfig?.topNColorsByStackPosition || [];
     const colorMap: { [k: string]: string } = this.data?.chartConfig?.colorMap || {};
     const stackOrder = this.data?.stackOrder || 'asc';
+    const barWidthCfg = this.data?.chartConfig?.barWidth;
+    const barMaxWidthCfg = this.data?.chartConfig?.barMaxWidth;
+    const barCategoryGapCfg = this.data?.chartConfig?.barCategoryGap;
+    const barSizeConfig: any = {};
+    if (barWidthCfg !== undefined && barWidthCfg !== null && barWidthCfg !== '') {
+      barSizeConfig.barWidth = barWidthCfg;
+    }
+    if (barMaxWidthCfg !== undefined && barMaxWidthCfg !== null && barMaxWidthCfg !== '') {
+      barSizeConfig.barMaxWidth = barMaxWidthCfg;
+    }
+    if (barCategoryGapCfg !== undefined && barCategoryGapCfg !== null && barCategoryGapCfg !== '') {
+      barSizeConfig.barCategoryGap = barCategoryGapCfg;
+    }
 
     const getSeriesColor = (seriesName: string, idx: number): string => {
       // Color consistency: reuse same color for same series name across all charts
@@ -414,9 +427,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
           emphasis: { focus: 'series' },
           data: dataPoints,
           yAxisIndex: 0,
-          barWidth: this.data?.chartConfig?.barWidth || '90%',
-          barMaxWidth: this.data?.chartConfig?.barMaxWidth || 48,
-          barCategoryGap: this.data?.chartConfig?.barCategoryGap || '20%',
+          ...barSizeConfig,
           itemStyle: { color: getSeriesColor(sName, idx) },
         };
       });
@@ -448,17 +459,15 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     if (!barSeriesArray) {
       barSeriesArray =
         barChartData?.series.map((s, i) => ({
-          name: s.name,
-          type: 'bar',
-          stack: 'total',
-          emphasis: { focus: 'series' },
-          data: categories.map((cat) => s.data[barChartData.category.indexOf(cat)] || 0),
-          yAxisIndex: 0,
-          barWidth: this.data?.chartConfig?.barWidth || '90%',
-          barMaxWidth: this.data?.chartConfig?.barMaxWidth || 48,
-          barCategoryGap: this.data?.chartConfig?.barCategoryGap || '20%',
-          itemStyle: { color: getSeriesColor(s.name, i) },
-        })) || [];
+        name: s.name,
+        type: 'bar',
+        stack: 'total',
+        emphasis: { focus: 'series' },
+        data: categories.map((cat) => s.data[barChartData.category.indexOf(cat)] || 0),
+        yAxisIndex: 0,
+        ...barSizeConfig,
+        itemStyle: { color: getSeriesColor(s.name, i) },
+      })) || [];
     }
 
     // Reorder stacked series based on a reference category's values so the topmost
