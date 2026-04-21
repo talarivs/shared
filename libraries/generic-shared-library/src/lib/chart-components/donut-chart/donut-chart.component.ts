@@ -195,6 +195,14 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
     const topN = this.data?.top || this.chartData.length;
 
+    const labelStyle = {
+      color: theme.chart?.textColor || '#333',
+      textBorderColor: 'transparent',
+      textBorderWidth: 0,
+      textShadowBlur: 0,
+      textShadowColor: 'transparent',
+    };
+
     const seriesData = this.chartData.map((seg, index) => {
       const dataItem: any = {
         value: seg.value,
@@ -203,7 +211,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       };
 
       if (index < topN) {
-        dataItem.label = { show: true };
+        dataItem.label = { show: true, ...labelStyle };
       } else {
         dataItem.label = { show: false };
       }
@@ -247,13 +255,19 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
           radius: [this.data?.innerRadius || '20%', this.data?.outerRadius || '50%'],
           center: ['50%', '50%'],
           data: seriesData,
+          label: labelStyle,
+          labelLine: {
+            lineStyle: {
+              color: theme.chart?.axisLineColor || '#ccc',
+            },
+          },
           emphasis: {
             itemStyle: {
               shadowBlur: 15,
               shadowOffsetX: 0,
               shadowColor: theme.chart?.emphasisShadowColor || 'rgba(0, 0, 0, 0.7)',
             },
-            label: { show: true },
+            label: { show: true, ...labelStyle },
           },
         },
       ],

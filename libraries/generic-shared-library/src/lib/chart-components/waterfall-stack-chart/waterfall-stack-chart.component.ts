@@ -315,16 +315,15 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
             position: 'inside',
             formatter: (params: any) => {
               const value = params.value[2] - params.value[1];
-              // return value.toLocaleString('en-US', {
-              //   minimumFractionDigits: 0,
-              //   maximumFractionDigits: 0,
-              // });
               return formatStatOneDecimal(value);
-
             },
             fontSize: sc(10),
             fontWeight: 'bold',
-            color: '#000',
+            color: theme.chart?.dataLabelInside || '#fff',
+            textBorderColor: 'transparent',
+            textBorderWidth: 0,
+            textShadowBlur: 0,
+            textShadowColor: 'transparent',
           },
         },
         {
@@ -445,7 +444,11 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         formatter: (val: any) => oneDecimalWithCommas(val.data),
         fontSize: 10,
         color: '#fff',
-        fontWeight: 'bold'
+        fontWeight: 'bold',
+        textBorderColor: 'transparent',
+        textBorderWidth: 0,
+        textShadowBlur: 0,
+        textShadowColor: 'transparent',
       }
     }));
 
