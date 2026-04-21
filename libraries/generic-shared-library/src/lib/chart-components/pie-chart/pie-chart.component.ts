@@ -93,6 +93,9 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       legend: {
         orient: 'vertical',
         left: 'left',
+        textStyle: {
+          color: theme.chart?.legendTextColor || '#333',
+        },
       },
       series: [
         {
@@ -100,6 +103,14 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
           type: 'pie',
           radius: '50%',
           data: chartData,
+          label: {
+            color: theme.chart?.textColor || '#333',
+          },
+          labelLine: {
+            lineStyle: {
+              color: theme.chart?.axisLineColor || '#ccc',
+            },
+          },
           emphasis: {
             itemStyle: {
               shadowBlur: 10,

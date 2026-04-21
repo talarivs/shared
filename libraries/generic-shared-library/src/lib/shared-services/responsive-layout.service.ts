@@ -481,17 +481,36 @@ export class ResponsiveLayoutService {
 
       // Apply responsive percentage-based grid with containLabel,
       // and add hideOverlap to all axes to prevent label collisions on compact screens.
+      // Preserve any existing grid values that are already pixel numbers, pixel strings,
+      // or sufficient percentages — only enforce minimums when the value is missing/too small.
       const existingGrid = option.grid?.[0] || {};
-      const parsePct = (v: any, fallback: number) => {
-        if (typeof v === 'string' && v.endsWith('%')) return parseFloat(v) || fallback;
-        return fallback;
+      const elHeight = (el as HTMLElement).clientHeight || 300;
+      const elWidth = (el as HTMLElement).clientWidth || 600;
+      const pctToPx = (pct: number, axis: 'h' | 'v') => Math.round((pct / 100) * (axis === 'h' ? elWidth : elHeight));
+      const asPx = (v: any, axis: 'h' | 'v'): number | null => {
+        if (v == null) return null;
+        if (typeof v === 'number') return v;
+        if (typeof v === 'string') {
+          const t = v.trim();
+          if (t.endsWith('%')) { const p = parseFloat(t); return Number.isFinite(p) ? pctToPx(p, axis) : null; }
+          if (t.endsWith('px')) { const p = parseFloat(t); return Number.isFinite(p) ? p : null; }
+          const p = parseFloat(t); return Number.isFinite(p) ? p : null;
+        }
+        return null;
+      };
+      const enforceMin = (existing: any, minPct: number, axis: 'h' | 'v') => {
+        const existingPx = asPx(existing, axis);
+        const minPx = pctToPx(minPct, axis);
+        if (existingPx == null || existingPx < minPx) return minPct + '%';
+        // Keep original value (px number, px string, or % string) untouched
+        return existing;
       };
       const axisPatch: any = {
         grid: {
-          top: Math.max(parsePct(existingGrid.top, 0), 10) + '%',
-          left: Math.max(parsePct(existingGrid.left, 0), 2) + '%',
-          right: Math.max(parsePct(existingGrid.right, 0), 4) + '%',
-          bottom: Math.max(parsePct(existingGrid.bottom, 0), 5) + '%',
+          top: enforceMin(existingGrid.top, 10, 'v'),
+          left: enforceMin(existingGrid.left, 2, 'h'),
+          right: enforceMin(existingGrid.right, 4, 'h'),
+          bottom: enforceMin(existingGrid.bottom, 5, 'v'),
           containLabel: true,
         },
       };

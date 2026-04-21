@@ -210,12 +210,17 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
     const rightAxisMax = maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
 
+    // Responsive font scale — shrinks on tablets (0.85), scales up on TV/4K (> 1)
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.max(1, Math.round(px * fs));
+
     const option: echarts.EChartsOption = {
       grid: {
-        top: '15%',
-        left: '2%',
-        right: '4%',
-        bottom: '20%',
+        // percentage strings so the global grid scanner's Math.max preserves them
+        top: '16%',     // room for scrolling legend at top
+        left: '12%',    // room for vertical left-axis name
+        right: '12%',   // room for vertical right-axis name
+        bottom: '12%',
         containLabel: true,
       },
       tooltip: {
@@ -247,6 +252,10 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       },
       legend: {
         data: this.data.seriesNames || [],
+        type: 'scroll',
+        top: sc(4),
+        textStyle: { fontSize: sc(11) },
+        itemGap: sc(12),
       },
       xAxis: {
         type: 'category',
@@ -254,16 +263,26 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
         splitLine: { show: false },
         axisLine: { show: true },
         axisTick: { show: true },
+        axisLabel: {
+          fontSize: sc(10),
+          hideOverlap: true,
+        },
       },
       yAxis: [
         {
           type: 'value',
           name: this.data.yAxisNames?.[0] || 'Default Left Axis',
           position: 'left',
+          nameLocation: 'middle',     // vertical in middle prevents top cut-off
+          nameRotate: 90,
+          nameGap: sc(44),
+          nameTextStyle: { fontSize: sc(11), fontWeight: 600 },
           splitLine: { show: false },
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
+            fontSize: sc(10),
+            hideOverlap: true,
             formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)?.formatter
               || ((value: number) => formatStat(value)),
           },
@@ -272,12 +291,18 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           type: 'value',
           name: this.data.yAxisNames?.[1] || 'Default Right Axis',
           position: 'right',
+          nameLocation: 'middle',     // vertical in middle prevents top cut-off
+          nameRotate: 90,
+          nameGap: sc(44),
+          nameTextStyle: { fontSize: sc(11), fontWeight: 600 },
           min: -5,
           max: rightAxisMax,
           splitLine: { show: false },
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
+            fontSize: sc(10),
+            hideOverlap: true,
             formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxisRight)?.formatter
               || ((value: number) => `${Math.round(value)}`),
           },
@@ -293,6 +318,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             position: 'top',
+            fontSize: sc(10),
             formatter: (params: any) => `${formatStatOneDecimal(+params.value).toLocaleString()}`,
           },
           barWidth: '40%',
@@ -314,8 +340,9 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             position: 'top',
+            fontSize: sc(10),
             backgroundColor: '#cceeff',
-            padding: [2, 4],
+            padding: [sc(2), sc(4)],
             borderRadius: 4,
             color: this.data.lineColor || '#004d00',
             formatter: (params: any) => formatStat(params.value, '%'),
