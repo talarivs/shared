@@ -1,3 +1,9 @@
+.card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .legend-wrapper {
   display: flex;
   align-items: center;
@@ -56,12 +62,13 @@
 }
 
 .donut-chart-shell {
-  height: var(--donut-target-height, var(--dvm-chart-height-lg, 58vh));
+  flex: 1 1 auto;
+  height: var(--donut-target-height, auto);
   min-height: 180px;
 }
 
 .donut-chart-shell.with-legend {
-  height: calc(var(--donut-target-height, var(--dvm-chart-height-lg, 58vh)) - 2rem);
+  min-height: 160px;
 }
 
 .donut-chart-canvas {

@@ -16,11 +16,13 @@ import {
   convertToPercentage,
   sortSeriesByTotal,
   buildConfigurableTooltipFormatter,
+  buildConfigurableAxisLabel,
 } from './../../utils/chart.utils';
 import {
   getSeriesColor,
   ColorConfig,
 } from './../../utils/color.utils';
+import { formatStat } from '../../utils/format.utils';
 
 import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
@@ -345,13 +347,54 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         ] as any
       : { type: 'category', data: categories, triggerEvent: true, axisLabel: { clickable: true } } as any;
 
+    const leftAxisLabelConfig = buildConfigurableAxisLabel(config?.yAxis);
+    const rightAxisLabelConfig = buildConfigurableAxisLabel(config?.yAxisRight);
+    const leftAxisUseFormatStat = config?.yAxis?.useFormatStat;
+
+    const leftAxisFormatter =
+      stackType === 'percentage'
+        ? (leftAxisLabelConfig?.formatter || '{value}%')
+        : (
+            leftAxisLabelConfig?.formatter
+            || (leftAxisUseFormatStat === false ? '{value}' : ((value: number) => formatStat(value)))
+          );
+
     // Y-axis
     const yAxisConfig = lineSeriesData.length > 0
       ? [
-          { type: 'value', name: 'Sales', position: 'left', splitLine: { show: false }, axisLabel: { show: showYAxisLabels, formatter: stackType === 'percentage' ? '{value}%' : undefined }, ...(stackType === 'percentage' ? { max: 100 } : {}) },
-          { type: 'value', name: 'Gross Margin %', position: 'right', splitLine: { show: false }, axisLabel: { show: true, formatter: '{value}%' }, min: config.rightAxisMin ?? 40, max: 100 },
+          {
+            type: 'value',
+            name: config?.yAxis?.name || 'Sales',
+            position: 'left',
+            splitLine: { show: false },
+            axisLabel: {
+              show: leftAxisLabelConfig?.show ?? showYAxisLabels,
+              formatter: leftAxisFormatter,
+            },
+            ...(stackType === 'percentage' ? { max: 100 } : {}),
+          },
+          {
+            type: 'value',
+            name: config?.yAxisRight?.name || 'Gross Margin %',
+            position: 'right',
+            splitLine: { show: false },
+            axisLabel: {
+              show: rightAxisLabelConfig?.show ?? true,
+              formatter: rightAxisLabelConfig?.formatter || '{value}%',
+            },
+            min: config.rightAxisMin ?? 40,
+            max: 100,
+          },
         ]
-      : { type: 'value', splitLine: { show: false }, axisLabel: { show: showYAxisLabels, formatter: stackType === 'percentage' ? '{value}%' : undefined }, ...(stackType === 'percentage' ? { max: 100 } : {}) };
+      : {
+          type: 'value',
+          splitLine: { show: false },
+          axisLabel: {
+            show: leftAxisLabelConfig?.show ?? showYAxisLabels,
+            formatter: leftAxisFormatter,
+          },
+          ...(stackType === 'percentage' ? { max: 100 } : {}),
+        };
 
     const option: any = {
       tooltip: {

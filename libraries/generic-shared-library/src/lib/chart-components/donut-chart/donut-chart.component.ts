@@ -39,6 +39,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   legendContainerRef!: ElementRef<HTMLDivElement>;
 
   private myChart!: echarts.ECharts;
+  private resizeObserver?: ResizeObserver;
 
   chartData: DonutSegment[] = [];
 
@@ -58,7 +59,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
   // Template-bound getter (donut-chart.component.html references currentlySelectedIndices)
   get currentlySelectedIndices(): number[] { return this.wrapper.currentlySelectedIndices; }
-  getChartHeight(): string {
+  getChartHeight(): string | null {
     const widget = this.data;
     const width = window.innerWidth;
 
@@ -86,7 +87,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       if (base) return base;
     }
 
-    return 'var(--dvm-chart-height-lg, 58vh)';
+    return null;
   }
 
   ngAfterViewInit(): void {
@@ -107,6 +108,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.resizeObserver?.disconnect();
     this.myChart?.dispose();
   }
 
@@ -188,6 +190,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
     if (!this.myChart) {
       this.myChart = echarts.init(chartDom, 'dvm');
+      this.attachResizeObserver(chartDom);
     }
 
     const topN = this.data?.top || this.chartData.length;
@@ -267,6 +270,21 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     }
 
     setTimeout(() => this.myChart?.resize(), 0);
+  }
+
+  private attachResizeObserver(chartDom: HTMLElement): void {
+    if (this.resizeObserver || typeof ResizeObserver === 'undefined') return;
+
+    this.resizeObserver = new ResizeObserver(() => {
+      // Ensure ECharts recomputes pie radius/center when widget/card size changes.
+      this.myChart?.resize();
+      this.updateArrowVisibility();
+    });
+
+    this.resizeObserver.observe(chartDom);
+    if (chartDom.parentElement) {
+      this.resizeObserver.observe(chartDom.parentElement);
+    }
   }
 
   // Legend item click handler (called from template)
