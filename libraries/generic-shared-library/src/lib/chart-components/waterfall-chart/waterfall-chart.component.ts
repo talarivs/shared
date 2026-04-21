@@ -166,7 +166,17 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
       xAxis: xAxisOption,
       yAxis: yAxisOption,
-      series: chartData?.series,
+      series: (chartData?.series || []).map((s: any) => ({
+        ...s,
+        label: {
+          ...(s?.label || {}),
+          color: theme.chart?.textColor || '#333',
+          textBorderColor: 'transparent',
+          textBorderWidth: 0,
+          textShadowBlur: 0,
+          textShadowColor: 'transparent',
+        },
+      })),
     };
 
     this.myChart.setOption(option, true);
