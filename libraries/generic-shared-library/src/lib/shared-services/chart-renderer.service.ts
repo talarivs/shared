@@ -44,6 +44,8 @@ import { Stacked100BarComponent } from '@shared-lib/chart-components/stacked-bar
 import { GanttChartComponent } from '@shared-lib/chart-components/gantt-chart/gantt-chart.component';
 import { SideEntityFormComponent } from '@shared-lib/chart-components/side-entity-form/side-entity-form.component';
 import { EntityManagementComponent } from '@shared-lib/chart-components/entity-management/entity-management.component';
+import { StackedLineChartComponent } from '../chart-components/stacked-line-chart/stacked-line-chart.component';
+
 import { HorizontalBarChartSegmentComponent } from '@shared-lib/chart-components/horizontal-bar-chart-segment/horizontal-bar-chart-segment.component';
 
 @Injectable({
@@ -89,6 +91,12 @@ export class ChartRendererService {
                 break;
             case 'stacked-area-chart':
                 component = StackedAreaChartComponent;
+                break;
+            case 'stacked-line-chart':
+                component = StackedLineChartComponent;
+                break;
+            case 'stacked-line':
+                component = StackedLineChartComponent;
                 break;
             case 'waterfall-chart':
                 component = WaterfallChartComponent;
