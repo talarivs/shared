@@ -95,6 +95,11 @@ export class ThemeService {
   /**
    * Load and apply a theme at runtime and persist the choice so it survives reloads
    * and dashboard navigation. Used by the top-right light/dark toggle.
+   *
+   * A full-page reload is issued after persisting: ECharts does not re-read a
+   * re-registered theme on already-initialized chart instances, so axis/label
+   * colors would otherwise stay stuck on the previous theme. Reloading guarantees
+   * every chart re-initializes with the new theme cleanly.
    */
   setTheme(themeName: string): void {
     try {
@@ -102,6 +107,10 @@ export class ThemeService {
     } catch { /* storage disabled — swallow */ }
     this.loadTheme(themeName).subscribe((theme) => {
       this.initFromLoaded(themeName, theme);
+      // Reload so existing ECharts instances re-init under the new theme.
+      if (typeof window !== 'undefined') {
+        window.location.reload();
+      }
     });
   }
 
