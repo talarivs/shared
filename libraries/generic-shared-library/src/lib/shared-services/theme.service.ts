@@ -93,25 +93,24 @@ export class ThemeService {
   }
 
   /**
-   * Load and apply a theme at runtime and persist the choice so it survives reloads
-   * and dashboard navigation. Used by the top-right light/dark toggle.
+   * Persist the user's theme choice and reload the page.
    *
-   * A full-page reload is issued after persisting: ECharts does not re-read a
-   * re-registered theme on already-initialized chart instances, so axis/label
-   * colors would otherwise stay stuck on the previous theme. Reloading guarantees
-   * every chart re-initializes with the new theme cleanly.
+   * We intentionally do NOT apply the theme in-memory (no loadTheme/initFromLoaded)
+   * before the reload. Doing both would:
+   *   1. Re-register the ECharts 'dvm' theme and update CSS vars in the current
+   *      page — subscribers to theme$ (and re-layout work) would run.
+   *   2. Immediately reload, causing the dashboard to render charts a second time.
+   *
+   * Reloading alone ensures the normal DashboardComponent bootstrap picks the new
+   * theme from localStorage and renders each chart exactly once under it.
    */
   setTheme(themeName: string): void {
     try {
       localStorage.setItem(ThemeService.STORAGE_KEY, themeName);
     } catch { /* storage disabled — swallow */ }
-    this.loadTheme(themeName).subscribe((theme) => {
-      this.initFromLoaded(themeName, theme);
-      // Reload so existing ECharts instances re-init under the new theme.
-      if (typeof window !== 'undefined') {
-        window.location.reload();
-      }
-    });
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
   }
 
   /**
