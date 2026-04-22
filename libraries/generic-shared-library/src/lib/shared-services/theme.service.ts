@@ -73,7 +73,45 @@ export class ThemeService {
   /** Name of the currently active centralized theme. */
   currentThemeName = 'default';
 
+  /** localStorage key used to persist the user's light/dark preference. */
+  private static readonly STORAGE_KEY = 'dvm.theme';
+
   constructor(private http: HttpClient) {}
+
+  // ── User preference (light/dark toggle) ─────────────────────────
+
+  /**
+   * Read the user's persisted theme preference (set via the toolbar toggle).
+   * Returns `null` if the user has not made a choice yet.
+   */
+  getUserPreference(): string | null {
+    try {
+      return localStorage.getItem(ThemeService.STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Load and apply a theme at runtime and persist the choice so it survives reloads
+   * and dashboard navigation. Used by the top-right light/dark toggle.
+   */
+  setTheme(themeName: string): void {
+    try {
+      localStorage.setItem(ThemeService.STORAGE_KEY, themeName);
+    } catch { /* storage disabled — swallow */ }
+    this.loadTheme(themeName).subscribe((theme) => {
+      this.initFromLoaded(themeName, theme);
+    });
+  }
+
+  /**
+   * Toggle between 'default' (light) and 'dark' themes. Persists the choice.
+   */
+  toggleTheme(): void {
+    const next = this.currentThemeName === 'dark' ? 'default' : 'dark';
+    this.setTheme(next);
+  }
 
   // ── Initialization ──────────────────────────────────────────────
 
