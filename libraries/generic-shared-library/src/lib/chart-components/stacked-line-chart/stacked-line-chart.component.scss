@@ -1,0 +1,22 @@
+:host {
+  display: block;
+}
+
+.card-header {
+  border-bottom: none;
+  padding: 8px 12px 4px;
+}
+
+.card-title h4 {
+  margin: 0;
+  text-align: center;
+  font-size: calc(1.05rem * var(--dvm-font-scale, 1));
+}
+
+.card-body {
+  padding-top: 4px;
+}
+
+.stacked-line-chart-host {
+  width: 100%;
+}

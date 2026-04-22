@@ -47,6 +47,11 @@
   table-layout: auto;  /* auto width based on content */
   width: 100%;      /* fill container width */
   white-space: nowrap;  /* keep content in one line */
+
+  &.has-collapsed-cols {
+    width: max-content;
+    min-width: 100%;
+  }
 }
 
 /* Sticky header */
@@ -209,6 +214,77 @@
   color: #d32f2f;
 }
 
+// ─── Column Collapse / Expand ───────────────────────────────────────────────
+
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.header-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collapse-col-toggle {
+  flex-shrink: 0;
+  font-size: 8px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  color: rgba(0, 0, 0, 0.5);
+  padding: 2px;
+  line-height: 1;
+
+  &:hover {
+    opacity: 1 !important;
+    color: #000;
+  }
+}
+
+.table-header th:hover .collapse-col-toggle {
+  opacity: 0.6;
+}
+
+.collapsed-col-header {
+  cursor: pointer !important;
+  padding: 4px 0 !important;
+  overflow: hidden;
+  background: #b8b8b8 !important;
+  max-width: 36px !important;
+
+  &:hover {
+    background: #a0a0a0 !important;
+  }
+}
+
+.collapsed-col-label {
+  display: block;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 80px;
+  margin: auto;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.collapsed-col-cell {
+  background: #fafafa !important;
+  border-right: 1px dashed #ddd;
+  max-width: 36px !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
 // ─── Freeze Row / Column ────────────────────────────────────────────────────
 @import '../../styles/table-freeze';
 @include table-freeze-base;
@@ -230,4 +306,10 @@
 // Visual separator on last frozen column
 .frozen-col-last {
   border-right: 2px solid #d0d0d0 !important;
+}
+
+// Optional sticky body rows configured via freezeBodyRows/freezeBodyRowCount
+.custom-table td.frozen-body-row-cell {
+  position: sticky !important;
+  z-index: 3;
 }

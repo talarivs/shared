@@ -111,6 +111,33 @@ export class GlobalFilterComponent {
           if (shouldApplyDefault) {
             const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
             control?.setValue(defaultValue, { emitEvent: false });
+            this.globalFilterService.updateFilterSelection(
+              filter?.key,
+              defaultValue,
+              filter?.isQueryParam || false,
+              undefined,
+              false,
+            );
+            this.defaultAppliedKeys.add(filter?.key);
+          }
+
+          // Auto-select when only one option is available (static filters)
+          if (
+            !hasQueryParam &&
+            isEmptyValue &&
+            options?.length === 1 &&
+            !filter?.isfirstOptionDefault &&
+            !this.defaultAppliedKeys.has(filter.key)
+          ) {
+            const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
+            control?.setValue(defaultValue, { emitEvent: false });
+            this.globalFilterService.updateFilterSelection(
+              filter?.key,
+              defaultValue,
+              filter?.isQueryParam || false,
+              undefined,
+              false,
+            );
             this.defaultAppliedKeys.add(filter?.key);
           }
         });
@@ -148,6 +175,8 @@ export class GlobalFilterComponent {
       const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
       if (apiUrl) {
         this.configService.getDropdownOptions(apiUrl, payload).subscribe((res) => {
+          let hasAutoSelection = false;
+
           this.filters = this.filters.map((filter: any) => {
             if (!filter || !filter.key) {
               return filter;
@@ -172,8 +201,11 @@ export class GlobalFilterComponent {
                     defaultValue,
                     this.filters?.find((elm: any) => elm.key === filter?.key)?.isQueryParam ||
                       false,
+                    undefined,
+                    false,
                   );
                   this.autoPatchedKeys.add(filter?.key);
+                  hasAutoSelection = true;
                 }
 
                 //  added logic for update patching value on select all
@@ -195,9 +227,12 @@ export class GlobalFilterComponent {
                       filter.key,
                       patchValue,
                       filter?.isQueryParam || false,
+                      undefined,
+                      false,
                     );
 
                     this.autoPatchedKeys.add(filter.key);
+                    hasAutoSelection = true;
                   }
                 }
 
@@ -213,10 +248,29 @@ export class GlobalFilterComponent {
                     filter.key,
                     currentVal,
                     this.filters.find((elm: any) => elm.key === filter.key)?.isQueryParam || false,
+                    undefined,
+                    false,
                   );
 
                   this.autoPatchedKeys.add('customer_spec');
+                  hasAutoSelection = true;
                 }
+              }
+
+              // Auto-select when only one option is available
+              if (options?.length === 1 && !filter?.isfirstOptionDefault && isEmptyValue) {
+                const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
+                control?.setValue(defaultValue, { emitEvent: false });
+                this.globalFilterService.updateFilterSelection(
+                  filter?.key,
+                  defaultValue,
+                  this.filters?.find((elm: any) => elm.key === filter?.key)?.isQueryParam ||
+                    false,
+                  undefined,
+                  false,
+                );
+                this.autoPatchedKeys.add(filter?.key);
+                hasAutoSelection = true;
               }
 
               return {
@@ -226,6 +280,11 @@ export class GlobalFilterComponent {
             }
             return filter;
           });
+
+          // Emit a single filter event after all auto-selections are done
+          if (hasAutoSelection) {
+            this.globalFilterService.emitCurrentFilters();
+          }
           if (!!res) {
             Object.entries(res)?.map(([key, value]) => {
               if (this.globalFilterService.activeFilter !== key) {

@@ -238,6 +238,7 @@ export class ResponsiveLayoutService {
       root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
       root.style.setProperty('--dvm-chart-height-md', `${Math.round(chartHeight * 1.1)}px`);
       root.style.setProperty('--dvm-chart-height-lg', `${Math.round(chartHeight * 1.25)}px`);
+      root.style.setProperty('--dvm-chart-height-xl', `${Math.round(chartHeight * 1.5)}px`);
     } else {
       // Scroll mode: each chart gets a comfortable % of viewport height.
       // NOT divided by rowCount — users can scroll, so charts don't need to
@@ -251,6 +252,11 @@ export class ResponsiveLayoutService {
 
       const chartHeightLg = Math.max(overheads.minChart + 100, Math.round((vh - overheads.fixed) * (factor + 0.15)));
       root.style.setProperty('--dvm-chart-height-lg', `${chartHeightLg}px`);
+
+      // XL: full-panel widgets (entity table/form, gantt) — ~70% of viewport.
+      // At 1920x1080: ~630px. At 1366x768: ~450px. At 4K: ~1500px.
+      const chartHeightXl = Math.max(overheads.minChart + 250, Math.round((vh - overheads.fixed) * (factor + 0.35)));
+      root.style.setProperty('--dvm-chart-height-xl', `${chartHeightXl}px`);
     }
   }
 

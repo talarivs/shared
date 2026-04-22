@@ -65,6 +65,8 @@
   // word-break: break-word;    /* Break long words */
   line-height: 1.3;
   height: auto;              /* Allow height to grow for wrapping */
+  position: relative;
+  overflow: visible !important;
 }
 
 /* Body cells */
@@ -108,6 +110,74 @@
   border: 1px solid #ccc;
 }
 
+// ─── Column Collapse / Expand ───────────────────────────────────────────────
+
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.header-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.collapse-col-toggle {
+  flex-shrink: 0;
+  font-size: 8px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 2px;
+  line-height: 1;
+
+  &:hover {
+    opacity: 1 !important;
+    color: #fff;
+  }
+}
+
+.tableheader:hover .collapse-col-toggle {
+  opacity: 0.6;
+}
+
+.collapsed-col-header {
+  cursor: pointer !important;
+  padding: 2px 0 !important;
+  overflow: hidden;
+  background: #1a1a1a !important;
+
+  &:hover {
+    background: #333 !important;
+  }
+}
+
+.collapsed-col-label {
+  display: block;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 80px;
+  margin: auto;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.collapsed-col-cell {
+  background: #fafafa !important;
+  border-right: 1px dashed #ddd;
+}
+
 // ─── Freeze Row / Column ────────────────────────────────────────────────────
 @import '../../styles/table-freeze';
 @include table-freeze-base;
@@ -148,4 +218,12 @@
 // Visual separator on last frozen column
 .frozen-col-last {
   border-right: 2px solid #d0d0d0 !important;
+}
+
+// Optional sticky body rows configured via freezeBodyRows/freezeBodyRowCount
+::ng-deep .mat-mdc-row.frozen-body-row .mat-mdc-cell {
+  position: sticky !important;
+  top: var(--frozen-row-top, auto);
+  bottom: var(--frozen-row-bottom, auto);
+  z-index: 3;
 }

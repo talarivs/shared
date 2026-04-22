@@ -13,6 +13,9 @@ import {
   isFrozenColumn as _isFrozenColumn,
   isLastFrozenColumn as _isLastFrozenColumn,
   getFrozenColumnLeft as _getFrozenColumnLeft,
+  isFrozenBodyRow as _isFrozenBodyRow,
+  getFrozenBodyRowTop as _getFrozenBodyRowTop,
+  getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from '../../utils/table-freeze.utils';
 
 @Component({
@@ -46,6 +49,11 @@ export class TableComponent implements AfterViewInit {
   private pageSize: number = 11;
   private pageIndex: number = 0;
 
+  // Column collapse/expand properties
+  collapsedColumns = new Set<string>();
+  private preCollapseWidths: { [col: string]: number } = {};
+  protected readonly COLLAPSED_COL_WIDTH = 36;
+
   @ViewChild('paginatorComp') paginatorComp!: PaginatorComponent;
 
   // ─── Freeze Row / Column (delegated to shared utility) ─────────────────────
@@ -60,6 +68,21 @@ export class TableComponent implements AfterViewInit {
 
   getFrozenColumnLeft(column: string): number | null {
     return _getFrozenColumnLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, column);
+  }
+
+  isFrozenBodyRow(rowIndex: number): boolean {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _isFrozenBodyRow(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowTop(rowIndex: number): number | null {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _getFrozenBodyRowTop(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowBottom(rowIndex: number): number | null {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _getFrozenBodyRowBottom(this.data, rowIndex, rowCount);
   }
 
   protected initColumnWidths(): void {
@@ -142,6 +165,24 @@ export class TableComponent implements AfterViewInit {
     const startIndex = (this.pageIndex || 0) * (this.pageSize || 10);
     const endIndex = startIndex + (this.pageSize || 10);
     this.pagedData = this.dataSource.slice(startIndex, endIndex);
+  }
+
+  // ─── Column Collapse / Expand ──────────────────────────────────────────────
+
+  toggleColumnCollapse(column: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.collapsedColumns.has(column)) {
+      this.collapsedColumns.delete(column);
+      this.columnWidths[column] = this.preCollapseWidths[column] || this.DEFAULT_COL_WIDTH;
+    } else {
+      this.preCollapseWidths[column] = this.columnWidths[column] || this.DEFAULT_COL_WIDTH;
+      this.collapsedColumns.add(column);
+      this.columnWidths[column] = this.COLLAPSED_COL_WIDTH;
+    }
+  }
+
+  isColumnCollapsed(column: string): boolean {
+    return this.collapsedColumns.has(column);
   }
 
   filterByLegend(legendType: string | null): void {

@@ -29,6 +29,9 @@ import {
   getFrozenColumnLeft as _getFrozenColumnLeft,
   isFrozenGroup as _isFrozenGroup,
   getFrozenGroupLeft as _getFrozenGroupLeft,
+  isFrozenBodyRow as _isFrozenBodyRow,
+  getFrozenBodyRowTop as _getFrozenBodyRowTop,
+  getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from './../../utils/table-freeze.utils';
 
 @Component({
@@ -51,6 +54,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   displayedColumns: string[] = [];
   columnWidths: { [col: string]: number } = {};
   protected readonly DEFAULT_COL_WIDTH: number = 100;
+  protected readonly MIN_COL_WIDTH: number = 16;
   protected resizingCol: string | null = null;
   protected resizeStartX = 0;
   protected resizeStartWidth = 0;
@@ -88,6 +92,12 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   headerGroups: { key: string; label: string; colspan: number; columns: string[] }[] = [];
   groupHeaderDisplayedColumns: string[] = [];
   hasGroupedHeaders = false;
+
+  // Column collapse/expand properties
+  collapsedColumns = new Set<string>();
+  collapsedGroups = new Set<string>();
+  private preCollapseWidths: { [col: string]: number } = {};
+  protected readonly DEFAULT_COLLAPSED_COL_WIDTH = 24;
 
   // Header selection properties (for clickable headers)
   selectedGroupHeaders: Set<string> = new Set();
@@ -562,6 +572,48 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     return false;
   }
 
+  // ─── Column Collapse / Expand ──────────────────────────────────────────────
+
+  toggleColumnCollapse(column: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.collapsedColumns.has(column)) {
+      this.collapsedColumns.delete(column);
+      this.columnWidths[column] = this.preCollapseWidths[column] || this.DEFAULT_COL_WIDTH;
+    } else {
+      this.preCollapseWidths[column] = this.columnWidths[column] || this.DEFAULT_COL_WIDTH;
+      this.collapsedColumns.add(column);
+      this.columnWidths[column] = this.getCollapsedColumnWidth();
+    }
+  }
+
+  isColumnCollapsed(column: string): boolean {
+    return this.collapsedColumns.has(column);
+  }
+
+  toggleGroupCollapse(group: { label: string; columns: string[] }, event: MouseEvent): void {
+    event.stopPropagation();
+    if (!group.label) return;
+    if (this.collapsedGroups.has(group.label)) {
+      this.collapsedGroups.delete(group.label);
+      group.columns.forEach((col) => {
+        this.collapsedColumns.delete(col);
+        this.columnWidths[col] = this.preCollapseWidths[col] || this.DEFAULT_COL_WIDTH;
+      });
+    } else {
+      this.collapsedGroups.add(group.label);
+      group.columns.forEach((col) => {
+        this.preCollapseWidths[col] = this.columnWidths[col] || this.DEFAULT_COL_WIDTH;
+        this.collapsedColumns.add(col);
+        this.columnWidths[col] = this.getCollapsedColumnWidth();
+      });
+    }
+  }
+
+  isGroupCollapsed(group: { label: string; columns: string[] }): boolean {
+    if (!group.label || !group.columns?.length) return false;
+    return this.collapsedGroups.has(group.label);
+  }
+
   /**
    * Get the match mode from config
    */
@@ -983,6 +1035,46 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private readNumericConfig(keys: string[]): number | null {
+    for (const key of keys) {
+      const direct = Number(this.data?.[key]);
+      if (Number.isFinite(direct)) {
+        return direct;
+      }
+      const nested = Number(this.data?.chartConfig?.[key]);
+      if (Number.isFinite(nested)) {
+        return nested;
+      }
+    }
+    return null;
+  }
+
+  protected getMinColumnWidth(): number {
+    const configuredMinWidth = this.readNumericConfig([
+      'minColumnWidth',
+      'minimumColumnWidth',
+      'minColWidth',
+      'minWidth',
+    ]);
+    if (configuredMinWidth !== null) {
+      return Math.max(0, configuredMinWidth);
+    }
+    return this.MIN_COL_WIDTH;
+  }
+
+  protected getCollapsedColumnWidth(): number {
+    const configuredCollapsedWidth = this.readNumericConfig([
+      'collapsedColumnWidth',
+      'collapseColumnWidth',
+      'collapsedColWidth',
+      'collapsedWidth',
+    ]);
+    if (configuredCollapsedWidth !== null) {
+      return Math.max(this.getMinColumnWidth(), configuredCollapsedWidth);
+    }
+    return Math.max(this.getMinColumnWidth(), this.DEFAULT_COLLAPSED_COL_WIDTH);
+  }
+
   // ─── Freeze Column Helpers (delegated to shared utility) ────────────────────
 
   isFrozenColumn(column: string): boolean {
@@ -1003,6 +1095,21 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   getFrozenGroupLeft(group: { columns?: string[] }): number | null {
     return _getFrozenGroupLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, group);
+  }
+
+  isFrozenBodyRow(rowIndex: number): boolean {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _isFrozenBodyRow(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowTop(rowIndex: number): number | null {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _getFrozenBodyRowTop(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowBottom(rowIndex: number): number | null {
+    const rowCount = this.data?.isPagination ? this.pagedData.length : this.dataSource.length;
+    return _getFrozenBodyRowBottom(this.data, rowIndex, rowCount);
   }
 
   onResizeStart(event: MouseEvent, column: string): void {
@@ -1047,7 +1154,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   onMouseMove(event: MouseEvent): void {
     if (!this.resizingCol) return;
     const delta = event.clientX - this.resizeStartX;
-    const newWidth = Math.max(50, this.resizeStartWidth + delta);
+    const newWidth = Math.max(this.getMinColumnWidth(), this.resizeStartWidth + delta);
     this.columnWidths[this.resizingCol] = newWidth;
   }
 

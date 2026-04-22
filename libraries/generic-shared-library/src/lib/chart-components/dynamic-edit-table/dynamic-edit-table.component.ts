@@ -14,6 +14,9 @@ import {
   isFrozenColumnIndex as _isFrozenColumnIndex,
   isLastFrozenColumnIndex as _isLastFrozenColumnIndex,
   getFrozenColumnLeftByIndex as _getFrozenColumnLeftByIndex,
+  isFrozenBodyRow as _isFrozenBodyRow,
+  getFrozenBodyRowTop as _getFrozenBodyRowTop,
+  getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from '../../utils/table-freeze.utils';
 
 @Component({
@@ -38,6 +41,10 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
 
   protected filterSub?: Subscription;
 
+  // Column collapse/expand properties
+  collapsedColumns = new Set<string>();
+  protected readonly COLLAPSED_COL_WIDTH = 36;
+
   get isEditable(): boolean {
     return this.data?.isEditable && !this.isTableLocked;
   }
@@ -54,6 +61,18 @@ export class DynamicEditTableComponent implements OnInit, OnDestroy {
 
   getFrozenColumnLeftByIndex(index: number): number | null {
     return _getFrozenColumnLeftByIndex(this.data, index);
+  }
+
+  isFrozenBodyRow(rowIndex: number, rowCount: number): boolean {
+    return _isFrozenBodyRow(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowTop(rowIndex: number, rowCount: number): number | null {
+    return _getFrozenBodyRowTop(this.data, rowIndex, rowCount);
+  }
+
+  getFrozenBodyRowBottom(rowIndex: number, rowCount: number): number | null {
+    return _getFrozenBodyRowBottom(this.data, rowIndex, rowCount);
   }
 
   constructor(
@@ -517,6 +536,21 @@ handleAction(action: any): void {
   }
 }
 
+
+  // ─── Column Collapse / Expand ──────────────────────────────────────────────
+
+  toggleColumnCollapse(column: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.collapsedColumns.has(column)) {
+      this.collapsedColumns.delete(column);
+    } else {
+      this.collapsedColumns.add(column);
+    }
+  }
+
+  isColumnCollapsed(column: string): boolean {
+    return this.collapsedColumns.has(column);
+  }
 
   refreshTable(): void {
     this.loadAndRenderTable(this.currentFilters);

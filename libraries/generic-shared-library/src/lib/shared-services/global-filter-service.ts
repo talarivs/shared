@@ -11,6 +11,7 @@ export class GlobalFilterService {
     requestParams: {},
   };
   constructor(protected http: HttpClient) { }
+  protected widgetRefreshSubject = new Subject<string>();
   protected widgetId: string | null = null;
   protected filterSubject = new Subject<any>();
   protected currentSelectedFilter = new Subject<any>();
@@ -18,6 +19,7 @@ export class GlobalFilterService {
 
   filter$ = this.filterSubject.asObservable();
   currentFilter$ = this.currentSelectedFilter.asObservable();
+  widgetRefresh$ = this.widgetRefreshSubject.asObservable();
   activeFilter!: any;
   dropdownOptions!: { [key: string]: string[] };
 
@@ -109,6 +111,10 @@ export class GlobalFilterService {
     // console.log('lclick 38 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
   }
 
+   requestWidgetRefresh(widgetId: string): void {
+    this.widgetRefreshSubject.next(widgetId);
+  }
+
   resetFilterSelection(
     key: string,
     isQueryParam = false,
@@ -161,6 +167,13 @@ export class GlobalFilterService {
     });
     this.selectedFilters = {};
     this.currentSelectedFilter.next('');
+  }
+
+  emitCurrentFilters(): void {
+    this.filterSubject.next({
+      ...this.filters,
+      widgetId: null,
+    });
   }
 
   initialTrigger() {

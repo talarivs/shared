@@ -14,36 +14,53 @@
       </div>
       <div class="table-container">
         <div class="table-horizontal-wrapper">
-          <table class="custom-table">
+          <table class="custom-table" [class.has-collapsed-cols]="collapsedColumns.size > 0">
             <thead class="table-header">
               <tr>
                 <th *ngFor="let col of table.columns; let colIdx = index"
                     [class.frozen-col]="isFrozenColumnIndex(colIdx)"
                     [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
                     [class.no-freeze-row]="data?.freezeRow === false"
-                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)">{{ col }}</th>
+                    [class.collapsed-col-header]="isColumnCollapsed(col)"
+                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)"
+                    (click)="isColumnCollapsed(col) ? toggleColumnCollapse(col, $event) : null">
+                  <div class="header-content" *ngIf="!isColumnCollapsed(col)">
+                    <span class="header-label">{{ col }}</span>
+                    <span class="collapse-col-toggle"
+                      (click)="toggleColumnCollapse(col, $event)"
+                      title="Collapse column">&#9664;</span>
+                  </div>
+                  <span class="collapsed-col-label" *ngIf="isColumnCollapsed(col)"
+                    [title]="'Expand ' + col">{{ col }}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let row of table.tableData">
+              <tr *ngFor="let row of table.tableData; let rowIdx = index" [class.frozen-body-row]="isFrozenBodyRow(rowIdx, table.tableData.length)">
                 <td *ngFor="let col of table.columns; let colIdx = index"
                     [class.frozen-col]="isFrozenColumnIndex(colIdx)"
                     [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
-                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)">
-                  <ng-container *ngIf="isEditable && !table.isError; else viewMode">
-                    <input
-                      type="text"
-                      class="table-input"
-                      [value]="row[col]"
-                      (input)="onCellEdit(row, col, $event)"
-                    />
+                    [class.frozen-body-row-cell]="isFrozenBodyRow(rowIdx, table.tableData.length)"
+                    [class.collapsed-col-cell]="isColumnCollapsed(col)"
+                    [style.left.px]="getFrozenColumnLeftByIndex(colIdx)"
+                    [style.top.px]="getFrozenBodyRowTop(rowIdx, table.tableData.length)"
+                    [style.bottom.px]="getFrozenBodyRowBottom(rowIdx, table.tableData.length)">
+                  <ng-container *ngIf="!isColumnCollapsed(col)">
+                    <ng-container *ngIf="isEditable && !table.isError; else viewMode">
+                      <input
+                        type="text"
+                        class="table-input"
+                        [value]="row[col]"
+                        (input)="onCellEdit(row, col, $event)"
+                      />
+                    </ng-container>
+                    <ng-template #viewMode>
+                      <a *ngIf="col === 'error_stack' && row[col] && row[col] !== 'No Error'" (click)="showError(row[col])" class="error-link">Error</a>
+                      <div *ngIf="col !== 'error_stack' || !row[col] || row[col] === 'No Error'" class="view-mode-cell" [class.error-message]="table.isError">
+                        {{ row[col] }}
+                      </div>
+                    </ng-template>
                   </ng-container>
-                  <ng-template #viewMode>
-                    <a *ngIf="col === 'error_stack' && row[col] && row[col] !== 'No Error'" (click)="showError(row[col])" class="error-link">Error</a>
-                    <div *ngIf="col !== 'error_stack' || !row[col] || row[col] === 'No Error'" class="view-mode-cell" [class.error-message]="table.isError">
-                      {{ row[col] }}
-                    </div>
-                  </ng-template>
                 </td>
               </tr>
             </tbody>
