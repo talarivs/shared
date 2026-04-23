@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, map, shareReplay, finalize } from 'rxjs';
+import { Observable, map, shareReplay, finalize, of } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 
@@ -179,6 +179,10 @@ export class ConfigService {
     isTable = false,
   ): Observable<any> {
     console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
+
+    if (!url) {
+      return of(this.unwrapResponse(data?.data ?? data?.widgetData ?? data ?? {}));
+    }
 
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;

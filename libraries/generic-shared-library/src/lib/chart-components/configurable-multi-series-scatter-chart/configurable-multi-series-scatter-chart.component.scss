@@ -1,0 +1,99 @@
+.scatter-chart-body {
+  display: flex;
+  flex-direction: column;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.configurable-multi-series-scatter-chart {
+  block-size: 100%;
+  display: block;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+}
+
+.scatter-symbol-legend {
+  background: #fff;
+  flex: 0 0 auto;
+  inline-size: 100%;
+  margin-bottom: 0;
+  overflow-x: auto;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.scatter-symbol-legend table {
+  border: 1px solid #9aa4ad;
+  border-collapse: collapse;
+  font-size: calc(0.82rem * var(--dvm-font-scale, 1));
+  inline-size: 100%;
+  min-inline-size: max-content;
+}
+
+.scatter-symbol-legend td {
+  border: 1px solid #9aa4ad;
+  color: #2f3437;
+  min-inline-size: calc(6.5rem * var(--dvm-font-scale, 1));
+  padding: 0.25rem 0.5rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.scatter-symbol-legend tr:first-child td {
+  block-size: calc(1.75rem * var(--dvm-font-scale, 1));
+}
+
+.scatter-legend-symbol {
+  --legend-color: #118dff;
+  background: var(--legend-color);
+  block-size: calc(0.85rem * var(--dvm-font-scale, 1));
+  display: inline-block;
+  flex: 0 0 auto;
+  inline-size: calc(0.85rem * var(--dvm-font-scale, 1));
+}
+
+.scatter-legend-symbol--circle {
+  border-radius: 50%;
+}
+
+.scatter-legend-symbol--rect {
+  border-radius: 1px;
+}
+
+.scatter-legend-symbol--roundRect {
+  border-radius: 4px;
+}
+
+.scatter-legend-symbol--triangle {
+  background: transparent;
+  border-bottom: 0.9rem solid var(--legend-color);
+  border-left: 0.48rem solid transparent;
+  border-right: 0.48rem solid transparent;
+  block-size: 0;
+  inline-size: 0;
+}
+
+.scatter-legend-symbol--diamond,
+.scatter-legend-symbol--custom-a {
+  transform: rotate(45deg);
+}
+
+.scatter-legend-symbol--pin {
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+}
+
+.scatter-legend-symbol--arrow {
+  background: transparent;
+  border-bottom: 0.45rem solid transparent;
+  border-left: 0.9rem solid var(--legend-color);
+  border-top: 0.45rem solid transparent;
+  block-size: 0;
+  inline-size: 0;
+}
+
+.scatter-legend-symbol--custom-b {
+  clip-path: polygon(50% 0, 62% 35%, 100% 35%, 69% 56%, 82% 100%, 50% 72%, 18% 100%, 31% 56%, 0 35%, 38% 35%);
+}
