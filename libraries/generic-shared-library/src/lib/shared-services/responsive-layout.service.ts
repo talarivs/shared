@@ -1,5 +1,5 @@
 import { Injectable, NgZone } from '@angular/core';
-import { Subject, Subscription, fromEvent } from 'rxjs';
+import { Subject, Subscription, fromEvent, merge } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import * as echarts from 'echarts';
 
@@ -11,6 +11,7 @@ export class ResponsiveLayoutService {
   private initialized = false;
   private rowCount = 0;
   private _screenFloating = true;
+  private compactLayoutFitOverride: boolean | null = null;
 
   // Dashboard-level auto-resize + responsive grid for ECharts instances
   private chartResizeObserver?: ResizeObserver;
@@ -25,7 +26,7 @@ export class ResponsiveLayoutService {
   private fontFingerprints = new Map<Element, number>();
   private lastEffectiveScale = 1;
   private readonly dprZoomEnabled = false;
-  private defaultWidgetHeight = '30vh';
+  private defaultWidgetHeight = '20vh';
 
   get screenFloating(): boolean {
     return this._screenFloating;
@@ -41,6 +42,11 @@ export class ResponsiveLayoutService {
     this.defaultWidgetHeight = normalizedHeight;
   }
 
+  resolveHeightToPixels(heightOrWidget: unknown): number | null {
+    const resolvedHeight = this.resolveWidgetHeight(heightOrWidget);
+    return this.measureCssHeightInPixels(resolvedHeight);
+  }
+
   resolveWidgetHeight(heightOrWidget: unknown): string {
     const candidate = this.resolveHeightCandidate(heightOrWidget);
     const normalized = this.normalizeHeightValue(candidate);
@@ -54,6 +60,10 @@ export class ResponsiveLayoutService {
       !Array.isArray(heightOrWidget)
     ) {
       const widget = heightOrWidget as Record<string, unknown>;
+      const chartConfig =
+        widget['chartConfig'] && typeof widget['chartConfig'] === 'object'
+          ? widget['chartConfig'] as Record<string, unknown>
+          : null;
       const width = window.innerWidth;
 
       if (width < 768 && widget['heightSm'] != null && widget['heightSm'] !== '') {
@@ -68,7 +78,15 @@ export class ResponsiveLayoutService {
         return widget['heightLg'];
       }
 
-      return widget['height'];
+      if (widget['height'] != null && widget['height'] !== '') {
+        return widget['height'];
+      }
+
+      if (chartConfig?.['height'] != null && chartConfig['height'] !== '') {
+        return chartConfig['height'];
+      }
+
+      return null;
     }
 
     return heightOrWidget;
@@ -95,14 +113,47 @@ export class ResponsiveLayoutService {
     return null;
   }
 
+  private measureCssHeightInPixels(height: string): number | null {
+    const normalized = (height || '').trim();
+    if (!normalized || typeof document === 'undefined') return null;
+
+    if (/^\d+(\.\d+)?px$/i.test(normalized)) {
+      return Math.round(parseFloat(normalized));
+    }
+
+    if (/^\d+(\.\d+)?$/i.test(normalized)) {
+      return Math.round(parseFloat(normalized));
+    }
+
+    const probe = document.createElement('div');
+    probe.style.position = 'absolute';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.left = '-9999px';
+    probe.style.top = '0';
+    probe.style.width = '0';
+    probe.style.minHeight = '0';
+    probe.style.maxHeight = 'none';
+    probe.style.padding = '0';
+    probe.style.border = '0';
+    probe.style.margin = '0';
+    probe.style.height = normalized;
+
+    document.body.appendChild(probe);
+    const measured = parseFloat(getComputedStyle(probe).height || '');
+    document.body.removeChild(probe);
+
+    return Number.isFinite(measured) && measured > 0 ? Math.round(measured) : null;
+  }
+
   /**
-   * Effective screen floating state — accounts for screen size override.
-   * Small screens always get scroll mode (true) even if config says false.
+   * Effective screen floating state.
+   * - screenFloating: true  => normal scroll mode
+   * - screenFloating: false => desktop compact mode only while it still fits
+   * Small/medium screens always stay in scroll mode.
    */
   get effectiveScreenFloating(): boolean {
-    const screen = this.getScreenCategory();
-    if (screen === 'small' || screen === 'medium') return true;
-    return this._screenFloating;
+    return !this.shouldUseCompactNoScroll();
   }
 
   constructor(private ngZone: NgZone) {}
@@ -116,7 +167,12 @@ export class ResponsiveLayoutService {
     this.updateCSSVariables();
 
     this.ngZone.runOutsideAngular(() => {
-      this.resizeSub = fromEvent(window, 'resize')
+      const resizeStreams = [fromEvent(window, 'resize')];
+      if (window.visualViewport) {
+        resizeStreams.push(fromEvent(window.visualViewport, 'resize'));
+      }
+
+      this.resizeSub = merge(...resizeStreams)
         .pipe(debounceTime(150))
         .subscribe(() => {
           this.updateCSSVariables();
@@ -131,13 +187,23 @@ export class ResponsiveLayoutService {
     this.reflowSubject.next();
   }
 
+  setCompactLayoutFitOverride(fits: boolean | null): void {
+    if (this.compactLayoutFitOverride === fits) return;
+    this.compactLayoutFitOverride = fits;
+    this.updateCSSVariables();
+    this.reflowSubject.next();
+  }
+
   setScreenFloating(value: boolean): void {
     this._screenFloating = value;
-    // updateCSSVariables handles dvm-no-scroll class based on screen size
-    // (small screens always get scroll mode even if config says no-scroll)
+    if (value) {
+      this.compactLayoutFitOverride = null;
+    }
+    // updateCSSVariables handles adaptive compact mode based on screen size,
+    // viewport height, row count, and zoom.
     this.updateCSSVariables();
-    // Reset scroll position when switching to no-scroll
-    if (!value && document.documentElement.classList.contains('dvm-no-scroll')) {
+    // Reset scroll position when compact fit mode becomes active.
+    if (this.shouldUseCompactNoScroll() && document.documentElement.classList.contains('dvm-no-scroll')) {
       const sidenavContent = document.querySelector('mat-sidenav-content, .mat-sidenav-content');
       if (sidenavContent) {
         sidenavContent.scrollTop = 0;
@@ -257,6 +323,45 @@ export class ResponsiveLayoutService {
   }
 
   /**
+   * screenFloating:false is adaptive on desktop/tablet:
+   * keep the dashboard in compact one-screen mode only while each logical row
+   * can still retain a minimum readable chart height. Once zoom or viewport
+   * reduction pushes below that threshold, fall back to normal page scroll.
+   */
+  private shouldUseCompactNoScroll(): boolean {
+    const screen = this.getScreenCategory();
+    if (screen === 'small') return false;
+    if (this._screenFloating) return false;
+    if (this.compactLayoutFitOverride !== null) return this.compactLayoutFitOverride;
+    return false;
+  }
+
+  getCompactMinimumChartHeight(): number {
+    return Math.round(150 * this.getChartZoomScale());
+  }
+
+  getEstimatedCompactRequiredHeight(rowGap = 16): number {
+    const screen = this.getScreenCategory();
+    if (screen === 'small') return Number.POSITIVE_INFINITY;
+    if (this._screenFloating) return 0;
+    if (this.rowCount <= 0) return 0;
+
+    return (
+      (this.rowCount * this.getCompactMinimumChartHeight()) +
+      (Math.max(0, this.rowCount - 1) * rowGap)
+    );
+  }
+
+  estimateCompactLayoutFit(availableHeight: number): boolean {
+    const screen = this.getScreenCategory();
+    if (screen === 'small') return false;
+    if (this._screenFloating) return false;
+    if (this.rowCount <= 0) return availableHeight > 0;
+
+    return availableHeight >= this.getEstimatedCompactRequiredHeight();
+  }
+
+  /**
    * Compute a font scale factor for large/TV screens.
    * On screens wider than 1920 CSS-px the factor grows linearly so
    * text stays readable at 4K / TV resolutions.
@@ -286,6 +391,7 @@ export class ResponsiveLayoutService {
     const root = document.documentElement;
     const screen = this.getScreenCategory();
     const chartZoomScale = this.getChartZoomScale();
+    const wasNoScroll = root.classList.contains('dvm-no-scroll');
 
     // Font scale for large / TV screens.
     // When DPR zoom is active, body has zoom:targetDpr/dpr which shrinks everything,
@@ -313,14 +419,22 @@ export class ResponsiveLayoutService {
       large:  { fixed: 180, row: 60, minChart: 200, minChartNoScroll: 80 },
     }[screen];
 
-    // On small/medium screens, force scroll mode — can't fit multiple charts
-    const effectiveNoScroll = (screen === 'small' || screen === 'medium') ? false : !this._screenFloating;
+    // Desktop compact mode stays active only while the dashboard still has
+    // enough height to keep charts readable. Otherwise revert to scroll mode.
+    const effectiveNoScroll = this.shouldUseCompactNoScroll();
 
     // Update class on root for CSS to know the mode
     if (effectiveNoScroll) {
       root.classList.add('dvm-no-scroll');
     } else {
       root.classList.remove('dvm-no-scroll');
+    }
+
+    if (effectiveNoScroll && !wasNoScroll) {
+      const sidenavContent = document.querySelector('mat-sidenav-content, .mat-sidenav-content');
+      if (sidenavContent) {
+        sidenavContent.scrollTop = 0;
+      }
     }
 
     if (effectiveNoScroll && this.rowCount > 0) {
@@ -711,6 +825,7 @@ export class ResponsiveLayoutService {
     this.fontScaleMap.clear();
     this.fontFingerprints.clear();
     this.lastEffectiveScale = 1;
+    this.compactLayoutFitOverride = null;
     document.documentElement.classList.remove('dvm-no-scroll');
     this._screenFloating = true;
     this.initialized = false;

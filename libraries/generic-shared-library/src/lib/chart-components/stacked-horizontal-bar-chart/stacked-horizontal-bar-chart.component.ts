@@ -162,22 +162,15 @@ export class StackedHorizontalBarChartComponent
   }
 
   protected resolveWidgetHeight(): void {
-    const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
-    if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
-      if (typeof widgetHeightRaw === 'number' && widgetHeightRaw > 0) {
-        this.visibleHeight = widgetHeightRaw;
-      }
+    const resolvedHeightPx = this.responsiveLayoutService.resolveHeightToPixels(this._data || this.data);
+    if (resolvedHeightPx && resolvedHeightPx > 0) {
+      this.visibleHeight = resolvedHeightPx;
     }
     this.syncVisibleHeightFromContainer();
   }
 
   getContainerHeight(): string {
-    const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
-    if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
-      if (typeof widgetHeightRaw === 'string') return widgetHeightRaw;
-      if (typeof widgetHeightRaw === 'number') return `${widgetHeightRaw}px`;
-    }
-    return `${this.visibleHeight}px`;
+    return this.responsiveLayoutService.resolveWidgetHeight(this._data || this.data);
   }
 
   protected syncVisibleHeightFromContainer(): void {
