@@ -192,6 +192,7 @@ export class SideNavbarComponent {
   openThemeSelector(): void {
     this.dialog.open(ThemeSelectorComponent, {
       panelClass: 'dvm-theme-selector-panel',
+      maxWidth: '92vw',
       autoFocus: false,
       restoreFocus: false,
     });
