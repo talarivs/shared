@@ -1,0 +1,141 @@
+<div class="theme-selector">
+  <div class="ts-header">
+    <div class="ts-title">
+      <mat-icon>palette</mat-icon>
+      <span>Theme Options</span>
+    </div>
+    <button mat-icon-button (click)="close()" aria-label="Close">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-tab-group animationDuration="200ms" class="ts-tabs"
+                 [(selectedIndex)]="activeTabIndex">
+
+    <!-- ─────────── TEMPLATES TAB ─────────── -->
+    <mat-tab label="Templates">
+      <div class="ts-tab-body">
+        <p class="ts-hint">Pick a template, hit <b>Apply &amp; Preview</b> to try it below, or <b>Save</b> to apply it across the app.</p>
+
+        <div class="ts-grid">
+          <button
+            type="button"
+            *ngFor="let t of themes"
+            class="ts-card"
+            [class.selected]="selectedId === t.id"
+            [class.active]="activeId === t.id"
+            (click)="selectTemplate(t.id)">
+            <div class="ts-swatches">
+              <span class="sw" [style.background]="t.preview.primary"></span>
+              <span class="sw" [style.background]="t.preview.surface"></span>
+              <span class="sw" [style.background]="t.preview.accent"></span>
+            </div>
+            <div class="ts-card-name">{{ t.name }}</div>
+            <div class="ts-card-type">{{ t.type }}</div>
+            <span class="ts-active-pill" *ngIf="activeId === t.id">Active</span>
+          </button>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- ─────────── CUSTOM TAB ─────────── -->
+    <mat-tab label="Custom">
+      <div class="ts-tab-body">
+        <p class="ts-hint">Override individual tokens on top of the active template.</p>
+
+        <div class="ts-custom-row">
+          <label>Side Nav color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.sidebarBg" />
+            <input type="text" [(ngModel)]="custom.sidebarBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Top Nav color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.toolbarBg" />
+            <input type="text" [(ngModel)]="custom.toolbarBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Dashboard background</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.contentBg" />
+            <input type="text" [(ngModel)]="custom.contentBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Font Family</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.fontFamily">
+              <mat-option *ngFor="let f of fontChoices" [value]="f.stack">{{ f.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </div>
+    </mat-tab>
+
+  </mat-tab-group>
+
+  <!-- ─────────── SHARED PREVIEW PANE ─────────── -->
+  <div class="ts-preview-wrap">
+    <div class="ts-preview-label">
+      <mat-icon>visibility</mat-icon>
+      <span>Preview</span>
+      <span class="ts-preview-name" *ngIf="previewThemeName">· {{ previewThemeName }}</span>
+    </div>
+    <div class="ts-preview" #previewPane>
+      <div class="prev-toolbar">
+        <span class="prev-logo"></span>
+        <span class="prev-app-title">Dashboard</span>
+        <span class="prev-spacer"></span>
+        <span class="prev-user">User</span>
+      </div>
+      <div class="prev-body">
+        <aside class="prev-sidebar">
+          <div class="prev-nav-item active">Overview</div>
+          <div class="prev-nav-item">Reports</div>
+          <div class="prev-nav-item">Settings</div>
+        </aside>
+        <main class="prev-main">
+          <div class="prev-card">
+            <div class="prev-card-header">Sample Card</div>
+            <div class="prev-card-body">
+              <div class="prev-palette">
+                <span *ngFor="let c of previewPalette" [style.background]="c"></span>
+              </div>
+              <div class="prev-card-text">The quick brown fox jumps over the lazy dog.</div>
+              <button class="prev-btn" type="button">Primary Action</button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────── SHARED FOOTER (TAB-AWARE) ─────────── -->
+  <div class="ts-footer">
+    <ng-container *ngIf="activeTabIndex === 0">
+      <button mat-stroked-button color="warn" (click)="resetAll()">Reset to Default</button>
+      <span class="ts-spacer"></span>
+      <button mat-stroked-button color="primary" [disabled]="!selectedId" (click)="applyPreview()">
+        Apply &amp; Preview
+      </button>
+      <button mat-flat-button color="primary" [disabled]="!selectedId" (click)="saveTemplate()">
+        Save
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="activeTabIndex === 1">
+      <button mat-stroked-button color="warn" (click)="clearCustom()">Clear Custom</button>
+      <span class="ts-spacer"></span>
+      <button mat-stroked-button color="primary" (click)="applyCustomPreview()">
+        Apply &amp; Preview
+      </button>
+      <button mat-flat-button color="primary" (click)="saveCustom()">Save</button>
+    </ng-container>
+  </div>
+</div>

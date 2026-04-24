@@ -1,0 +1,324 @@
+.theme-selector {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 92vw);
+  max-height: 80vh;
+  background: var(--dvm-dialog-bg, #ffffff);
+  color: var(--dvm-dialog-body-text, #0a0a0a);
+}
+
+.ts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--dvm-dialog-header-bg, #f9fafb);
+  color: var(--dvm-dialog-header-text, #0a0a0a);
+  border-bottom: 1px solid var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.08));
+}
+
+.ts-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+
+  mat-icon {
+    color: var(--dvm-btn-primary-bg, #043D63);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.ts-tabs { flex: 0 0 auto; }
+
+.ts-tab-body {
+  padding: 8px 12px;
+  max-height: 22vh;
+  overflow: auto;
+}
+
+.ts-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--dvm-content-text, #505050);
+  opacity: 0.85;
+}
+
+// ─── Templates grid ───
+.ts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.ts-card {
+  position: relative;
+  text-align: left;
+  padding: 8px;
+  background: var(--dvm-card-bg, #ffffff);
+  border: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  color: inherit;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--dvm-card-hover-shadow, 0 4px 12px rgba(0, 0, 0, 0.1));
+  }
+
+  &.selected {
+    border-color: var(--dvm-btn-primary-bg, #043D63);
+    box-shadow: 0 0 0 2px var(--dvm-btn-primary-bg, #043D63) inset;
+  }
+}
+
+.ts-swatches {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 6px;
+
+  .sw {
+    flex: 1;
+    height: 26px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+  }
+}
+
+.ts-card-name {
+  font-weight: 600;
+  font-size: 12px;
+  margin-bottom: 1px;
+  line-height: 1.2;
+}
+
+.ts-card-type {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+.ts-active-pill {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  font-size: 8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  background: var(--dvm-btn-primary-bg, #043D63);
+  color: var(--dvm-btn-primary-text, #ffffff);
+  border-radius: 999px;
+}
+
+// ─── Custom tab ───
+.ts-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+
+  > label {
+    min-width: 130px;
+    font-weight: 500;
+    font-size: 13px;
+  }
+}
+
+.ts-color-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  input[type="color"] {
+    width: 44px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--dvm-form-input-border, rgba(0, 0, 0, 0.15));
+    border-radius: 6px;
+    cursor: pointer;
+    background: none;
+  }
+
+  .ts-hex {
+    width: 110px;
+    height: 32px;
+    padding: 0 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    border: 1px solid var(--dvm-form-input-border, rgba(0, 0, 0, 0.15));
+    border-radius: 6px;
+    background: var(--dvm-form-input-bg, #ffffff);
+    color: var(--dvm-form-input-text, #0a0a0a);
+  }
+}
+
+.ts-font-select {
+  width: 260px;
+  ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
+}
+
+// ─── Shared Preview Pane ───
+.ts-preview-wrap {
+  padding: 8px 14px 4px;
+  border-top: 1px dashed var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.1));
+}
+
+.ts-preview-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  margin-bottom: 6px;
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+
+  .ts-preview-name {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    opacity: 0.8;
+  }
+}
+
+// The preview pane itself — all children read the scoped --dvm-* vars
+// that ThemeService.applyThemeTokensTo() sets on this element.
+.ts-preview {
+  border: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: var(--dvm-font-family, inherit);
+
+  .prev-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--dvm-toolbar-bg);
+    color: var(--dvm-toolbar-text);
+    font-size: 11px;
+    font-weight: 600;
+
+    .prev-logo {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--dvm-toolbar-text);
+      opacity: 0.9;
+    }
+
+    .prev-spacer { flex: 1; }
+
+    .prev-user {
+      font-size: 10px;
+      opacity: 0.9;
+    }
+  }
+
+  .prev-body {
+    display: flex;
+    min-height: 100px;
+    background: var(--dvm-content-bg);
+  }
+
+  .prev-sidebar {
+    width: 64px;
+    background: var(--dvm-sidebar-bg);
+    color: var(--dvm-sidebar-text);
+    padding: 5px 4px;
+
+    .prev-nav-item {
+      font-size: 9px;
+      padding: 3px 5px;
+      margin-bottom: 2px;
+      border-radius: 3px;
+
+      &.active {
+        background: var(--dvm-sidebar-active-bg);
+      }
+    }
+  }
+
+  .prev-main {
+    flex: 1;
+    padding: 10px;
+    background: var(--dvm-content-bg);
+    color: var(--dvm-content-text);
+  }
+
+  .prev-card {
+    background: var(--dvm-card-bg);
+    border: 1px solid var(--dvm-card-border-color);
+    border-radius: 6px;
+    box-shadow: var(--dvm-card-shadow);
+
+    .prev-card-header {
+      padding: 6px 10px;
+      background: var(--dvm-card-header-bg);
+      color: var(--dvm-card-header-text);
+      font-size: 11px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--dvm-card-border-color);
+    }
+
+    .prev-card-body {
+      padding: 8px 10px;
+    }
+
+    .prev-card-text {
+      font-size: 11px;
+      margin-bottom: 8px;
+      color: var(--dvm-content-text);
+      opacity: 0.9;
+    }
+  }
+
+  .prev-palette {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 8px;
+
+    span {
+      flex: 1;
+      height: 12px;
+      border-radius: 2px;
+    }
+  }
+
+  .prev-btn {
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--dvm-btn-primary-bg);
+    color: var(--dvm-btn-primary-text);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+}
+
+// ─── Footer ───
+.ts-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.08));
+  background: var(--dvm-dialog-bg, #ffffff);
+}
+
+.ts-spacer { flex: 1; }

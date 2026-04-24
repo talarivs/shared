@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -12,11 +13,13 @@ import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
 import { filter } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeSelectorComponent } from '../theme-selector/theme-selector.component';
 
 @Component({
   selector: 'app-side-navbar',
   imports: [
     CommonModule,
+    MatDialogModule,
     MatIconModule,
     MatSidenavModule,
     MatToolbarModule,
@@ -92,7 +95,8 @@ export class SideNavbarComponent {
     private keycloakService: KeycloakService,
     private router: Router,
     private responsiveLayoutService: ResponsiveLayoutService,
-    private breakpointObserver: BreakpointObserver
+    private breakpointObserver: BreakpointObserver,
+    private dialog: MatDialog,
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
@@ -183,6 +187,14 @@ export class SideNavbarComponent {
 
   showNotifications() {
     alert('Notifications clicked!');
+  }
+
+  openThemeSelector(): void {
+    this.dialog.open(ThemeSelectorComponent, {
+      panelClass: 'dvm-theme-selector-panel',
+      autoFocus: false,
+      restoreFocus: false,
+    });
   }
 
   toggleSubmenu(menuName: string, event?: Event): void {

@@ -144,6 +144,12 @@ export interface ScrollbarTheme {
 
 export interface Theme {
   name: string;
+  /**
+   * Optional global font family stack. When set, becomes --dvm-font-family.
+   * Primarily driven by the Custom Theme tab; preset themes can inherit the
+   * app default by omitting it.
+   */
+  fontFamily?: string;
   layout: LayoutTheme;
   card: CardTheme;
   chart: ChartTheme;
@@ -168,3 +174,25 @@ export type DeepPartial<T> = {
       ? DeepPartial<T[P]>
       : T[P];
 };
+
+// ============ THEME MANIFEST ============
+
+/**
+ * Entry in the theme registry — describes a selectable theme in the UI.
+ * Loaded from assets/theme-config/themes-manifest.json
+ */
+export interface ThemeManifestEntry {
+  id: string;
+  name: string;
+  type: 'light' | 'dark';
+  preview: {
+    primary: string;
+    surface: string;
+    accent: string;
+  };
+}
+
+export interface ThemeManifest {
+  defaultTheme: string;
+  themes: ThemeManifestEntry[];
+}

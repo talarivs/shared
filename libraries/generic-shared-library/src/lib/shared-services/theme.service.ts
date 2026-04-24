@@ -9,6 +9,8 @@ import {
   ChartTheme,
   TooltipTheme,
   TableTheme,
+  ThemeManifest,
+  ThemeManifestEntry,
 } from './theme.types';
 import { formatValueSafely } from '../utils/text-case.utils';
 
@@ -55,6 +57,10 @@ function deepMerge<T extends Record<string, any>>(
 
 // ============ SERVICE ============
 
+/** LocalStorage keys for persisted user theme selection + custom overrides. */
+const STORAGE_KEY_ACTIVE_THEME = 'dvm.theme.activeName';
+const STORAGE_KEY_CUSTOM_OVERRIDES = 'dvm.theme.customOverrides';
+
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   /** The loaded centralized theme (source of truth). */
@@ -63,17 +69,89 @@ export class ThemeService {
   /** Dashboard-level overrides (set per dashboard, cleared on navigation). */
   private dashboardOverrides: DeepPartial<Theme> | null = null;
 
+  /** User-level custom overrides (from Custom Theme tab — persisted in localStorage). */
+  private customOverrides: DeepPartial<Theme> | null = null;
+
   /** Cache of loaded theme JSON files keyed by name. */
   private themeCache = new Map<string, Theme>();
+
+  /** Cached theme manifest (list of selectable themes). */
+  private manifestCache: ThemeManifest | null = null;
 
   /** Observable that emits whenever the effective global theme changes. */
   private themeSubject = new BehaviorSubject<Theme | null>(null);
   theme$ = this.themeSubject.asObservable();
 
+  /** Observable that emits the manifest once loaded. */
+  private manifestSubject = new BehaviorSubject<ThemeManifest | null>(null);
+  manifest$ = this.manifestSubject.asObservable();
+
   /** Name of the currently active centralized theme. */
   currentThemeName = 'default';
 
   constructor(private http: HttpClient) {}
+
+  // ── Manifest (Theme Registry) ───────────────────────────────────
+
+  /**
+   * Load the theme manifest (list of selectable themes) from assets.
+   * Cached after first load. Safe to call multiple times.
+   */
+  loadManifest(): Observable<ThemeManifest> {
+    if (this.manifestCache) return of(this.manifestCache);
+
+    return this.http
+      .get<ThemeManifest>('assets/theme-config/themes-manifest.json')
+      .pipe(
+        tap((manifest) => {
+          this.manifestCache = manifest;
+          this.manifestSubject.next(manifest);
+        }),
+        catchError((err) => {
+          console.warn('[ThemeService] Failed to load theme manifest.', err);
+          const fallback: ThemeManifest = {
+            defaultTheme: 'default',
+            themes: [
+              {
+                id: 'default',
+                name: 'Base Light',
+                type: 'light',
+                preview: { primary: '#043D63', surface: '#ffffff', accent: '#DA291C' },
+              },
+            ],
+          };
+          this.manifestCache = fallback;
+          this.manifestSubject.next(fallback);
+          return of(fallback);
+        }),
+      );
+  }
+
+  /** Synchronous accessor — returns the cached manifest or null if not loaded yet. */
+  getManifest(): ThemeManifest | null {
+    return this.manifestCache;
+  }
+
+  // ── Persistence (LocalStorage) ──────────────────────────────────
+
+  /** Read the saved active theme id from localStorage. */
+  getSavedThemeName(): string | null {
+    try {
+      return localStorage.getItem(STORAGE_KEY_ACTIVE_THEME);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Read saved custom overrides (from Custom Theme tab) from localStorage. */
+  getSavedCustomOverrides(): DeepPartial<Theme> | null {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      return raw ? (JSON.parse(raw) as DeepPartial<Theme>) : null;
+    } catch {
+      return null;
+    }
+  }
 
   // ── Initialization ──────────────────────────────────────────────
 
@@ -142,6 +220,100 @@ export class ThemeService {
     );
   }
 
+  // ── User Theme Selection (Preview / Save / Reset) ───────────────
+
+  /**
+   * Boot-time initialization that checks localStorage first.
+   * Resolution order: saved theme (if any) → fallback name → 'default'.
+   * Also reapplies any saved custom overrides on top.
+   */
+  initFromPersistence(fallbackName = 'default'): void {
+    const savedCustom = this.getSavedCustomOverrides();
+    if (savedCustom) this.customOverrides = savedCustom;
+
+    const savedName = this.getSavedThemeName();
+    const nameToLoad = savedName || fallbackName;
+    this.init(nameToLoad);
+  }
+
+  /**
+   * Temporarily apply a theme without persisting it.
+   * Used by the Theme Selector's "Apply & Preview" action.
+   */
+  previewTheme(themeName: string): void {
+    this.init(themeName);
+  }
+
+  /**
+   * Apply + persist a theme selection to localStorage.
+   * Used by the Theme Selector's "Save" action.
+   */
+  saveTheme(themeName: string): void {
+    this.init(themeName);
+    try {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, themeName);
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist theme selection.', e);
+    }
+  }
+
+  /**
+   * Temporarily layer custom overrides (e.g. custom side-nav / top-nav colors)
+   * on top of the current central theme without persisting.
+   */
+  previewCustomOverrides(overrides: DeepPartial<Theme>): void {
+    this.customOverrides = overrides;
+    this.applyGlobalTheme();
+  }
+
+  /** Apply + persist custom overrides to localStorage. */
+  saveCustomOverrides(overrides: DeepPartial<Theme>): void {
+    this.previewCustomOverrides(overrides);
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_OVERRIDES, JSON.stringify(overrides));
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist custom overrides.', e);
+    }
+  }
+
+  /** Clear only the custom overrides layer (leaves the active template intact). */
+  clearCustomOverrides(): void {
+    this.customOverrides = null;
+    try {
+      localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+    } catch {
+      /* ignore */
+    }
+    this.applyGlobalTheme();
+  }
+
+  /**
+   * Discard any preview-only changes and restore the last-saved state.
+   * Useful when the user closes the selector without hitting Save.
+   */
+  cancelPreview(fallbackName = 'default'): void {
+    const savedCustom = this.getSavedCustomOverrides();
+    this.customOverrides = savedCustom;
+    const savedName = this.getSavedThemeName() || fallbackName;
+    this.init(savedName);
+  }
+
+  /**
+   * Wipe all persisted theme state and reload the base default.
+   * Used by the Theme Selector's "Reset to Default" action.
+   */
+  resetToDefault(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_THEME);
+      localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+    } catch {
+      /* ignore */
+    }
+    this.customOverrides = null;
+    const defaultName = this.manifestCache?.defaultTheme || 'default';
+    this.init(defaultName);
+  }
+
   // ── Dashboard-Level Overrides ───────────────────────────────────
 
   /**
@@ -177,7 +349,12 @@ export class ThemeService {
       console.warn('[ThemeService] Theme not initialized. Call init() first.');
       return {} as Theme;
     }
-    return deepMerge(this.centralTheme, this.dashboardOverrides, widgetOverrides);
+    return deepMerge(
+      this.centralTheme,
+      this.customOverrides,
+      this.dashboardOverrides,
+      widgetOverrides,
+    );
   }
 
   /** Convenience: resolve only chart theme tokens. */
@@ -203,19 +380,39 @@ export class ThemeService {
    */
   private applyGlobalTheme(): void {
     if (!this.centralTheme) return;
-    const theme = deepMerge(this.centralTheme, this.dashboardOverrides);
-    this.applyCssVariables(theme);
+    const theme = deepMerge(
+      this.centralTheme,
+      this.customOverrides,
+      this.dashboardOverrides,
+    );
+    this.applyThemeTokensTo(theme);
     this.registerEChartsTheme(theme);
     this.themeSubject.next(theme);
   }
 
   /**
-   * Set every --dvm-* CSS variable on <html> so SCSS stylesheets can consume them.
+   * Compute what the resolved theme WOULD be with the given custom overrides —
+   * without mutating any state. Used by the Theme Selector's preview pane.
    */
-  private applyCssVariables(theme: Theme): void {
-    const root = document.documentElement;
+  previewMerge(customOverrides?: DeepPartial<Theme>): Theme | null {
+    if (!this.centralTheme) return null;
+    return deepMerge(this.centralTheme, customOverrides);
+  }
+
+  /**
+   * Set every --dvm-* CSS variable on the target element (default: <html>).
+   * Public so the Theme Selector can scope the variables to its preview pane,
+   * making a theme "preview" that only affects the dialog content.
+   */
+  applyThemeTokensTo(
+    theme: Theme,
+    target: HTMLElement = document.documentElement,
+  ): void {
     const set = (k: string, v: string | number) =>
-      root.style.setProperty(k, String(v));
+      target.style.setProperty(k, String(v));
+
+    // Typography — optional global font family (Custom Theme tab)
+    if (theme.fontFamily) set('--dvm-font-family', theme.fontFamily);
 
     // Layout — Sidebar
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);

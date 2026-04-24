@@ -45,6 +45,13 @@
            style="margin-right: 6px;">
       <div style="font-weight: 500; color: var(--dvm-toolbar-text, inherit);">Welcome {{ username }}</div>
 
+      <button mat-icon-button (click)="openThemeSelector()"
+              matTooltip="Theme Options" matTooltipPosition="below"
+              aria-label="Theme Options"
+              style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
+        <mat-icon>palette</mat-icon>
+      </button>
+
       <button mat-icon-button (click)="logout()" title="Logout"
               style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
         <mat-icon>logout</mat-icon>
