@@ -61,6 +61,87 @@ function deepMerge<T extends Record<string, any>>(
 const STORAGE_KEY_ACTIVE_THEME = 'dvm.theme.activeName';
 const STORAGE_KEY_CUSTOM_OVERRIDES = 'dvm.theme.customOverrides';
 
+/**
+ * Tokens that are intentionally FIXED across templates.
+ * Switching a template (Premium Gold, Executive Dark, etc.) should not change:
+ *   - chart series palette (chart colors stay branded)
+ *   - table HEADER colors (navy + white — brand identity)
+ *   - stat card numeric / label colors (so KPI values don't turn gold etc.)
+ *
+ * Row bgs, content bgs, card bgs etc. still flip with the template so the
+ * dashboard "feel" reacts to dark/light. Dashboard-level and widget-level
+ * `themeOverrides.*` still win because they merge AFTER these locked values.
+ */
+const FIXED_CHART_PALETTE: string[] = [
+  '#043D63', '#DA291C', '#2563eb', '#059669', '#d97706',
+  '#7c3aed', '#0891b2', '#be123c', '#4f46e5', '#0d9488',
+  '#c2410c', '#7e22ce', '#0369a1', '#b91c1c', '#15803d',
+  '#a16207', '#6d28d9', '#0e7490', '#9f1239', '#1d4ed8',
+];
+
+const FIXED_TABLE_HEADER = {
+  headerBg: '#043D63',
+  headerText: '#ffffff',
+  rowBg: '#ffffff',
+  altRowBg: '#f9fafb',
+  hoverBg: '#f3f4f6',
+  borderColor: 'rgba(0, 0, 0, 0.2)',
+  commonBg: '#eff6ff',
+  nonCommonBg: '#f9fafb',
+  frozenBg: '#ffffff',
+  frozenBorderColor: 'rgba(0, 0, 0, 0.2)',
+};
+
+const FIXED_STAT_CARD = {
+  bg: '#ffffff',
+  titleColor: '#505050',
+  valueColor: '#0A0A0A',
+  borderColor: 'rgba(0, 0, 0, 0.2)',
+  shadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+};
+
+/**
+ * Detect whether the current theme is a "dark" theme by checking the
+ * perceived brightness of its content background. Used so we don't force
+ * white table/stat-card backgrounds on top of dark themes.
+ */
+function isDarkTheme(theme: Theme): boolean {
+  const bg = theme.layout?.content?.bg;
+  if (typeof bg !== 'string') return false;
+  const hex = bg.replace('#', '').slice(0, 6);
+  if (hex.length !== 6 || !/^[0-9a-f]{6}$/i.test(hex)) return false;
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const brightness = r * 0.299 + g * 0.587 + b * 0.114;
+  return brightness < 128;
+}
+
+/**
+ * Overwrite the central theme's locked tokens with their fixed defaults.
+ *
+ * Always locked (every template): chart palette, table HEADER (navy + white).
+ * Light templates: also lock table row bgs + stat-card to default light values
+ *   so Premium Gold / Soft Blue don't tint rows or numbers.
+ * Dark templates: leave row bgs / stat-card alone so the dashboard looks
+ *   actually dark (no white islands).
+ */
+function lockChartPalette(theme: Theme | null): Theme | null {
+  if (!theme) return theme;
+  const dark = isDarkTheme(theme);
+  const chart = theme.chart ? { ...theme.chart, palette: FIXED_CHART_PALETTE } : theme.chart;
+  const table = theme.table
+    ? (dark
+        // dark theme: only force the brand header — keep dark row bgs from the theme
+        ? { ...theme.table, headerBg: FIXED_TABLE_HEADER.headerBg, headerText: FIXED_TABLE_HEADER.headerText }
+        : { ...theme.table, ...FIXED_TABLE_HEADER })
+    : theme.table;
+  const statCard = theme.statCard
+    ? (dark ? theme.statCard : { ...theme.statCard, ...FIXED_STAT_CARD })
+    : theme.statCard;
+  return { ...theme, chart, table, statCard };
+}
+
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   /** The loaded centralized theme (source of truth). */
@@ -109,24 +190,18 @@ export class ThemeService {
   }
 
   /**
-   * Persist the user's theme choice and reload the page.
+   * Persist the user's theme choice and apply it in-memory (no page reload).
    *
-   * We intentionally do NOT apply the theme in-memory (no loadTheme/initFromLoaded)
-   * before the reload. Doing both would:
-   *   1. Re-register the ECharts 'dvm' theme and update CSS vars in the current
-   *      page — subscribers to theme$ (and re-layout work) would run.
-   *   2. Immediately reload, causing the dashboard to render charts a second time.
-   *
-   * Reloading alone ensures the normal DashboardComponent bootstrap picks the new
-   * theme from localStorage and renders each chart exactly once under it.
+   * `init()` updates CSS variables, re-registers the ECharts 'dvm' theme, and
+   * emits on `theme$` — every chart subscribed to `theme$` re-renders under the
+   * new palette. On next page load DashboardComponent reads this key via
+   * `getUserPreference()` so the choice survives refreshes.
    */
   setTheme(themeName: string): void {
     try {
       localStorage.setItem(ThemeService.STORAGE_KEY, themeName);
     } catch { /* storage disabled — swallow */ }
-    if (typeof window !== 'undefined') {
-      window.location.reload();
-    }
+    this.init(themeName);
   }
 
   /**
@@ -395,8 +470,10 @@ export class ThemeService {
       console.warn('[ThemeService] Theme not initialized. Call init() first.');
       return {} as Theme;
     }
+    // Chart palette is locked to the fixed default; dashboard/widget
+    // overrides can still set their own palette explicitly.
     return deepMerge(
-      this.centralTheme,
+      lockChartPalette(this.centralTheme)!,
       this.customOverrides,
       this.dashboardOverrides,
       widgetOverrides,
@@ -426,8 +503,10 @@ export class ThemeService {
    */
   private applyGlobalTheme(): void {
     if (!this.centralTheme) return;
+    // Chart palette is locked to the fixed default; dashboard overrides
+    // can still set their own palette explicitly.
     const theme = deepMerge(
-      this.centralTheme,
+      lockChartPalette(this.centralTheme)!,
       this.customOverrides,
       this.dashboardOverrides,
     );
@@ -442,7 +521,7 @@ export class ThemeService {
    */
   previewMerge(customOverrides?: DeepPartial<Theme>): Theme | null {
     if (!this.centralTheme) return null;
-    return deepMerge(this.centralTheme, customOverrides);
+    return deepMerge(lockChartPalette(this.centralTheme)!, customOverrides);
   }
 
   /**

@@ -104,6 +104,9 @@
 ::ng-deep .mat-mdc-row {
   min-height: 28px !important;
   height: 28px !important;
+  // Force locked white bg so rows don't inherit the dark .card-body bg on
+  // dark themes (.even-row/.odd-row classes only apply when configured).
+  background-color: var(--dvm-table-row-bg, #ffffff) !important;
 }
 
 ::ng-deep .mdc-data-table__cell {
@@ -261,11 +264,11 @@
 
 // Alternating row colors
 .even-row {
-  background-color: var(--dvm-table-row-bg, #ffffff);
+  background-color: var(--dvm-table-row-bg, #ffffff) !important;
 }
 
 .odd-row {
-  background-color: var(--dvm-table-alt-row-bg, #f5f5f5);
+  background-color: var(--dvm-table-alt-row-bg, #f5f5f5) !important;
 }
 
 // Cell selection styling
