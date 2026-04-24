@@ -59,6 +59,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
   // Scroll offset for visible window
   scrollOffset = 0;
   maxVisibleCategories = 5;
@@ -139,6 +140,17 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
       this.chart?.resize();
     });
 
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chart || !this.categories?.length) return;
+      const el = this.chartContainer?.nativeElement;
+      if (!el) return;
+      this.chart.dispose();
+      this.chart = echarts.init(el, 'dvm');
+      this.renderChart();
+    });
+
     this.filterSub = this.globalFilterService.filter$
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe((filters: any) => {
@@ -181,6 +193,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }

@@ -38,6 +38,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
   protected chart!: echarts.ECharts;
 
   ngAfterViewInit(): void {
@@ -50,6 +51,17 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.chart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chart) return;
+      const dom = document.getElementById(this.data.widgetId);
+      if (!dom) return;
+      this.chart.dispose();
+      this.chart = echarts.init(dom, 'dvm');
+      this.renderChart();
     });
   }
 
@@ -200,6 +212,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeChart);
     this.chart?.dispose();
   }

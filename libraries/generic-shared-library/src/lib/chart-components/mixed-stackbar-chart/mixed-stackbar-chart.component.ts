@@ -25,6 +25,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
 
   @ViewChild('chartContainer')
   chartContainerRef!: ElementRef<HTMLDivElement>;
@@ -105,6 +106,17 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       });
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastBarChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastBarChartData, this.lastLineChartData);
     });
 
   }
@@ -1375,6 +1387,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.myChart?.dispose();
     this.resizeObserver?.disconnect();
   }

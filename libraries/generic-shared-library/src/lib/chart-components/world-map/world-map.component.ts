@@ -15,7 +15,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ThemeService } from '../../shared-services/theme.service';
 import { Router } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 
 interface RegionBounds {
   center: [number, number];
@@ -47,6 +47,8 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
   protected resizeListener: (() => void) | null = null;
   protected clickListener: ((params: any) => void) | null = null;
   private themeService = inject(ThemeService);
+  private themeSub?: Subscription;
+  private lastChartData?: any;
 
   protected setRiskConfig(cfg: any) {
     this.riskConfig = cfg || null;
@@ -215,6 +217,17 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
 
   ngAfterViewInit(): void {
     this.loadChart();
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.chart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.chart.dispose();
+      this.chart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
+    });
   }
 
   protected loadChart(filters?: any): void {
@@ -282,6 +295,8 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
 
   protected renderChart(chartData?: any): void {
     if (!this.data) return;
+
+    if (chartData) this.lastChartData = chartData;
 
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     const isStatic = this.data?.static === true || this.data?.isStatic === true;
@@ -645,6 +660,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
+    this.themeSub?.unsubscribe();
     this.chart?.dispose();
   }
 }

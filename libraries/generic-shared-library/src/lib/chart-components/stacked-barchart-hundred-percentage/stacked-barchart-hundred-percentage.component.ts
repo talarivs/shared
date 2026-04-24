@@ -67,6 +67,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
   protected chart!: echarts.ECharts;
   private resizeObserver!: ResizeObserver;
   private themeService = inject(ThemeService);
+  private themeSub?: Subscription;
   protected lastRawBar: any[] = [];
   protected exclusiveLegendName: string | null = null;
 
@@ -111,6 +112,18 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
         console.log('Stacked100Bar: Filter changed:', filters);
         this.loadAndRenderChart(filters);
       });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chart || !this.categories?.length) return;
+      const el = this.chartContainer?.nativeElement;
+      if (!el) return;
+      this.chart.dispose();
+      this.chart = echarts.init(el, 'dvm');
+      this.updateChart();
+    });
+
     this.loadAndRenderChart();
   }
 
@@ -129,6 +142,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }
@@ -246,7 +260,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       type: 'scroll',
       orient: 'horizontal',
       top: '5%',
-      textStyle: { fontSize: 11, color: '#333' },
+      textStyle: { fontSize: 11, color: theme.chart?.legendTextColor || '#333' },
       itemGap: itemGap,
       itemWidth: itemWidthPx,
       itemHeight: itemWidthPx

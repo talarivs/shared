@@ -77,6 +77,8 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastSource?: unknown;
   private allTasks: TaskItem[] = [];
   private visibleTasks: TaskItem[] = [];
   private currentMode: TimelineMode = 'monthly';
@@ -99,11 +101,21 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       this.refreshResponsiveLayout();
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (this.lastSource === undefined || !this.myChart || !this.chartHost?.nativeElement) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(this.chartHost.nativeElement, 'dvm');
+      this.renderChart(this.lastSource);
+    });
   }
 
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.myChart?.dispose();
   }
 
@@ -139,6 +151,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(source: unknown): void {
+    this.lastSource = source;
     const tasks = this.normalizeTasks(this.extractRows(source));
     if (!tasks.length) {
       this.showError('No roadmap items available for the gantt chart.');

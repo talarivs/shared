@@ -19,6 +19,9 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
+  private lastView = '';
   protected myChart!: echarts.ECharts;
   protected resizeHandler = () => this.myChart?.resize();
   protected unSubscribe$: Subject<void> = new Subject();
@@ -51,6 +54,17 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData, this.lastView);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -80,6 +94,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: any, view = ''): void {
+    if (chartData !== undefined) this.lastChartData = chartData;
+    this.lastView = view;
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     let config: any;
     let scatterSizes: number[] = [];
@@ -668,6 +684,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     window.removeEventListener('resize', this.resizeHandler);
