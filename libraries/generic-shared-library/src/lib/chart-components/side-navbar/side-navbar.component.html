@@ -45,6 +45,16 @@
            style="margin-right: 6px;">
       <div style="font-weight: 500; color: var(--dvm-toolbar-text, inherit);">Welcome {{ username }}</div>
 
+      <!-- Light/Dark theme toggle -->
+      <button mat-icon-button
+              (click)="toggleTheme()"
+              [matTooltip]="isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'"
+              matTooltipClass="theme-toggle-tooltip"
+              [attr.aria-label]="isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'"
+              style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
+        <mat-icon>{{ isDarkTheme ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
+
       <button mat-icon-button (click)="logout()" title="Logout"
               style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
         <mat-icon>logout</mat-icon>

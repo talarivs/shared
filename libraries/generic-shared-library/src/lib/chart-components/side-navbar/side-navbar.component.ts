@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -10,8 +10,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
-import { filter } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 
 @Component({
   selector: 'app-side-navbar',
@@ -27,7 +28,7 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
   templateUrl: './side-navbar.component.html',
   styleUrl: './side-navbar.component.scss',
 })
-export class SideNavbarComponent {
+export class SideNavbarComponent implements OnDestroy {
   isExpanded = true;
   showSubmenu: boolean = false;
   isShowing = false;
@@ -44,6 +45,19 @@ export class SideNavbarComponent {
   clientText: string = '';
   hasClientLogo: boolean = false;
   useAltSidenav: boolean = false;
+
+  // Light/Dark theme toggle
+  private themeService = inject(ThemeService);
+  private themeSub?: Subscription;
+  isDarkTheme = false;
+
+  toggleTheme(): void {
+    this.themeService.toggleTheme();
+  }
+
+  ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
+  }
 
   /**
    * Select logos based on environment flags.
@@ -112,6 +126,10 @@ export class SideNavbarComponent {
     });
 
     this.initLogos();
+    // Track active theme so the toolbar toggle icon reflects light/dark state.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      this.isDarkTheme = this.themeService.currentThemeName === 'dark';
+    });
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();
