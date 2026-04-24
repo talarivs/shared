@@ -89,7 +89,53 @@ export class ThemeService {
   /** Name of the currently active centralized theme. */
   currentThemeName = 'default';
 
+  /** localStorage key used to persist the user's light/dark preference. */
+  private static readonly STORAGE_KEY = 'dvm.theme';
+
   constructor(private http: HttpClient) {}
+
+  // ── User preference (light/dark toggle) ─────────────────────────
+
+  /**
+   * Read the user's persisted theme preference (set via the toolbar toggle).
+   * Returns `null` if the user has not made a choice yet.
+   */
+  getUserPreference(): string | null {
+    try {
+      return localStorage.getItem(ThemeService.STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Persist the user's theme choice and reload the page.
+   *
+   * We intentionally do NOT apply the theme in-memory (no loadTheme/initFromLoaded)
+   * before the reload. Doing both would:
+   *   1. Re-register the ECharts 'dvm' theme and update CSS vars in the current
+   *      page — subscribers to theme$ (and re-layout work) would run.
+   *   2. Immediately reload, causing the dashboard to render charts a second time.
+   *
+   * Reloading alone ensures the normal DashboardComponent bootstrap picks the new
+   * theme from localStorage and renders each chart exactly once under it.
+   */
+  setTheme(themeName: string): void {
+    try {
+      localStorage.setItem(ThemeService.STORAGE_KEY, themeName);
+    } catch { /* storage disabled — swallow */ }
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  }
+
+  /**
+   * Toggle between 'default' (light) and 'dark' themes. Persists the choice.
+   */
+  toggleTheme(): void {
+    const next = this.currentThemeName === 'dark' ? 'default' : 'dark';
+    this.setTheme(next);
+  }
 
   // ── Manifest (Theme Registry) ───────────────────────────────────
 
