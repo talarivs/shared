@@ -32,7 +32,24 @@
   }
 }
 
-.ts-tabs { flex: 0 0 auto; }
+.ts-tabs {
+  flex: 0 0 auto;
+
+  // Tab labels — Material's default gray is invisible on dark dialog.
+  // Follow --dvm-dialog-body-text so they turn light on dark themes.
+  ::ng-deep .mat-mdc-tab .mdc-tab__text-label {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 0.85;
+  }
+  ::ng-deep .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label,
+  ::ng-deep .mat-mdc-tab:hover .mdc-tab__text-label {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 1;
+  }
+  ::ng-deep .mdc-tab-indicator__content--underline {
+    border-color: var(--dvm-btn-primary-bg, #043D63) !important;
+  }
+}
 
 .ts-tab-body {
   padding: 8px 12px;
@@ -319,6 +336,23 @@
   padding: 8px 12px;
   border-top: 1px solid var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.08));
   background: var(--dvm-dialog-bg, #ffffff);
+
+  // Stroked buttons — Material's color="primary"/"warn" uses the azure/red
+  // palette, which disappears on dark dialog bg. Force text/border to follow
+  // --dvm-dialog-body-text so they're light-on-dark / dark-on-light.
+  ::ng-deep .mat-mdc-outlined-button,
+  ::ng-deep .mat-mdc-outlined-button.mat-warn,
+  ::ng-deep .mat-mdc-outlined-button[color='warn'] {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    border-color: var(--dvm-dialog-body-text, rgba(0, 0, 0, 0.2)) !important;
+  }
+
+  // Flat primary (Save) — pin background + text to theme button tokens.
+  ::ng-deep .mat-mdc-unelevated-button.mat-primary,
+  ::ng-deep .mat-mdc-unelevated-button[color='primary'] {
+    background-color: var(--dvm-btn-primary-bg, #043D63) !important;
+    color: var(--dvm-btn-primary-text, #ffffff) !important;
+  }
 }
 
 .ts-spacer { flex: 1; }
