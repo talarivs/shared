@@ -470,12 +470,15 @@ export class ThemeService {
       console.warn('[ThemeService] Theme not initialized. Call init() first.');
       return {} as Theme;
     }
-    // Chart palette is locked to the fixed default; dashboard/widget
-    // overrides can still set their own palette explicitly.
+    // Merge order (lowest → highest priority):
+    //   centralTheme < dashboardOverrides < customOverrides < widgetOverrides
+    // Custom (user) intentionally wins over dashboard so the Custom Theme tab
+    // can override per-dashboard defaults. Widget-level overrides still win
+    // because they're intentional per-widget configuration.
     return deepMerge(
       lockChartPalette(this.centralTheme)!,
-      this.customOverrides,
       this.dashboardOverrides,
+      this.customOverrides,
       widgetOverrides,
     );
   }
@@ -503,12 +506,12 @@ export class ThemeService {
    */
   private applyGlobalTheme(): void {
     if (!this.centralTheme) return;
-    // Chart palette is locked to the fixed default; dashboard overrides
-    // can still set their own palette explicitly.
+    // Merge order matches resolve(): user customs intentionally win over
+    // dashboard config. Chart palette stays locked to the fixed default.
     const theme = deepMerge(
       lockChartPalette(this.centralTheme)!,
-      this.customOverrides,
       this.dashboardOverrides,
+      this.customOverrides,
     );
     this.applyThemeTokensTo(theme);
     this.registerEChartsTheme(theme);
@@ -555,6 +558,10 @@ export class ThemeService {
     set('--dvm-content-bg', theme.layout.content.bg);
     set('--dvm-content-text', theme.layout.content.text);
     set('--dvm-content-heading-text', theme.layout.content.headingText);
+    // Optional dashboard background image (Custom Theme tab upload).
+    // Stored as a CSS `url(...)` string — pass `none` when unset so styles.scss
+    // can use the var directly without an additional fallback.
+    set('--dvm-content-bg-image', theme.layout.content.bgImage || 'none');
 
     // Card
     set('--dvm-card-bg', theme.card.bg);
@@ -564,6 +571,9 @@ export class ThemeService {
     set('--dvm-card-border-color', theme.card.borderColor);
     set('--dvm-card-shadow', theme.card.shadow);
     set('--dvm-card-hover-shadow', theme.card.hoverShadow);
+    // Optional card corner radius (Custom Theme tab). Falls back to the
+    // default 8px in styles.scss if unset.
+    if (theme.card.borderRadius) set('--dvm-card-border-radius', theme.card.borderRadius);
 
     // Table
     set('--dvm-table-header-bg', theme.table.headerBg);

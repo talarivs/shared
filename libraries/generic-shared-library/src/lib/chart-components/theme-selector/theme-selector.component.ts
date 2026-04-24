@@ -38,6 +38,20 @@ const FONT_CHOICES: FontChoice[] = [
   { label: 'Courier New', stack: "'Courier New', Courier, monospace" },
 ];
 
+type RadiusChoice = {
+  label: string;
+  value: string;
+};
+
+const RADIUS_CHOICES: RadiusChoice[] = [
+  { label: 'None (square)', value: '0px' },
+  { label: 'Small (4px)', value: '4px' },
+  { label: 'Medium (8px) — Default', value: '8px' },
+  { label: 'Large (12px)', value: '12px' },
+  { label: 'Extra Large (16px)', value: '16px' },
+  { label: 'Pill (24px)', value: '24px' },
+];
+
 @Component({
   selector: 'app-theme-selector',
   standalone: true,
@@ -68,12 +82,22 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   // ── Custom tab ──
   fontChoices = FONT_CHOICES;
+  radiusChoices = RADIUS_CHOICES;
   custom = {
     sidebarBg: '#1F4E79',
     toolbarBg: '#1F4E79',
     contentBg: '#F7F9FC',
+    cardHeaderBg: '#F4F7FB',
+    contentText: '#0A0A0A',
+    /** Data URL for the uploaded dashboard bg image, or empty string for none. */
+    contentBgImageDataUrl: '',
     fontFamily: FONT_CHOICES[0].stack,
+    cardBorderRadius: RADIUS_CHOICES[2].value, // 8px (default)
   };
+
+  /** Soft warning shown when an uploaded image is large enough to risk
+   * exceeding the localStorage quota when persisted. */
+  bgImageWarning = '';
 
   // ── Shared preview / tab tracking ──
   activeTabIndex = 0;
@@ -133,12 +157,23 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   // ── Custom tab actions ──
 
   private buildCustomOverrides(): DeepPartial<Theme> {
+    const bgImageCss = this.custom.contentBgImageDataUrl
+      ? `url("${this.custom.contentBgImageDataUrl}")`
+      : 'none';
     return {
       fontFamily: this.custom.fontFamily,
       layout: {
         sidebar: { bg: this.custom.sidebarBg },
         toolbar: { bg: this.custom.toolbarBg },
-        content: { bg: this.custom.contentBg },
+        content: {
+          bg: this.custom.contentBg,
+          text: this.custom.contentText,
+          bgImage: bgImageCss,
+        },
+      },
+      card: {
+        headerBg: this.custom.cardHeaderBg,
+        borderRadius: this.custom.cardBorderRadius,
       },
     };
   }
@@ -187,7 +222,56 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       this.custom.sidebarBg = (saved.layout?.sidebar?.bg as string) || this.custom.sidebarBg;
       this.custom.toolbarBg = (saved.layout?.toolbar?.bg as string) || this.custom.toolbarBg;
       this.custom.contentBg = (saved.layout?.content?.bg as string) || this.custom.contentBg;
+      this.custom.contentText = (saved.layout?.content?.text as string) || this.custom.contentText;
+      this.custom.cardHeaderBg = (saved.card?.headerBg as string) || this.custom.cardHeaderBg;
+      this.custom.cardBorderRadius = (saved.card?.borderRadius as string) || this.custom.cardBorderRadius;
       this.custom.fontFamily = (saved.fontFamily as string) || fallback;
+
+      // Saved bgImage is stored as `url("data:...")` — strip the wrapper to
+      // recover the raw data URL for the file-input preview.
+      const savedBgImage = saved.layout?.content?.bgImage as string | undefined;
+      if (savedBgImage && savedBgImage !== 'none') {
+        const match = savedBgImage.match(/^url\(["']?(.+?)["']?\)$/);
+        this.custom.contentBgImageDataUrl = match ? match[1] : '';
+      }
     }
+  }
+
+  // ── Background image upload ─────────────────────────────────────
+
+  /** Approx. localStorage byte budget warning threshold for the image. */
+  private static readonly IMAGE_WARN_BYTES = 800_000; // ~800KB raw → ~1.1MB base64
+
+  onBackgroundImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.bgImageWarning = 'Please choose an image file.';
+      return;
+    }
+    if (file.size > ThemeSelectorComponent.IMAGE_WARN_BYTES) {
+      this.bgImageWarning =
+        'Large image — saving may exceed localStorage quota. Consider a smaller file.';
+    } else {
+      this.bgImageWarning = '';
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      this.custom.contentBgImageDataUrl = dataUrl;
+      // Reset the file input so the same file can be re-selected later.
+      input.value = '';
+    };
+    reader.onerror = () => {
+      this.bgImageWarning = 'Failed to read the selected image.';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  removeBackgroundImage(): void {
+    this.custom.contentBgImageDataUrl = '';
+    this.bgImageWarning = '';
   }
 }

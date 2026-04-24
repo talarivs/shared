@@ -55,6 +55,26 @@
   padding: 8px 12px;
   max-height: 22vh;
   overflow: auto;
+
+  // Stroked buttons inside the tab body (e.g. Upload image / Remove) — Material's
+  // default ink is invisible on dark dialog. Follow --dvm-dialog-body-text.
+  ::ng-deep .mat-mdc-outlined-button {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    border-color: var(--dvm-dialog-body-text, rgba(0, 0, 0, 0.2)) !important;
+  }
+
+  // mat-select (Font Family dropdown) — value, arrow, and label
+  ::ng-deep .mat-mdc-select-value,
+  ::ng-deep .mat-mdc-select-value-text,
+  ::ng-deep .mat-mdc-select-arrow,
+  ::ng-deep .mat-mdc-select-placeholder {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+  }
+  ::ng-deep .mat-mdc-form-field-label,
+  ::ng-deep .mdc-floating-label {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 0.7;
+  }
 }
 
 .ts-hint {
@@ -180,6 +200,53 @@
   ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
 }
 
+// ─── Background image upload ───
+.ts-bg-image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.ts-bg-image-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ts-bg-image-btn {
+  font-size: 11px !important;
+  min-width: 0 !important;
+  padding: 0 10px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+
+  mat-icon {
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+}
+
+.ts-bg-image-preview {
+  width: 100%;
+  max-width: 220px;
+  height: 60px;
+  border: 1px solid var(--dvm-form-input-border, rgba(0, 0, 0, 0.15));
+  border-radius: 4px;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+
+.ts-bg-image-warning {
+  font-size: 10px;
+  color: var(--dvm-form-error-color, #dc2626);
+  line-height: 1.3;
+}
+
 // ─── Shared Preview Pane ───
 .ts-preview-wrap {
   padding: 8px 14px 4px;
@@ -279,7 +346,7 @@
   .prev-card {
     background: var(--dvm-card-bg);
     border: 1px solid var(--dvm-card-border-color);
-    border-radius: 6px;
+    border-radius: var(--dvm-card-border-radius, 6px);
     box-shadow: var(--dvm-card-shadow);
 
     .prev-card-header {

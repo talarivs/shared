@@ -68,10 +68,73 @@
         </div>
 
         <div class="ts-custom-row">
+          <label>Card header color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.cardHeaderBg" />
+            <input type="text" [(ngModel)]="custom.cardHeaderBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Text color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.contentText" />
+            <input type="text" [(ngModel)]="custom.contentText" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Background image</label>
+          <div class="ts-bg-image">
+            <div class="ts-bg-image-controls">
+              <input
+                type="file"
+                accept="image/*"
+                (change)="onBackgroundImageSelected($event)"
+                #bgFileInput
+                hidden />
+              <button
+                type="button"
+                mat-stroked-button
+                (click)="bgFileInput.click()"
+                class="ts-bg-image-btn">
+                <mat-icon>upload</mat-icon>
+                <span>{{ custom.contentBgImageDataUrl ? 'Replace' : 'Upload image' }}</span>
+              </button>
+              <button
+                *ngIf="custom.contentBgImageDataUrl"
+                type="button"
+                mat-stroked-button
+                color="warn"
+                (click)="removeBackgroundImage()"
+                class="ts-bg-image-btn">
+                <mat-icon>delete</mat-icon>
+                <span>Remove</span>
+              </button>
+            </div>
+            <div
+              *ngIf="custom.contentBgImageDataUrl"
+              class="ts-bg-image-preview"
+              [style.background-image]="'url(' + custom.contentBgImageDataUrl + ')'">
+            </div>
+            <div *ngIf="bgImageWarning" class="ts-bg-image-warning">{{ bgImageWarning }}</div>
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
           <label>Font Family</label>
           <mat-form-field appearance="outline" class="ts-font-select">
             <mat-select [(ngModel)]="custom.fontFamily">
               <mat-option *ngFor="let f of fontChoices" [value]="f.stack">{{ f.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Card border radius</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.cardBorderRadius">
+              <mat-option *ngFor="let r of radiusChoices" [value]="r.value">{{ r.label }}</mat-option>
             </mat-select>
           </mat-form-field>
         </div>

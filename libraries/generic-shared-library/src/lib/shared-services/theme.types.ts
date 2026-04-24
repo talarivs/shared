@@ -28,6 +28,12 @@ export interface ContentTheme {
   bg: string;
   text: string;
   headingText: string;
+  /**
+   * Optional background image for the dashboard content area.
+   * Accepts any CSS `url(...)` value (data URL, http URL, etc.).
+   * Surfaced to CSS as `--dvm-content-bg-image`.
+   */
+  bgImage?: string;
 }
 
 export interface LayoutTheme {
@@ -44,6 +50,11 @@ export interface CardTheme {
   borderColor: string;
   shadow: string;
   hoverShadow: string;
+  /**
+   * Optional CSS length for card corner radius (e.g. "0px", "8px", "16px").
+   * Surfaced to CSS as `--dvm-card-border-radius`. Defaults to 8px in styles.scss.
+   */
+  borderRadius?: string;
 }
 
 export interface ChartTheme {
