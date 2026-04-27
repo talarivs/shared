@@ -144,6 +144,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   saveTemplate(): void {
     if (!this.selectedId) return;
+    // Picking a preset template is an intent to drop any previously-saved
+    // Custom-tab overrides — otherwise the old custom sidebar/card colors
+    // would still win over the new template via the merge order in
+    // ThemeService.applyGlobalTheme().
+    this.themeService.clearCustomOverrides();
     this.themeService.saveTheme(this.selectedId);
     this.activeId = this.selectedId;
     this.close();
