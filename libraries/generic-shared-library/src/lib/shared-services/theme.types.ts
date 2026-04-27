@@ -207,3 +207,21 @@ export interface ThemeManifest {
   defaultTheme: string;
   themes: ThemeManifestEntry[];
 }
+
+// ============ CUSTOM PRESETS ============
+
+/**
+ * A user-created custom template — saved alongside the built-in templates so
+ * the user can pick / edit it later. Persisted as a JSON list in
+ * localStorage under `dvm.theme.customPresets`.
+ */
+export interface CustomPreset {
+  /** Unique id, generated on creation (e.g. `custom-1740000000000`). */
+  id: string;
+  /** Display name shown on the card (e.g. `Custom 1`). */
+  name: string;
+  /** The base template the customs were applied on top of when saved. */
+  baseTemplate: string;
+  /** The user's overrides — same shape `ThemeService.customOverrides` uses. */
+  overrides: DeepPartial<Theme>;
+}

@@ -20,6 +20,7 @@ import { Subscription } from 'rxjs';
 
 import { ThemeService } from '../../shared-services/theme.service';
 import {
+  CustomPreset,
   DeepPartial,
   Theme,
   ThemeManifestEntry,
@@ -104,12 +105,30 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   previewPalette: string[] = [];
   previewThemeName = '';
 
+  /** All saved user-created custom presets (Custom 1, Custom 2, …). */
+  customPresets: CustomPreset[] = [];
+
+  /**
+   * Id of the preset currently being edited in the Custom tab.
+   * `null` means "new" mode (inputs reset to white/black, heading reads
+   * "New Custom Template"); a preset id means "edit" mode (inputs prefilled
+   * from that preset, heading reads "Edit Custom Template").
+   */
+  editingPresetId: string | null = null;
+
+  /**
+   * Set transiently by `editCustomPreset()` to suppress the auto-reset that
+   * fires when the Custom tab becomes active. Without this, opening Custom
+   * via the Edit button would immediately wipe the prefilled inputs.
+   */
+  private suppressNextCustomReset = false;
+
   private sub?: Subscription;
 
   ngOnInit(): void {
     this.activeId = this.themeService.currentThemeName;
     this.selectedId = this.activeId;
-    this.seedCustomFromCurrent();
+    this.customPresets = this.themeService.getCustomPresets();
 
     const cached = this.themeService.getManifest();
     if (cached) {
@@ -119,6 +138,100 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         this.themes = m.themes;
       });
     }
+  }
+
+  /** Mat-tab-group `(selectedTabChange)` handler — when the user lands on
+   * the Custom tab via the tab label (not via Edit), reset inputs so they
+   * can build a brand-new custom from a clean white/black baseline. */
+  onTabChange(event: { index: number }): void {
+    if (event.index !== 1) return;
+    if (this.suppressNextCustomReset) {
+      this.suppressNextCustomReset = false;
+      return;
+    }
+    this.startNewCustom();
+  }
+
+  /** Switch the Custom tab into "new" mode: reset inputs + clear editing id. */
+  startNewCustom(): void {
+    this.editingPresetId = null;
+    this.resetCustomInputs();
+  }
+
+  /** Open the Custom tab in "edit" mode for a specific preset. */
+  editCustomPreset(preset: CustomPreset, event?: Event): void {
+    if (event) event.stopPropagation();
+    this.editingPresetId = preset.id;
+    this.seedCustomFromPreset(preset);
+    this.suppressNextCustomReset = true;
+    this.activeTabIndex = 1;
+  }
+
+  /** Heading shown above the Custom-tab inputs. */
+  get customSectionHeading(): string {
+    return this.editingPresetId ? 'Edit Custom Template' : 'New Custom Template';
+  }
+
+  /** True when the currently-selected card on the Templates tab is one of
+   * the user's custom presets — drives the visibility of the Edit button. */
+  get selectedCustomPreset(): CustomPreset | null {
+    if (!this.selectedId) return null;
+    return this.customPresets.find((p) => p.id === this.selectedId) || null;
+  }
+
+  /** Three preview swatches derived from a preset's overrides. */
+  presetSwatches(preset: CustomPreset): string[] {
+    return [
+      (preset.overrides.layout?.sidebar?.bg as string) || '#FFFFFF',
+      (preset.overrides.layout?.content?.bg as string) || '#FFFFFF',
+      (preset.overrides.card?.headerBg as string) || '#FFFFFF',
+    ];
+  }
+
+  // ── Custom-tab seeding & reset ─────────────────────────────────
+
+  private resetCustomInputs(): void {
+    this.custom = {
+      sidebarBg: '#FFFFFF',
+      toolbarBg: '#FFFFFF',
+      contentBg: '#FFFFFF',
+      cardHeaderBg: '#FFFFFF',
+      contentText: '#000000',
+      contentBgImageDataUrl: '',
+      fontFamily: FONT_CHOICES[0].stack,
+      cardBorderRadius: RADIUS_CHOICES[2].value,
+    };
+    this.bgImageWarning = '';
+  }
+
+  private seedCustomFromPreset(preset: CustomPreset): void {
+    const o = preset.overrides;
+    this.custom.sidebarBg = (o.layout?.sidebar?.bg as string) || '#FFFFFF';
+    this.custom.toolbarBg = (o.layout?.toolbar?.bg as string) || '#FFFFFF';
+    this.custom.contentBg = (o.layout?.content?.bg as string) || '#FFFFFF';
+    this.custom.contentText = (o.layout?.content?.text as string) || '#000000';
+    this.custom.cardHeaderBg = (o.card?.headerBg as string) || '#FFFFFF';
+    this.custom.cardBorderRadius =
+      (o.card?.borderRadius as string) || RADIUS_CHOICES[2].value;
+    this.custom.fontFamily = (o.fontFamily as string) || FONT_CHOICES[0].stack;
+
+    const savedBgImage = o.layout?.content?.bgImage as string | undefined;
+    if (savedBgImage && savedBgImage !== 'none') {
+      const match = savedBgImage.match(/^url\(["']?(.+?)["']?\)$/);
+      this.custom.contentBgImageDataUrl = match ? match[1] : '';
+    } else {
+      this.custom.contentBgImageDataUrl = '';
+    }
+    this.bgImageWarning = '';
+  }
+
+  private nextCustomName(): string {
+    const used = this.customPresets
+      .map((p) => /^Custom (\d+)$/.exec(p.name))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .map((m) => parseInt(m[1], 10));
+    const max = used.length ? Math.max(...used) : 0;
+    return `Custom ${max + 1}`;
   }
 
   ngAfterViewInit(): void {
@@ -137,9 +250,19 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   applyPreview(): void {
     if (!this.selectedId) return;
-    this.themeService.loadTheme(this.selectedId).subscribe((theme) => {
-      this.renderPreview(theme);
-    });
+    // If the selected id matches a saved custom preset, apply that preset
+    // (its base template + overrides). Otherwise treat it as a built-in
+    // template id.
+    const preset = this.customPresets.find((p) => p.id === this.selectedId);
+    if (preset) {
+      this.themeService.applyCustomPresetPreview(preset);
+      this.activeId = preset.baseTemplate;
+      this.close();
+      return;
+    }
+    this.themeService.applyTemplatePreview(this.selectedId);
+    this.activeId = this.selectedId;
+    this.close();
   }
 
   saveTemplate(): void {
@@ -165,32 +288,88 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const bgImageCss = this.custom.contentBgImageDataUrl
       ? `url("${this.custom.contentBgImageDataUrl}")`
       : 'none';
+    // The single "Text color" picker drives every text token the user can see
+    // on the chrome: sidebar nav, toolbar, card headers, page heading, body.
+    // This matches the user's expectation that "Text color" applies globally.
+    const text = this.custom.contentText;
     return {
       fontFamily: this.custom.fontFamily,
       layout: {
-        sidebar: { bg: this.custom.sidebarBg },
-        toolbar: { bg: this.custom.toolbarBg },
+        sidebar: { bg: this.custom.sidebarBg, text },
+        toolbar: { bg: this.custom.toolbarBg, text },
         content: {
           bg: this.custom.contentBg,
-          text: this.custom.contentText,
+          text,
+          headingText: text,
           bgImage: bgImageCss,
         },
       },
       card: {
         headerBg: this.custom.cardHeaderBg,
+        headerText: text,
         borderRadius: this.custom.cardBorderRadius,
       },
     };
   }
 
   applyCustomPreview(): void {
-    const merged = this.themeService.previewMerge(this.buildCustomOverrides());
-    if (merged) this.renderPreview(merged);
+    // Persist the new/edited preset, then apply it live (preset includes its
+    // base template, so we get the same result on reload). Toolbar's pending
+    // Save button shows so the user can commit.
+    const preset = this.upsertEditingPreset();
+    this.themeService.applyCustomPresetPreview(preset);
+    this.close();
   }
 
   saveCustom(): void {
-    this.themeService.saveCustomOverrides(this.buildCustomOverrides());
+    // Same upsert as Apply & Preview but also commits to localStorage so the
+    // theme survives a reload without needing the toolbar Save button.
+    const preset = this.upsertEditingPreset();
+    this.themeService.applyCustomPresetPreview(preset);
+    this.themeService.commitPendingPreview();
     this.close();
+  }
+
+  /**
+   * Build a CustomPreset from the current Custom-tab inputs, save it (insert
+   * if `editingPresetId` is null, update otherwise), and return it.
+   */
+  private upsertEditingPreset(): CustomPreset {
+    const overrides = this.buildCustomOverrides();
+    const baseTemplate =
+      this.activeId || this.themeService.currentThemeName || 'default';
+    let preset: CustomPreset;
+    if (this.editingPresetId) {
+      const existing = this.customPresets.find(
+        (p) => p.id === this.editingPresetId,
+      );
+      preset = {
+        id: this.editingPresetId,
+        name: existing?.name || this.nextCustomName(),
+        baseTemplate: existing?.baseTemplate || baseTemplate,
+        overrides,
+      };
+    } else {
+      preset = {
+        id: 'custom-' + Date.now(),
+        name: this.nextCustomName(),
+        baseTemplate,
+        overrides,
+      };
+    }
+    this.themeService.upsertCustomPreset(preset);
+    this.customPresets = this.themeService.getCustomPresets();
+    this.editingPresetId = preset.id;
+    return preset;
+  }
+
+  /** Delete a saved custom preset (used by future delete affordance). */
+  deleteCustomPreset(preset: CustomPreset, event?: Event): void {
+    if (event) event.stopPropagation();
+    this.themeService.deleteCustomPreset(preset.id);
+    this.customPresets = this.themeService.getCustomPresets();
+    if (this.selectedId === preset.id) this.selectedId = this.activeId;
+    if (this.editingPresetId === preset.id) this.startNewCustom();
   }
 
   clearCustom(): void {

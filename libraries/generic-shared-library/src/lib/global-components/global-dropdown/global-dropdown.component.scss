@@ -32,9 +32,16 @@
   font-weight: 600;
   line-height: 1;
   margin: 0 0 4px 2px;
-  padding: 0;
+  // Chip-style padding + theme-driven background so the label stays visible
+  // even when the user's Custom text color matches the dashboard bg (e.g.
+  // white text on white content). Text follows the user's chosen text color
+  // (`--dvm-content-text`); the backdrop provides contrast.
+  padding: 2px 6px;
   text-align: left;
   color: var(--dvm-content-text, inherit);
+  background: var(--dvm-card-header-bg, transparent);
+  border-radius: 4px;
+  display: inline-block;
 }
 
 ::ng-deep .ng-select.global-dropdown-select .ng-arrow-wrapper::after {

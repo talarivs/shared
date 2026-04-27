@@ -11,6 +11,7 @@ import {
   TableTheme,
   ThemeManifest,
   ThemeManifestEntry,
+  CustomPreset,
 } from './theme.types';
 import { formatValueSafely } from '../utils/text-case.utils';
 
@@ -60,6 +61,8 @@ function deepMerge<T extends Record<string, any>>(
 /** LocalStorage keys for persisted user theme selection + custom overrides. */
 const STORAGE_KEY_ACTIVE_THEME = 'dvm.theme.activeName';
 const STORAGE_KEY_CUSTOM_OVERRIDES = 'dvm.theme.customOverrides';
+/** LocalStorage key for the user's named custom presets (Custom 1, Custom 2…). */
+const STORAGE_KEY_CUSTOM_PRESETS = 'dvm.theme.customPresets';
 
 /**
  * Tokens that are intentionally FIXED across templates.
@@ -166,6 +169,13 @@ export class ThemeService {
   /** Observable that emits the manifest once loaded. */
   private manifestSubject = new BehaviorSubject<ThemeManifest | null>(null);
   manifest$ = this.manifestSubject.asObservable();
+
+  /**
+   * True while a previewed (Apply & Preview) theme is live but not yet saved.
+   * Top-bar "Save Theme" button subscribes to this to show/hide itself.
+   */
+  private pendingPreviewSubject = new BehaviorSubject<boolean>(false);
+  pendingPreview$ = this.pendingPreviewSubject.asObservable();
 
   /** Name of the currently active centralized theme. */
   currentThemeName = 'default';
@@ -385,6 +395,108 @@ export class ThemeService {
   previewCustomOverrides(overrides: DeepPartial<Theme>): void {
     this.customOverrides = overrides;
     this.applyGlobalTheme();
+  }
+
+  /**
+   * Apply a template live (no persistence) and flag a pending preview so the
+   * toolbar Save button shows. Clears any in-memory custom overrides first
+   * (matches the Templates-tab Save semantics).
+   */
+  applyTemplatePreview(themeName: string): void {
+    this.customOverrides = null;
+    this.init(themeName);
+    this.pendingPreviewSubject.next(true);
+  }
+
+  /**
+   * Apply custom overrides live on top of the active template (no persistence)
+   * and flag a pending preview.
+   */
+  applyCustomOverridesPreview(overrides: DeepPartial<Theme>): void {
+    this.customOverrides = overrides;
+    this.applyGlobalTheme();
+    this.pendingPreviewSubject.next(true);
+  }
+
+  // ── Custom Presets (multiple named user-created templates) ──────
+
+  /** Read the saved list of custom presets (Custom 1, Custom 2 …). */
+  getCustomPresets(): CustomPreset[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_PRESETS);
+      return raw ? (JSON.parse(raw) as CustomPreset[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Add a new preset or update an existing one (matched by id). */
+  upsertCustomPreset(preset: CustomPreset): void {
+    const presets = this.getCustomPresets();
+    const idx = presets.findIndex((p) => p.id === preset.id);
+    if (idx >= 0) {
+      presets[idx] = preset;
+    } else {
+      presets.push(preset);
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_PRESETS, JSON.stringify(presets));
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist custom presets.', e);
+    }
+  }
+
+  /** Remove a custom preset by id. */
+  deleteCustomPreset(id: string): void {
+    const presets = this.getCustomPresets().filter((p) => p.id !== id);
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_PRESETS, JSON.stringify(presets));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /**
+   * Apply a saved custom preset live: load its base template and layer the
+   * preset's overrides on top, then flag a pending preview so the toolbar
+   * Save button shows.
+   */
+  applyCustomPresetPreview(preset: CustomPreset): void {
+    this.customOverrides = preset.overrides;
+    this.init(preset.baseTemplate); // applyGlobalTheme runs inside init
+    this.pendingPreviewSubject.next(true);
+  }
+
+  /**
+   * Persist the currently-applied template + customOverrides to localStorage
+   * and clear the pending-preview flag. Called from the toolbar Save button.
+   */
+  commitPendingPreview(): void {
+    try {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, this.currentThemeName);
+      if (this.customOverrides) {
+        localStorage.setItem(
+          STORAGE_KEY_CUSTOM_OVERRIDES,
+          JSON.stringify(this.customOverrides),
+        );
+      } else {
+        localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      }
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist pending preview.', e);
+    }
+    this.pendingPreviewSubject.next(false);
+  }
+
+  /**
+   * Drop the in-flight preview and reload the last-saved template + customs.
+   */
+  discardPendingPreview(): void {
+    if (!this.pendingPreviewSubject.value) return;
+    this.customOverrides = this.getSavedCustomOverrides();
+    const savedName = this.getSavedThemeName() || 'default';
+    this.init(savedName);
+    this.pendingPreviewSubject.next(false);
   }
 
   /** Apply + persist custom overrides to localStorage. */

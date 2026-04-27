@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -20,6 +21,7 @@ import { ThemeService } from '../../shared-services/theme.service';
   selector: 'app-side-navbar',
   imports: [
     CommonModule,
+    MatButtonModule,
     MatDialogModule,
     MatIconModule,
     MatSidenavModule,
@@ -52,14 +54,25 @@ export class SideNavbarComponent implements OnDestroy {
   // Light/Dark theme toggle
   private themeService = inject(ThemeService);
   private themeSub?: Subscription;
+  private pendingPreviewSub?: Subscription;
   isDarkTheme = false;
+
+  /** Drives the toolbar "Save Theme" button visibility — true after the user
+   * hits Apply & Preview in the Theme Options dialog and not yet committed. */
+  hasPendingThemePreview = false;
 
   toggleTheme(): void {
     this.themeService.toggleTheme();
   }
 
+  /** Persist the previewed theme + customs from the toolbar Save button. */
+  saveThemePreview(): void {
+    this.themeService.commitPendingPreview();
+  }
+
   ngOnDestroy(): void {
     this.themeSub?.unsubscribe();
+    this.pendingPreviewSub?.unsubscribe();
   }
 
   /**
@@ -134,6 +147,10 @@ export class SideNavbarComponent implements OnDestroy {
     this.themeSub = this.themeService.theme$.subscribe(() => {
       this.isDarkTheme = this.themeService.currentThemeName === 'dark';
     });
+    // Show/hide the toolbar "Save Theme" button based on pending preview state.
+    this.pendingPreviewSub = this.themeService.pendingPreview$.subscribe(
+      (pending) => (this.hasPendingThemePreview = pending),
+    );
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();
