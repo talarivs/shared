@@ -19,7 +19,7 @@
   </div>
   <div class="card-body">
     <ng-container *ngIf="!hasError; else errorBlock">
-      <div id="{{ data.widgetId }}" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'" style="min-height: 200px; flex-grow: 1;"></div>
+      <div id="{{ data.widgetId }}" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'" style="min-height: 0; flex-grow: 1;"></div>
     </ng-container>
 
     <ng-template #errorBlock>
