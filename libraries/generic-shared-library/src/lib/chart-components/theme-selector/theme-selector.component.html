@@ -176,6 +176,15 @@
             </mat-select>
           </mat-form-field>
         </div>
+
+        <div class="ts-custom-row">
+          <label>Card style</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.cardStyle">
+              <mat-option *ngFor="let s of cardStyleChoices" [value]="s.value">{{ s.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
       </div>
     </mat-tab>
 

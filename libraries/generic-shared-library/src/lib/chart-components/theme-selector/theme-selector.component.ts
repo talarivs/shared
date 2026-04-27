@@ -53,6 +53,40 @@ const RADIUS_CHOICES: RadiusChoice[] = [
   { label: 'Pill (24px)', value: '24px' },
 ];
 
+/**
+ * Card style preset — semantic choice that maps to a {shadow, borderColor}
+ * pair. From the theme-customization design doc (§3.8 Components).
+ */
+type CardStyle = 'flat' | 'elevated' | 'bordered';
+
+interface CardStyleChoice {
+  label: string;
+  value: CardStyle;
+  shadow: string;
+  borderColor: string;
+}
+
+const CARD_STYLE_CHOICES: CardStyleChoice[] = [
+  {
+    label: 'Flat (no shadow)',
+    value: 'flat',
+    shadow: 'none',
+    borderColor: 'transparent',
+  },
+  {
+    label: 'Elevated (shadow) — Default',
+    value: 'elevated',
+    shadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+    borderColor: 'transparent',
+  },
+  {
+    label: 'Bordered (visible border)',
+    value: 'bordered',
+    shadow: 'none',
+    borderColor: 'rgba(0, 0, 0, 0.15)',
+  },
+];
+
 @Component({
   selector: 'app-theme-selector',
   standalone: true,
@@ -84,6 +118,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   // ── Custom tab ──
   fontChoices = FONT_CHOICES;
   radiusChoices = RADIUS_CHOICES;
+  cardStyleChoices = CARD_STYLE_CHOICES;
   custom = {
     sidebarBg: '#1F4E79',
     toolbarBg: '#1F4E79',
@@ -94,6 +129,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     contentBgImageDataUrl: '',
     fontFamily: FONT_CHOICES[0].stack,
     cardBorderRadius: RADIUS_CHOICES[2].value, // 8px (default)
+    cardStyle: 'elevated' as CardStyle,
   };
 
   /** Soft warning shown when an uploaded image is large enough to risk
@@ -200,6 +236,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       contentBgImageDataUrl: '',
       fontFamily: FONT_CHOICES[0].stack,
       cardBorderRadius: RADIUS_CHOICES[2].value,
+      cardStyle: 'elevated',
     };
     this.bgImageWarning = '';
   }
@@ -214,6 +251,14 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.custom.cardBorderRadius =
       (o.card?.borderRadius as string) || RADIUS_CHOICES[2].value;
     this.custom.fontFamily = (o.fontFamily as string) || FONT_CHOICES[0].stack;
+    // Reverse-map the saved shadow/borderColor back to a semantic CardStyle
+    // so the dropdown reflects what the user picked (elevated by default).
+    const savedShadow = o.card?.shadow as string | undefined;
+    const savedBorder = o.card?.borderColor as string | undefined;
+    const matched = CARD_STYLE_CHOICES.find(
+      (c) => c.shadow === savedShadow && c.borderColor === savedBorder,
+    );
+    this.custom.cardStyle = matched ? matched.value : 'elevated';
 
     const savedBgImage = o.layout?.content?.bgImage as string | undefined;
     if (savedBgImage && savedBgImage !== 'none') {
@@ -292,6 +337,10 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     // on the chrome: sidebar nav, toolbar, card headers, page heading, body.
     // This matches the user's expectation that "Text color" applies globally.
     const text = this.custom.contentText;
+    // Map the semantic Card Style choice → concrete shadow + border tokens.
+    const style =
+      CARD_STYLE_CHOICES.find((c) => c.value === this.custom.cardStyle) ||
+      CARD_STYLE_CHOICES[1]; // elevated default
     return {
       fontFamily: this.custom.fontFamily,
       layout: {
@@ -308,6 +357,8 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         headerBg: this.custom.cardHeaderBg,
         headerText: text,
         borderRadius: this.custom.cardBorderRadius,
+        shadow: style.shadow,
+        borderColor: style.borderColor,
       },
     };
   }
