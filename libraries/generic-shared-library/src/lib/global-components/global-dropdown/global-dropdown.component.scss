@@ -32,13 +32,14 @@
   font-weight: 600;
   line-height: 1;
   margin: 0 0 4px 2px;
-  // Chip-style padding + theme-driven background so the label stays visible
-  // even when the user's Custom text color matches the dashboard bg (e.g.
-  // white text on white content). Text follows the user's chosen text color
-  // (`--dvm-content-text`); the backdrop provides contrast.
+  // Chip-style: bg + text are paired (--dvm-card-header-bg + -text), so
+  // contrast is guaranteed regardless of the active theme or any Custom
+  // text-color choice the user makes. Earlier we used --dvm-content-text
+  // here, but that goes invisible whenever bg + content-text happen to
+  // match (e.g. navy bg on base-light, or any same-color custom).
   padding: 2px 6px;
   text-align: left;
-  color: var(--dvm-content-text, inherit);
+  color: var(--dvm-card-header-text, inherit);
   background: var(--dvm-card-header-bg, transparent);
   border-radius: 4px;
   display: inline-block;
