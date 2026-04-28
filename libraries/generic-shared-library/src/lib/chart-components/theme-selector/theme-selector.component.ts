@@ -329,6 +329,21 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   // ── Custom tab actions ──
 
+  /**
+   * Pick a readable text color (white or near-black) given a background hex.
+   * Uses perceived-brightness (Rec. 601 luma) — same algorithm as the dark/
+   * light theme detection in ThemeService.
+   */
+  private static contrastingText(bgHex: string): string {
+    const hex = (bgHex || '').replace('#', '').slice(0, 6);
+    if (hex.length !== 6 || !/^[0-9a-f]{6}$/i.test(hex)) return '#0A0A0A';
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    const brightness = r * 0.299 + g * 0.587 + b * 0.114;
+    return brightness < 128 ? '#FFFFFF' : '#0A0A0A';
+  }
+
   private buildCustomOverrides(): DeepPartial<Theme> {
     const bgImageCss = this.custom.contentBgImageDataUrl
       ? `url("${this.custom.contentBgImageDataUrl}")`
@@ -355,7 +370,13 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       },
       card: {
         headerBg: this.custom.cardHeaderBg,
-        headerText: text,
+        // Card header text is auto-derived from headerBg brightness so titles
+        // stay readable regardless of the user's "Text color" pick. Without
+        // this, picking a dark text + a dark cardHeaderBg (or light + light)
+        // would leave card titles, table column headers, the entity-mgmt
+        // banner ("010 - Part"), and side-entity-form banner ("Details")
+        // invisible — they all read --dvm-card-header-text.
+        headerText: ThemeSelectorComponent.contrastingText(this.custom.cardHeaderBg),
         borderRadius: this.custom.cardBorderRadius,
         shadow: style.shadow,
         borderColor: style.borderColor,

@@ -32,17 +32,12 @@
   font-weight: 600;
   line-height: 1;
   margin: 0 0 4px 2px;
-  // Chip-style: bg + text are paired (--dvm-card-header-bg + -text), so
-  // contrast is guaranteed regardless of the active theme or any Custom
-  // text-color choice the user makes. Earlier we used --dvm-content-text
-  // here, but that goes invisible whenever bg + content-text happen to
-  // match (e.g. navy bg on base-light, or any same-color custom).
-  padding: 2px 6px;
+  padding: 0;
   text-align: left;
-  color: var(--dvm-card-header-text, inherit);
-  background: var(--dvm-card-header-bg, transparent);
-  border-radius: 4px;
-  display: inline-block;
+  // Bind to the theme-controlled form label color (NOT --dvm-content-text,
+  // which the Custom tab can drive to white) so labels remain visible on
+  // the dashboard background regardless of the user's custom text choice.
+  color: var(--dvm-form-label-color, #1F2937);
 }
 
 ::ng-deep .ng-select.global-dropdown-select .ng-arrow-wrapper::after {

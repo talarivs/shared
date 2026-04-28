@@ -8,8 +8,8 @@
 
 .tableheader {
   font-size: calc(13px * var(--dvm-font-scale, 1));
-  background: var(--dvm-table-header-bg, black) !important;
-  color: var(--dvm-table-header-text, white) !important;
+  background: var(--dvm-card-header-bg, black) !important;
+  color: var(--dvm-card-header-text, white) !important;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -205,14 +205,14 @@
   border-collapse: collapse;
   width: max-content;
   min-width: auto;
-  background: var(--dvm-table-header-bg, #000000);
-  color: var(--dvm-table-header-text, #ffffff);
+  background: var(--dvm-card-header-bg, #000000);
+  color: var(--dvm-card-header-text, #ffffff);
   border: 1px solid var(--dvm-table-border-color, #e0e0e0);
   border-bottom: none;
 }
 
 .grouped-header-cell {
-  color: var(--dvm-table-header-text, white);
+  color: var(--dvm-card-header-text, white);
   font-weight: 600;
   font-size: 12px;
   padding: 2px 6px;
@@ -298,7 +298,7 @@
   border: 1px solid var(--dvm-table-border-color, #e0e0e0);
 
   ::ng-deep .mat-mdc-header-row {
-    background: var(--dvm-table-header-bg, black);
+    background: var(--dvm-card-header-bg, black);
   }
 
   ::ng-deep .mat-mdc-row {
@@ -446,13 +446,13 @@
 // Frozen header cells (intersection of frozen row + frozen column) — highest z-index
 .tableheader.frozen-col {
   z-index: 4 !important;
-  background-color: var(--dvm-table-header-bg, black) !important;
+  background-color: var(--dvm-card-header-bg, black) !important;
 }
 
 // Frozen grouped header cells
 .grouped-header-cell.frozen-col {
   z-index: 4 !important;
-  background-color: var(--dvm-table-header-bg, #000000) !important;
+  background-color: var(--dvm-card-header-bg, #000000) !important;
 }
 
 // Visual separator border on last frozen column
