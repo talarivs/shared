@@ -42,20 +42,32 @@
         <div *ngIf="customPresets.length > 0" class="ts-custom-presets">
           <p class="ts-section-header">Custom Templates</p>
           <div class="ts-grid">
-            <button
-              type="button"
+            <div
               *ngFor="let p of customPresets"
-              class="ts-card"
-              [class.selected]="selectedId === p.id"
-              (click)="selectTemplate(p.id)">
-              <div class="ts-swatches">
-                <span class="sw" [style.background]="presetSwatches(p)[0]"></span>
-                <span class="sw" [style.background]="presetSwatches(p)[1]"></span>
-                <span class="sw" [style.background]="presetSwatches(p)[2]"></span>
-              </div>
-              <div class="ts-card-name">{{ p.name }}</div>
-              <div class="ts-card-type">CUSTOM</div>
-            </button>
+              class="ts-card ts-card-with-delete"
+              [class.selected]="selectedId === p.id">
+              <button
+                type="button"
+                class="ts-card-body-btn"
+                (click)="selectTemplate(p.id)">
+                <div class="ts-swatches">
+                  <span class="sw" [style.background]="presetSwatches(p)[0]"></span>
+                  <span class="sw" [style.background]="presetSwatches(p)[1]"></span>
+                  <span class="sw" [style.background]="presetSwatches(p)[2]"></span>
+                </div>
+                <div class="ts-card-name">{{ p.name }}</div>
+                <div class="ts-card-type">CUSTOM</div>
+              </button>
+              <!-- Top-right cross to remove this custom preset. stopPropagation
+                   so clicking the X doesn't also select the card. -->
+              <button
+                type="button"
+                class="ts-card-delete"
+                aria-label="Delete custom template"
+                (click)="deleteCustomPreset(p, $event)">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
           </div>
 
           <button

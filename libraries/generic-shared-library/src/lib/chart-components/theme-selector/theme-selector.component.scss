@@ -159,6 +159,74 @@
   margin-top: 14px;
 }
 
+// Custom preset card (wrapper around the body-btn + delete-btn). The .ts-card
+// styles (border, hover, selected ring) come from the existing `.ts-card`
+// rules elsewhere — we just relayer to host both buttons.
+.ts-card-with-delete {
+  position: relative;
+  padding: 0 !important; // body button owns the padding
+}
+
+// Inner clickable area that mimics the original .ts-card button content.
+// Stripped of native button chrome so it inherits the parent's styling.
+.ts-card-body-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border-radius: inherit;
+}
+
+// Top-right cross — hidden at rest, revealed on hover to avoid overlapping
+// the swatch row visually. Sits half-outside the card corner so it doesn't
+// crowd the content even when shown.
+.ts-card-delete {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--dvm-dialog-bg, #ffffff);
+  border-radius: 50%;
+  background: var(--dvm-dialog-body-text, #0a0a0a);
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, background 0.15s ease, transform 0.1s ease;
+  z-index: 3;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+  mat-icon {
+    font-size: 12px !important;
+    width: 12px !important;
+    height: 12px !important;
+    line-height: 12px !important;
+  }
+
+  &:hover {
+    background: var(--dvm-form-error-color, #dc2626);
+    transform: scale(1.1);
+  }
+}
+
+// Reveal the delete button on card hover or when the card is focused
+// (keyboard accessibility). pointer-events flips so it becomes clickable.
+.ts-card-with-delete:hover .ts-card-delete,
+.ts-card-with-delete:focus-within .ts-card-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .ts-section-header {
   margin: 0 0 6px;
   font-size: 11px;
