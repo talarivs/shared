@@ -118,11 +118,18 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
     return this.options?.length > 0 && this.selected?.length === this.options.length;
   }
 
+  get placeholderText(): string {
+    return this.data?.disabled ? (this.data?.disabledPlaceholder || 'Select a value first') : 'All';
+  }
+
   isItemSelected(item: any): boolean {
     return this.selected?.includes(item);
   }
 
   toggleSelectAll(event: any): void {
+    if (this.data?.disabled) {
+      return;
+    }
     const isChecked = event?.target?.checked;
 
     // Prevent triggering onChange again
@@ -158,6 +165,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   onChange(event: any): void {
+    if (this.data?.disabled) return;
     if (this.suppressSelectionChange) return;
     this.onChangeFn(this.selected);
     this.onTouchedFn();
@@ -182,6 +190,9 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   onItemClick(item: any): void {
+    if (this.data?.disabled) {
+      return;
+    }
     if (!this.data?.isMultiSelect) {
       if (this.selected === item) {
         // Unselect if same item clicked again
