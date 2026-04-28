@@ -21,6 +21,7 @@ import { ButtonComponent } from '../button/button.component';
 import saveAs from 'file-saver';
 import { SearchContainerComponent } from '../search-container/search-container.component';
 import { MultiselectToggle } from '../multiselect-toggle/multiselect-toggle';
+import { FilterOptionButtonsComponent } from '../filter-option-buttons/filter-option-buttons.component';
 
 @Component({
   selector: 'app-global-filter',
@@ -37,6 +38,7 @@ import { MultiselectToggle } from '../multiselect-toggle/multiselect-toggle';
     ButtonComponent,
     SearchContainerComponent,
     MultiselectToggle,
+    FilterOptionButtonsComponent,
   ],
   templateUrl: './global-filter.component.html',
   styleUrl: './global-filter.component.scss',
@@ -458,6 +460,10 @@ export class GlobalFilterComponent {
 
   onButtonSelectionChange(key: string) {
     this.selectedKey = key;
+  }
+
+  isOptionButtonFilter(item: any): boolean {
+    return item?.type === 'button' && !!item?.key && !!(item?.options || item?.optionsList);
   }
   download(url: string) {
     const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());

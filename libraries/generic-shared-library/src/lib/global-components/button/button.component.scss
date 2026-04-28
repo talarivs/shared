@@ -10,11 +10,14 @@
     background: var(--dvm-btn-primary-bg, #b4061b);
     color: white;
     border: none;
-    padding: 6px;
+    padding: calc(var(--dvm-filter-button-padding-y, 6px) * var(--dvm-font-scale, 1))
+      calc(var(--dvm-filter-button-padding-x, 10px) * var(--dvm-font-scale, 1));
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--dvm-filter-radius, 8px);
     transition: background-color 0.3s;
-    width: 230px;
+    width: var(--dvm-filter-button-width, 230px);
+    font-size: calc(var(--dvm-filter-button-font-size, 13px) * var(--dvm-font-scale, 1));
+    min-height: calc(var(--dvm-filter-control-height, 32px) * var(--dvm-font-scale, 1));
 }
 
 .btn-selected {

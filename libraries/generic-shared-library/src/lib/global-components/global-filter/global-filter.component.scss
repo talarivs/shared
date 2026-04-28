@@ -17,6 +17,7 @@
   .mat-mdc-form-field-type-mat-select:not(.mat-form-field-disabled)
   .mat-mdc-text-field-wrapper {
   background-color: var(--dvm-filter-bg, #ffffff);
+  border-radius: var(--dvm-filter-radius, 8px);
 }
 .reset {
   padding-top: 20px;

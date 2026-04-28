@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   border: 1px solid var(--dvm-filter-border-color, #ccc);
-  border-radius: 6px;
+  border-radius: var(--dvm-filter-radius, 8px);
   padding: 2px 6px;
   background: var(--dvm-filter-bg, #fff);
 }
@@ -24,11 +24,11 @@
   border: none;
   outline: none;
   flex: 1;
-  font-size: calc(14px * var(--dvm-font-scale, 1));
+  font-size: calc(var(--dvm-filter-input-font-size, 14px) * var(--dvm-font-scale, 1));
 }
 
 .filter-label {
-  font-size: calc(0.8rem * var(--dvm-font-scale, 1));
+  font-size: calc(var(--dvm-filter-label-size, 0.8rem) * var(--dvm-font-scale, 1));
   font-weight: 600;
   line-height: 1;
   margin: 0 0 4px 2px;
@@ -88,8 +88,8 @@
 
 ::ng-deep .ng-select {
 
-  min-width: calc(230px * var(--dvm-font-scale, 1)) !important;
-  width: calc(230px * var(--dvm-font-scale, 1)) !important;
+  min-width: calc(var(--dvm-filter-control-width, 230px) * var(--dvm-font-scale, 1)) !important;
+  width: calc(var(--dvm-filter-control-width, 230px) * var(--dvm-font-scale, 1)) !important;
 
 }
 
@@ -108,8 +108,8 @@
   align-items: center !important;
   flex-wrap: nowrap;
 
-  width: calc(180px * var(--dvm-font-scale, 1));
-  height: calc(36px * var(--dvm-font-scale, 1));
+  width: calc(var(--dvm-filter-control-inner-width, 180px) * var(--dvm-font-scale, 1));
+  height: calc(var(--dvm-filter-control-height, 36px) * var(--dvm-font-scale, 1));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -118,7 +118,7 @@
   box-sizing: border-box;
   margin: 0 !important;
   border: 1px solid var(--dvm-filter-border-color, #ccc) !important;
-  border-radius: 0 !important;
+  border-radius: var(--dvm-filter-radius, 8px) !important;
   background-color: var(--dvm-filter-bg, #fff) !important;
   color: var(--dvm-content-text, #222);
 }

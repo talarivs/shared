@@ -1,0 +1,39 @@
+.filter-option-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filter-label {
+  font-size: calc(var(--dvm-filter-label-size, 0.8rem) * var(--dvm-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  margin: 0 0 2px 2px;
+  color: var(--dvm-content-text, inherit);
+}
+
+.button-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.option-button {
+  border: 1px solid var(--dvm-filter-border-color, #cfd4dc);
+  background: var(--dvm-filter-button-bg, transparent);
+  color: var(--dvm-content-text, #1f2937);
+  border-radius: var(--dvm-filter-radius, 8px);
+  padding: calc(var(--dvm-filter-button-padding-y, 6px) * var(--dvm-font-scale, 1))
+    calc(var(--dvm-filter-button-padding-x, 10px) * var(--dvm-font-scale, 1));
+  min-height: calc(var(--dvm-filter-control-height, 32px) * var(--dvm-font-scale, 1));
+  font-size: calc(var(--dvm-filter-button-font-size, 12px) * var(--dvm-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.option-button.selected {
+  background: var(--dvm-btn-primary-bg, #b4061b);
+  border-color: var(--dvm-btn-primary-bg, #b4061b);
+  color: #fff;
+}
