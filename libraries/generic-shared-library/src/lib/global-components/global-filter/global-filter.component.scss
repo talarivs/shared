@@ -2,6 +2,8 @@
 .dropdown {
   background-color: var(--dvm-filter-bg, #ffffff);
   padding-top: 5px;
+  border-radius: 8px;
+  padding-bottom: 12px;
 
   .mat-label {
     color: #0000;
