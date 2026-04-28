@@ -18,10 +18,18 @@
         </app-mat-slider>
         }
         @case ('button') {
+        @if (isOptionButtonFilter(item)) {
+        <app-filter-option-buttons
+          [formControlName]="item.key"
+          [options]="options[item.key] || item.optionsList || []"
+          [data]="item">
+        </app-filter-option-buttons>
+        } @else {
         <app-button [data]="item" [selectedKey]="selectedKey"
           [showResetButton]="showResetButton && hasInsightsButton && item?.key === 'insights'"
           (selectionChange)="onButtonSelectionChange($event)" (resetClick)="resetButton()">
         </app-button>
+        }
 
         }
         @case ('icon') {

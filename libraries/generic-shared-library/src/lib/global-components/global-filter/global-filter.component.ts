@@ -21,6 +21,7 @@ import { ButtonComponent } from '../button/button.component';
 import saveAs from 'file-saver';
 import { SearchContainerComponent } from '../search-container/search-container.component';
 import { MultiselectToggle } from '../multiselect-toggle/multiselect-toggle';
+import { FilterOptionButtonsComponent } from '../filter-option-buttons/filter-option-buttons.component';
 
 @Component({
   selector: 'app-global-filter',
@@ -37,6 +38,7 @@ import { MultiselectToggle } from '../multiselect-toggle/multiselect-toggle';
     ButtonComponent,
     SearchContainerComponent,
     MultiselectToggle,
+    FilterOptionButtonsComponent,
   ],
   templateUrl: './global-filter.component.html',
   styleUrl: './global-filter.component.scss',
@@ -87,9 +89,15 @@ export class GlobalFilterComponent {
       }
     });
 
+    this.syncDependentFilters();
+
     //  Pre-fetch all static filters and apply defaults
     this.filters.forEach((filter, index) => {
-      if (filter?.options === 'data' && filter?.apiUrl?.startsWith('assets/')) {
+      if (
+        filter?.options === 'data' &&
+        filter?.apiUrl?.startsWith('assets/') &&
+        this.areDependenciesMet(filter)
+      ) {
         this.http.get(filter?.apiUrl).subscribe((staticRes: any) => {
           const options = staticRes?.data || [];
           this.filters[index].optionsList = options;
@@ -172,6 +180,7 @@ export class GlobalFilterComponent {
       );
     }
     valueChange$.subscribe((val) => {
+      this.syncDependentFilters();
       const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
       if (apiUrl) {
         this.configService.getDropdownOptions(apiUrl, payload).subscribe((res) => {
@@ -180,6 +189,15 @@ export class GlobalFilterComponent {
           this.filters = this.filters.map((filter: any) => {
             if (!filter || !filter.key) {
               return filter;
+            }
+            if (!this.areDependenciesMet(filter)) {
+              this.options[filter.key] = [];
+              return {
+                ...filter,
+                optionsList: [],
+                disabled: true,
+                disabledPlaceholder: this.getDisabledPlaceholder(filter),
+              };
             }
             if (res.hasOwnProperty(filter.key)) {
               const options = res[filter.key];
@@ -276,9 +294,15 @@ export class GlobalFilterComponent {
               return {
                 ...filter,
                 optionsList: options,
+                disabled: false,
+                disabledPlaceholder: '',
               };
             }
-            return filter;
+            return {
+              ...filter,
+              disabled: false,
+              disabledPlaceholder: '',
+            };
           });
 
           // Emit a single filter event after all auto-selections are done
@@ -458,6 +482,105 @@ export class GlobalFilterComponent {
 
   onButtonSelectionChange(key: string) {
     this.selectedKey = key;
+  }
+
+  isOptionButtonFilter(item: any): boolean {
+    return item?.type === 'button' && !!item?.key && !!(item?.options || item?.optionsList);
+  }
+
+  private syncDependentFilters(): void {
+    this.filters = this.filters.map((filter: any) => {
+      if (!filter?.key) {
+        return filter;
+      }
+
+      const dependenciesMet = this.areDependenciesMet(filter);
+      if (!dependenciesMet) {
+        this.clearFilterControl(filter);
+        this.options[filter.key] = [];
+      }
+
+      return {
+        ...filter,
+        disabled: !dependenciesMet,
+        disabledPlaceholder: !dependenciesMet ? this.getDisabledPlaceholder(filter) : '',
+        optionsList: dependenciesMet ? (filter.optionsList || []) : [],
+      };
+    });
+  }
+
+  private clearFilterControl(filter: any): void {
+    const key = filter?.key;
+    if (!key) {
+      return;
+    }
+
+    const control = this.filterForm.get(key);
+    const currentValue = control?.value;
+    const hasControlValue = !this.isEmptyFilterValue(currentValue);
+    const currentFilters = this.globalFilterService.getCurrentFilters?.();
+    const serviceValue =
+      currentFilters?.requestParams?.[key] ?? currentFilters?.queryParams?.[key];
+    const hasServiceValue = !this.isEmptyFilterValue(serviceValue);
+
+    if (hasControlValue) {
+      control?.setValue(filter?.isMultiSelect ? [] : null, { emitEvent: false });
+    }
+
+    if (hasControlValue || hasServiceValue) {
+      this.globalFilterService.resetFilterSelection(key, filter?.isQueryParam || false);
+    }
+  }
+
+  private areDependenciesMet(filter: any): boolean {
+    const dependsOnKeys = this.getDependencyKeys(filter);
+    if (dependsOnKeys.length === 0) {
+      return true;
+    }
+
+    return dependsOnKeys.every((key) => {
+      const value = this.filterForm.get(key)?.value;
+      return !this.isEmptyFilterValue(value);
+    });
+  }
+
+  private getDependencyKeys(filter: any): string[] {
+    const raw = filter?.dependOn ?? filter?.dependsOn;
+    if (Array.isArray(raw)) {
+      return raw.map((item) => String(item || '').trim()).filter(Boolean);
+    }
+
+    if (typeof raw === 'string') {
+      return raw.split(',').map((item) => item.trim()).filter(Boolean);
+    }
+
+    return [];
+  }
+
+  private getDisabledPlaceholder(filter: any): string {
+    const dependsOnKeys = this.getDependencyKeys(filter);
+    if (dependsOnKeys.length === 0) {
+      return 'All';
+    }
+
+    const dependentLabels = dependsOnKeys
+      .map((key) => this.filters.find((item: any) => item?.key === key)?.name || key)
+      .filter(Boolean);
+
+    if (dependentLabels.length === 1) {
+      return `Select ${dependentLabels[0]} first`;
+    }
+
+    return 'Select required filters first';
+  }
+
+  private isEmptyFilterValue(value: any): boolean {
+    return (
+      value === null ||
+      value === undefined ||
+      value === '' ||
+      (Array.isArray(value) && value.length === 0)
+    );
   }
   download(url: string) {
     const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
