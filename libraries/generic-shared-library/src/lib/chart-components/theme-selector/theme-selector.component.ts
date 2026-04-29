@@ -571,8 +571,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   /**
-   * Build a CustomPreset from the current Custom-tab inputs, save it (insert
-   * if `editingPresetId` is null, update otherwise), and return it.
+   * Build a CustomPreset from the current Custom-tab inputs and stage it as
+   * the in-memory pending preset. NOT persisted to localStorage here — the
+   * toolbar Save Theme button (`commitPendingPreview`) is what writes it to
+   * the saved presets list. This makes Apply & Preview a true preview that
+   * the user can walk away from without leaving a saved Custom 1, Custom 2…
    */
   private upsertEditingPreset(): CustomPreset {
     const overrides = this.buildCustomOverrides();
@@ -597,7 +600,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         overrides,
       };
     }
-    this.themeService.upsertCustomPreset(preset);
+    this.themeService.pendingCustomPreset = preset;
     this.customPresets = this.themeService.getCustomPresets();
     this.editingPresetId = preset.id;
     return preset;
