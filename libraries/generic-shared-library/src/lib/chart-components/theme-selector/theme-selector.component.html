@@ -45,7 +45,8 @@
             <div
               *ngFor="let p of customPresets"
               class="ts-card ts-card-with-delete"
-              [class.selected]="selectedId === p.id">
+              [class.selected]="selectedId === p.id"
+              [class.active]="activeId === p.id">
               <button
                 type="button"
                 class="ts-card-body-btn"
@@ -58,6 +59,7 @@
                 <div class="ts-card-name">{{ p.name }}</div>
                 <div class="ts-card-type">CUSTOM</div>
               </button>
+              <span class="ts-active-pill" *ngIf="activeId === p.id">Active</span>
               <!-- Top-right cross to remove this custom preset. stopPropagation
                    so clicking the X doesn't also select the card. -->
               <button

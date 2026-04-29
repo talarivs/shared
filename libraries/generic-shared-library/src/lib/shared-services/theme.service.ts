@@ -63,6 +63,7 @@ const STORAGE_KEY_ACTIVE_THEME = 'dvm.theme.activeName';
 const STORAGE_KEY_CUSTOM_OVERRIDES = 'dvm.theme.customOverrides';
 /** LocalStorage key for the user's named custom presets (Custom 1, Custom 2…). */
 const STORAGE_KEY_CUSTOM_PRESETS = 'dvm.theme.customPresets';
+const STORAGE_KEY_ACTIVE_PRESET_ID = 'dvm.theme.activePresetId';
 
 /**
  * Tokens that are intentionally FIXED across templates.
@@ -179,6 +180,13 @@ export class ThemeService {
 
   /** Name of the currently active centralized theme. */
   currentThemeName = 'default';
+
+  /**
+   * Id of the currently active custom preset (Custom 1, Custom 2, …) if one
+   * is in effect, else `null`. Lets the Theme Selector dialog highlight the
+   * correct card on reopen, and survives reload via localStorage.
+   */
+  activePresetId: string | null = null;
 
   /** localStorage key used to persist the user's light/dark preference. */
   private static readonly STORAGE_KEY = 'dvm.theme';
@@ -361,6 +369,7 @@ export class ThemeService {
   initFromPersistence(fallbackName = 'default'): void {
     const savedCustom = this.getSavedCustomOverrides();
     if (savedCustom) this.customOverrides = savedCustom;
+    this.activePresetId = this.getSavedActivePresetId();
 
     const savedName = this.getSavedThemeName();
     const nameToLoad = savedName || fallbackName;
@@ -380,9 +389,11 @@ export class ThemeService {
    * Used by the Theme Selector's "Save" action.
    */
   saveTheme(themeName: string): void {
+    this.activePresetId = null;
     this.init(themeName);
     try {
       localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, themeName);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
     } catch (e) {
       console.warn('[ThemeService] Could not persist theme selection.', e);
     }
@@ -404,6 +415,7 @@ export class ThemeService {
    */
   applyTemplatePreview(themeName: string): void {
     this.customOverrides = null;
+    this.activePresetId = null;
     this.init(themeName);
     this.pendingPreviewSubject.next(true);
   }
@@ -454,6 +466,14 @@ export class ThemeService {
     } catch {
       /* ignore */
     }
+    if (this.activePresetId === id) {
+      this.activePresetId = null;
+      try {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   /**
@@ -463,8 +483,18 @@ export class ThemeService {
    */
   applyCustomPresetPreview(preset: CustomPreset): void {
     this.customOverrides = preset.overrides;
+    this.activePresetId = preset.id;
     this.init(preset.baseTemplate); // applyGlobalTheme runs inside init
     this.pendingPreviewSubject.next(true);
+  }
+
+  /** Read the persisted active-preset id, if any. */
+  getSavedActivePresetId(): string | null {
+    try {
+      return localStorage.getItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -482,6 +512,11 @@ export class ThemeService {
       } else {
         localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
       }
+      if (this.activePresetId) {
+        localStorage.setItem(STORAGE_KEY_ACTIVE_PRESET_ID, this.activePresetId);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+      }
     } catch (e) {
       console.warn('[ThemeService] Could not persist pending preview.', e);
     }
@@ -494,6 +529,7 @@ export class ThemeService {
   discardPendingPreview(): void {
     if (!this.pendingPreviewSubject.value) return;
     this.customOverrides = this.getSavedCustomOverrides();
+    this.activePresetId = this.getSavedActivePresetId();
     const savedName = this.getSavedThemeName() || 'default';
     this.init(savedName);
     this.pendingPreviewSubject.next(false);
@@ -512,8 +548,10 @@ export class ThemeService {
   /** Clear only the custom overrides layer (leaves the active template intact). */
   clearCustomOverrides(): void {
     this.customOverrides = null;
+    this.activePresetId = null;
     try {
       localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
     } catch {
       /* ignore */
     }
@@ -527,6 +565,7 @@ export class ThemeService {
   cancelPreview(fallbackName = 'default'): void {
     const savedCustom = this.getSavedCustomOverrides();
     this.customOverrides = savedCustom;
+    this.activePresetId = this.getSavedActivePresetId();
     const savedName = this.getSavedThemeName() || fallbackName;
     this.init(savedName);
   }
@@ -539,10 +578,12 @@ export class ThemeService {
     try {
       localStorage.removeItem(STORAGE_KEY_ACTIVE_THEME);
       localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
     } catch {
       /* ignore */
     }
     this.customOverrides = null;
+    this.activePresetId = null;
     const defaultName = this.manifestCache?.defaultTheme || 'default';
     this.init(defaultName);
   }

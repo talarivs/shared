@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -60,6 +60,10 @@ export class SideNavbarComponent implements OnDestroy {
   /** Drives the toolbar "Save Theme" button visibility — true after the user
    * hits Apply & Preview in the Theme Options dialog and not yet committed. */
   hasPendingThemePreview = false;
+
+  /** Live ref to the Theme Options dialog so re-clicking the toolbar button
+   * while the dialog is already open is a no-op instead of stacking dialogs. */
+  private themeSelectorDialogRef: MatDialogRef<ThemeSelectorComponent> | null = null;
 
   toggleTheme(): void {
     this.themeService.toggleTheme();
@@ -225,11 +229,21 @@ export class SideNavbarComponent implements OnDestroy {
   }
 
   openThemeSelector(): void {
-    this.dialog.open(ThemeSelectorComponent, {
+    // Re-clicking the Theme Options button while the dialog is open used to
+    // stack a second instance on top of the first. Guard against that by
+    // tracking the live ref and bailing out if it's still open.
+    if (this.themeSelectorDialogRef) {
+      this.themeSelectorDialogRef.addPanelClass('dvm-theme-selector-pulse');
+      return;
+    }
+    this.themeSelectorDialogRef = this.dialog.open(ThemeSelectorComponent, {
       panelClass: 'dvm-theme-selector-panel',
       maxWidth: '92vw',
       autoFocus: false,
       restoreFocus: false,
+    });
+    this.themeSelectorDialogRef.afterClosed().subscribe(() => {
+      this.themeSelectorDialogRef = null;
     });
   }
 

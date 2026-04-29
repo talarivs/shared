@@ -162,7 +162,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   private sub?: Subscription;
 
   ngOnInit(): void {
-    this.activeId = this.themeService.currentThemeName;
+    // Highlight whichever preset is in effect: a custom preset (if one was
+    // applied) takes precedence over the underlying base template name. So
+    // applying "Custom 1" highlights the Custom 1 card, not its baseTemplate.
+    this.activeId =
+      this.themeService.activePresetId || this.themeService.currentThemeName;
     this.selectedId = this.activeId;
     this.customPresets = this.themeService.getCustomPresets();
 
@@ -301,7 +305,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const preset = this.customPresets.find((p) => p.id === this.selectedId);
     if (preset) {
       this.themeService.applyCustomPresetPreview(preset);
-      this.activeId = preset.baseTemplate;
+      this.activeId = preset.id;
       this.close();
       return;
     }
