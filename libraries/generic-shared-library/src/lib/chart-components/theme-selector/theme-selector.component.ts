@@ -19,6 +19,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { Subscription } from 'rxjs';
 
 import { ThemeService } from '../../shared-services/theme.service';
+import { LayoutPreset, LayoutService } from '../../shared-services/layout.service';
 import {
   CustomPreset,
   DeepPartial,
@@ -106,6 +107,7 @@ const CARD_STYLE_CHOICES: CardStyleChoice[] = [
 })
 export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy {
   private themeService = inject(ThemeService);
+  private layoutService = inject(LayoutService);
   private dialogRef = inject(MatDialogRef<ThemeSelectorComponent>);
 
   @ViewChild('previewPane') previewPane!: ElementRef<HTMLElement>;
@@ -136,6 +138,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * exceeding the localStorage quota when persisted. */
   bgImageWarning = '';
 
+  // ── Custom Layout Templates tab ──
+  layouts: LayoutPreset[] = [];
+  selectedLayoutId: string | null = null;
+  activeLayoutId: string | null = null;
+
   // ── Shared preview / tab tracking ──
   activeTabIndex = 0;
   previewPalette: string[] = [];
@@ -160,6 +167,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   private suppressNextCustomReset = false;
 
   private sub?: Subscription;
+  private layoutSub?: Subscription;
 
   ngOnInit(): void {
     // Highlight whichever preset is in effect: a custom preset (if one was
@@ -176,6 +184,19 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     } else {
       this.sub = this.themeService.loadManifest().subscribe((m) => {
         this.themes = m.themes;
+      });
+    }
+
+    // Layout tab: hydrate active id from the LayoutService and pre-select it
+    // so the matching card is highlighted when the user lands on the tab.
+    this.activeLayoutId = this.layoutService.getActiveLayoutId();
+    this.selectedLayoutId = this.activeLayoutId;
+    const cachedLayouts = this.layoutService.getManifest();
+    if (cachedLayouts) {
+      this.layouts = cachedLayouts.layouts;
+    } else {
+      this.layoutSub = this.layoutService.loadManifest().subscribe((m) => {
+        this.layouts = m.layouts;
       });
     }
   }
@@ -289,6 +310,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+    this.layoutSub?.unsubscribe();
   }
 
   // ── Templates tab actions ──
@@ -328,7 +350,42 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   resetAll(): void {
     this.themeService.resetToDefault();
+    // "Reset to Default" should also drop any active layout — otherwise the
+    // dashboard would still be reshaped after a theme reset, which feels
+    // inconsistent with "back to factory baseline".
+    this.layoutService.clearActiveLayout();
+    this.activeLayoutId = null;
+    this.selectedLayoutId = null;
     this.close();
+  }
+
+  // ── Custom Layout Templates tab actions ──
+
+  selectLayout(id: string): void {
+    this.selectedLayoutId = id;
+  }
+
+  applyLayoutPreview(): void {
+    if (!this.selectedLayoutId) return;
+    // Live-apply without persisting — the toolbar Save Theme button (driven
+    // by LayoutService.pendingLayout$) commits this when the user is happy.
+    this.layoutService.applyLayoutPreview(this.selectedLayoutId);
+    this.activeLayoutId = this.selectedLayoutId;
+    this.close();
+  }
+
+  /** Drop any active layout — dashboards revert to their own pageContent. */
+  clearLayout(): void {
+    this.layoutService.clearActiveLayout();
+    this.activeLayoutId = null;
+    this.selectedLayoutId = null;
+    this.close();
+  }
+
+  /** Template-side helper: turn a row count into a fixed-length array so
+   * `*ngFor` can render that many wireframe cells in the layout preview. */
+  countToArray(count: number): unknown[] {
+    return new Array(Math.max(0, count));
   }
 
   // ── Custom tab actions ──

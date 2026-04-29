@@ -561,3 +561,69 @@
 }
 
 .ts-spacer { flex: 1; }
+
+// ─── Custom Layout Templates tab ───
+.ts-layout-grid {
+  // Slightly wider cards than the theme grid so the wireframe row preview
+  // has space to read at a glance.
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.ts-layout-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px;
+  gap: 8px;
+}
+
+.ts-layout-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  // Tint derived from the foreground text color so the preview area reads
+  // as a soft inset against the card surface in BOTH light and dark themes
+  // (color-mix flips polarity automatically — dark ink on light, light ink
+  // on dark). Neutral rgba is the legacy-browser fallback.
+  background: rgba(127, 127, 127, 0.08);
+  background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 8%, transparent);
+  border: 1px solid color-mix(
+    in srgb,
+    var(--dvm-content-text, #0a0a0a) 14%,
+    transparent
+  );
+  min-height: 96px;
+}
+
+.ts-layout-row {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-height: 18px;
+}
+
+.ts-layout-cell {
+  flex: 1;
+  min-height: 18px;
+  border-radius: 3px;
+  // Same color-mix trick — cells render as a clearly visible wireframe block
+  // on both dark and light card surfaces without needing a theme attribute.
+  background: rgba(127, 127, 127, 0.32);
+  background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 30%, transparent);
+}
+
+.ts-layout-card.active .ts-layout-cell {
+  background: var(--dvm-btn-primary-bg, #043D63);
+  opacity: 1;
+}
+
+.ts-layout-card.selected:not(.active) .ts-layout-cell {
+  background: color-mix(
+    in srgb,
+    var(--dvm-btn-primary-bg, #043D63) 60%,
+    transparent
+  );
+}
