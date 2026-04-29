@@ -695,6 +695,10 @@ export class ThemeService {
     // Typography — optional global font family (Custom Theme tab)
     if (theme.fontFamily) set('--dvm-font-family', theme.fontFamily);
 
+    // Optional widget gap — consumed by DashboardComponent.gridStyle as
+    // `gap: var(--dvm-widget-gap, <jsonGap>px)` so this wins when set.
+    if (theme.widgetGap) set('--dvm-widget-gap', theme.widgetGap);
+
     // Layout — Sidebar
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);
     set('--dvm-sidebar-text', theme.layout.sidebar.text);
@@ -727,6 +731,8 @@ export class ThemeService {
     // Optional card corner radius (Custom Theme tab). Falls back to the
     // default 8px in styles.scss if unset.
     if (theme.card.borderRadius) set('--dvm-card-border-radius', theme.card.borderRadius);
+    // Optional card body horizontal padding ("Card padding" density choice).
+    if (theme.card.padding) set('--dvm-card-body-padding', theme.card.padding);
 
     // Table
     set('--dvm-table-header-bg', theme.table.headerBg);
@@ -788,6 +794,13 @@ export class ThemeService {
     set('--dvm-btn-secondary-bg', theme.button.secondaryBg);
     set('--dvm-btn-secondary-text', theme.button.secondaryText);
     set('--dvm-btn-disabled-bg', theme.button.disabledBg);
+    // Optional button corner radius — drives both the action-button radius
+    // (--dvm-btn-border-radius) and the filter-button radius
+    // (--dvm-filter-radius) so the chosen shape is consistent.
+    if (theme.button.borderRadius) {
+      set('--dvm-btn-border-radius', theme.button.borderRadius);
+      set('--dvm-filter-radius', theme.button.borderRadius);
+    }
 
     // Scrollbar
     set('--dvm-scrollbar-track-bg', theme.scrollbar.trackBg);

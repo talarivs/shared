@@ -88,6 +88,44 @@ const CARD_STYLE_CHOICES: CardStyleChoice[] = [
   },
 ];
 
+/** Button shape — drives --dvm-btn-border-radius + --dvm-filter-radius. */
+type ButtonShape = 'square' | 'rounded' | 'pill';
+
+interface ButtonShapeChoice {
+  label: string;
+  value: ButtonShape;
+  borderRadius: string;
+}
+
+const BUTTON_SHAPE_CHOICES: ButtonShapeChoice[] = [
+  { label: 'Square', value: 'square', borderRadius: '0px' },
+  { label: 'Rounded — Default', value: 'rounded', borderRadius: '8px' },
+  { label: 'Pill', value: 'pill', borderRadius: '999px' },
+];
+
+/**
+ * Generic spacing semantic — used for both widget gap and card padding.
+ * Each choice carries a concrete CSS length so the saved preset is
+ * round-trippable (we reverse-map the px back to the dropdown value).
+ */
+interface SpacingChoice {
+  label: string;
+  value: 'compact' | 'comfortable' | 'spacious';
+  px: string;
+}
+
+const WIDGET_SPACING_CHOICES: SpacingChoice[] = [
+  { label: 'Compact (8px)', value: 'compact', px: '8px' },
+  { label: 'Comfortable (16px) — Default', value: 'comfortable', px: '16px' },
+  { label: 'Spacious (24px)', value: 'spacious', px: '24px' },
+];
+
+const CARD_PADDING_CHOICES: SpacingChoice[] = [
+  { label: 'Compact (8px)', value: 'compact', px: '8px' },
+  { label: 'Comfortable (12px) — Default', value: 'comfortable', px: '12px' },
+  { label: 'Spacious (20px)', value: 'spacious', px: '20px' },
+];
+
 @Component({
   selector: 'app-theme-selector',
   standalone: true,
@@ -121,6 +159,9 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   fontChoices = FONT_CHOICES;
   radiusChoices = RADIUS_CHOICES;
   cardStyleChoices = CARD_STYLE_CHOICES;
+  buttonShapeChoices = BUTTON_SHAPE_CHOICES;
+  widgetSpacingChoices = WIDGET_SPACING_CHOICES;
+  cardPaddingChoices = CARD_PADDING_CHOICES;
   custom = {
     sidebarBg: '#1F4E79',
     toolbarBg: '#1F4E79',
@@ -132,6 +173,10 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     fontFamily: FONT_CHOICES[0].stack,
     cardBorderRadius: RADIUS_CHOICES[2].value, // 8px (default)
     cardStyle: 'elevated' as CardStyle,
+    buttonShape: 'rounded' as ButtonShape,
+    buttonColor: '#1F4E79',
+    widgetSpacing: 'comfortable' as SpacingChoice['value'],
+    cardPadding: 'comfortable' as SpacingChoice['value'],
   };
 
   /** Soft warning shown when an uploaded image is large enough to risk
@@ -262,6 +307,10 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       fontFamily: FONT_CHOICES[0].stack,
       cardBorderRadius: RADIUS_CHOICES[2].value,
       cardStyle: 'elevated',
+      buttonShape: 'rounded',
+      buttonColor: '#1F4E79',
+      widgetSpacing: 'comfortable',
+      cardPadding: 'comfortable',
     };
     this.bgImageWarning = '';
   }
@@ -293,6 +342,25 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       this.custom.contentBgImageDataUrl = '';
     }
     this.bgImageWarning = '';
+
+    // Reverse-map the saved button-radius / spacing tokens back to the
+    // semantic dropdown values so the Edit dialog reflects what the user
+    // originally picked. Falls back to the defaults if the saved value
+    // doesn't match any choice (e.g. preset migrated from an older shape).
+    const savedBtnRadius = o.button?.borderRadius as string | undefined;
+    const matchedBtnShape = BUTTON_SHAPE_CHOICES.find(
+      (c) => c.borderRadius === savedBtnRadius,
+    );
+    this.custom.buttonShape = matchedBtnShape ? matchedBtnShape.value : 'rounded';
+    this.custom.buttonColor = (o.button?.primaryBg as string) || '#1F4E79';
+
+    const savedWidgetGap = o.widgetGap as string | undefined;
+    const matchedGap = WIDGET_SPACING_CHOICES.find((c) => c.px === savedWidgetGap);
+    this.custom.widgetSpacing = matchedGap ? matchedGap.value : 'comfortable';
+
+    const savedCardPad = o.card?.padding as string | undefined;
+    const matchedPad = CARD_PADDING_CHOICES.find((c) => c.px === savedCardPad);
+    this.custom.cardPadding = matchedPad ? matchedPad.value : 'comfortable';
   }
 
   private nextCustomName(): string {
@@ -417,8 +485,23 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const style =
       CARD_STYLE_CHOICES.find((c) => c.value === this.custom.cardStyle) ||
       CARD_STYLE_CHOICES[1]; // elevated default
+    const btnShape =
+      BUTTON_SHAPE_CHOICES.find((c) => c.value === this.custom.buttonShape) ||
+      BUTTON_SHAPE_CHOICES[1];
+    const widgetGap =
+      WIDGET_SPACING_CHOICES.find((c) => c.value === this.custom.widgetSpacing) ||
+      WIDGET_SPACING_CHOICES[1];
+    const cardPad =
+      CARD_PADDING_CHOICES.find((c) => c.value === this.custom.cardPadding) ||
+      CARD_PADDING_CHOICES[1];
+    // Hover bg auto-darkens the chosen primary so users get a visible hover
+    // state without exposing yet another picker. Text auto-derived for
+    // contrast on the chosen primary.
+    const btnHover = ThemeSelectorComponent.darkenHex(this.custom.buttonColor);
+    const btnText = ThemeSelectorComponent.contrastingText(this.custom.buttonColor);
     return {
       fontFamily: this.custom.fontFamily,
+      widgetGap: widgetGap.px,
       layout: {
         sidebar: { bg: this.custom.sidebarBg, text },
         toolbar: { bg: this.custom.toolbarBg, text },
@@ -441,8 +524,32 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         borderRadius: this.custom.cardBorderRadius,
         shadow: style.shadow,
         borderColor: style.borderColor,
+        padding: cardPad.px,
+      },
+      button: {
+        primaryBg: this.custom.buttonColor,
+        primaryText: btnText,
+        primaryHoverBg: btnHover,
+        borderRadius: btnShape.borderRadius,
       },
     };
+  }
+
+  /**
+   * Darken a hex color by the given fraction (0–1). Used to auto-derive a
+   * button-hover bg from the user's chosen primary so they don't have to pick
+   * one explicitly. Returns the input unchanged for non-hex strings (e.g.
+   * named CSS colors, rgba(...)) so we never silently corrupt valid input.
+   */
+  private static darkenHex(hex: string, amount = 0.12): string {
+    const m = (hex || '').replace('#', '').slice(0, 6);
+    if (m.length !== 6 || !/^[0-9a-f]{6}$/i.test(m)) return hex;
+    const f = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+    const r = f(parseInt(m.slice(0, 2), 16) * (1 - amount));
+    const g = f(parseInt(m.slice(2, 4), 16) * (1 - amount));
+    const b = f(parseInt(m.slice(4, 6), 16) * (1 - amount));
+    const toHex = (n: number) => n.toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   }
 
   applyCustomPreview(): void {
