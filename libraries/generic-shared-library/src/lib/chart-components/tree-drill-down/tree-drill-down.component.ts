@@ -7,8 +7,11 @@ import { CommonModule } from '@angular/common';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-tree-drill-down',
@@ -18,6 +21,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
     MatTooltipModule,
     DataErrorComponent,
     MatProgressSpinnerModule,
+    CapitalCasePipe,
   ],
   templateUrl: './tree-drill-down.component.html',
   styleUrl: './tree-drill-down.component.scss',
@@ -51,7 +55,12 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private filterState: GlobalFilterService,
     private chartFilterHandler: ChartFilterHandlerService,
+    private responsiveLayoutService: ResponsiveLayoutService,
   ) {}
+
+  get resolvedHeight(): string {
+    return this.data?.height || this.responsiveLayoutService.getDefaultWidgetHeight();
+  }
 
   ngAfterViewInit() {
     // Initial load

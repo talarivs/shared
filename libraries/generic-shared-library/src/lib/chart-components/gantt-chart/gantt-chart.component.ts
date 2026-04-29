@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildTooltipConfig } from '../../utils/chart.utils';
 import { getDefaultColor, getContrastingTextColor } from '../../utils/color.utils';
 
@@ -45,10 +46,12 @@ interface LegendItem {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-gantt-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './gantt-chart.component.html',
   styleUrls: ['./gantt-chart.component.scss'],
 })
@@ -72,7 +75,10 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastSource?: unknown;
   private allTasks: TaskItem[] = [];
   private visibleTasks: TaskItem[] = [];
   private currentMode: TimelineMode = 'monthly';
@@ -95,11 +101,21 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       this.refreshResponsiveLayout();
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (this.lastSource === undefined || !this.myChart || !this.chartHost?.nativeElement) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(this.chartHost.nativeElement, 'dvm');
+      this.renderChart(this.lastSource);
+    });
   }
 
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.myChart?.dispose();
   }
 
@@ -110,7 +126,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
 
   protected loadAndRenderChart(filters?: any): void {
     if (!this.myChart) {
-      this.myChart = echarts.init(this.chartHost.nativeElement);
+      this.myChart = echarts.init(this.chartHost.nativeElement, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -135,6 +151,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(source: unknown): void {
+    this.lastSource = source;
     const tasks = this.normalizeTasks(this.extractRows(source));
     if (!tasks.length) {
       this.showError('No roadmap items available for the gantt chart.');
@@ -361,6 +378,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const left = this.resolveLeft(tasks);
     const showProgressLabel = this.data?.chartConfig?.showProgressLabel !== false;
     const useProgressTrack = this.data?.chartConfig?.showProgressTrack !== false;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const tooltipConfig = buildTooltipConfig(this.data?.chartConfig?.tooltip);
     const taskLabelFontSize = this.resolveTaskLabelFontSize();
     const axisPosition = String(this.data?.chartConfig?.axisPosition || 'top').toLowerCase() === 'bottom'
@@ -382,6 +400,12 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         ...tooltipConfig,
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
       },
       xAxis: this.buildTimelineAxes(mode, domain, axisPosition, responsiveUpperMode),
       yAxis: {
@@ -392,7 +416,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         axisTick: { show: false },
         axisLabel: {
           width: left - 24,
-          color: '#0f172a',
+          color: theme.chart?.textColor || '#0f172a',
           fontWeight: 500,
           fontSize: taskLabelFontSize,
           lineHeight: Math.round(taskLabelFontSize * 1.25),
@@ -583,6 +607,11 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const compactLabel = !emphasizeLabels || chartWidth < 640;
     const labelFontSize = this.resolveTimelineLabelFontSize(emphasizeLabels);
     const splitNumber = this.resolveTimelineSplitNumber(mode, emphasizeLabels, chartWidth);
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
+    const axisLineColor = theme.chart?.axisLineColor || '#cbd5e1';
+    const emphasizedLabelColor = theme.chart?.textColor || '#0f172a';
+    const mutedLabelColor = theme.chart?.axisLabelColor || '#475569';
+    const splitLineColor = theme.chart?.splitLineColor || '#e2e8f0';
     return {
       type: 'time',
       min: domain.min,
@@ -591,14 +620,14 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       splitNumber,
       position,
       offset,
-      axisLine: { lineStyle: { color: '#cbd5e1' } },
+      axisLine: { lineStyle: { color: axisLineColor } },
       axisTick: {
         show: true,
         length: emphasizeLabels ? 8 : 5,
-        lineStyle: { color: '#cbd5e1' },
+        lineStyle: { color: axisLineColor },
       },
       axisLabel: {
-        color: emphasizeLabels ? '#0f172a' : '#475569',
+        color: emphasizeLabels ? emphasizedLabelColor : mutedLabelColor,
         hideOverlap: true,
         margin: emphasizeLabels ? 10 : 12,
         fontWeight: emphasizeLabels ? 600 : 500,
@@ -607,7 +636,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         padding: [0, 4, 0, 4],
         formatter: (value: number) => this.tick(value, mode, compactLabel),
       },
-      splitLine: showSplitLine ? { show: true, lineStyle: { color: '#e2e8f0' } } : { show: false },
+      splitLine: showSplitLine ? { show: true, lineStyle: { color: splitLineColor } } : { show: false },
     };
   }
 

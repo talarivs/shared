@@ -12,6 +12,7 @@ import {
 import * as echarts from 'echarts';
 import { Subject, Subscription, switchMap, takeUntil, of } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
@@ -29,15 +30,18 @@ import {
   ColorConfig,
 } from '../../utils/color.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-tree-map-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './treemap-chart.component.html',
   styleUrl: './treemap-chart.component.scss',
 })
 export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
   @Input() data!: any;
   @Input() set widgetId(val: string) {
@@ -57,6 +61,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   protected _widgetId!: string;
   protected myChart!: echarts.ECharts;
   protected filterSub!: Subscription;
+  private themeSub?: Subscription;
+  private lastTreeData?: any;
   protected originalTreemapData: any;
   protected selectedCustomer: string | null = null;
   protected selectedCustomers: string[] = [];
@@ -129,6 +135,17 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastTreeData || !this.myChart) return;
+      const chartDom = document.getElementById(this.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastTreeData);
+    });
   }
 
   private handleResponse(res: any): void {
@@ -147,6 +164,9 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     } else {
       this.hasError = false;
       this.renderChart(treeData);
+      // Legend visibility changes can shrink chart container after render.
+      // Force ECharts to resize to the final container box to avoid overflow.
+      setTimeout(() => this.myChart?.resize(), 0);
     }
 
     this.myChart.hideLoading();
@@ -191,7 +211,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -205,6 +225,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(treeData: any): void {
+    if (treeData) this.lastTreeData = treeData;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     // Add parent label logic
     treeData.forEach((parent: any) => {
       const maxChild = parent.children?.reduce((a: any, b: any) => (a.value > b.value ? a : b), {});
@@ -213,7 +235,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       }
     });
 
-    const colors = [
+    const colors = theme.chart?.palette || [
       '#5470c6',
       '#91cc75',
       '#fac858',
@@ -281,6 +303,12 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const treemapFormatter = buildTreemapTooltipFormatter(tooltipCfg);
@@ -337,7 +365,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
             },
           },
           itemStyle: {
-            borderColor: '#fff',
+            borderColor: theme.card?.bg || '#fff',
           },
           top: 0,
           bottom: 0,
@@ -348,6 +376,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     };
 
     this.myChart.setOption(option);
+    this.myChart.resize();
     setTimeout(() => this.myChart.hideLoading(), 800);
 
     if (this.data?.filterKey) {
@@ -676,6 +705,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();

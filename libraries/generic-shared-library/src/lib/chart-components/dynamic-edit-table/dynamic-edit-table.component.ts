@@ -18,6 +18,7 @@ import {
   getFrozenBodyRowTop as _getFrozenBodyRowTop,
   getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from '../../utils/table-freeze.utils';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-dynamic-edit-table',
@@ -563,6 +564,28 @@ handleAction(action: any): void {
       showActions: false,
       isError: true
     });
+  }
+
+  /**
+   * Format a header label per UI Standards (Point 4).
+   * @param col - raw column name from table.columns
+   */
+  formatHeaderLabel(col: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(col, mode);
+  }
+
+  /**
+   * Configurable column partition lines (UI Standards Point 5).
+   *   data.showColumnDividers = true        → show on ALL columns
+   *   data.dividerColumns = ['col1']        → show only after specified columns
+   */
+  showDivider(column: string): boolean {
+    const selective = this.data?.dividerColumns;
+    if (Array.isArray(selective) && selective.length > 0) {
+      return selective.includes(column);
+    }
+    return this.data?.showColumnDividers === true;
   }
 
   ngOnDestroy(): void {

@@ -1,8 +1,8 @@
 .toggle-button-group {
-  --toggle-border: #d1d5db;
-  --toggle-bg: #ffffff;
-  --toggle-text: #374151;
-  --toggle-active: #b4061b;
+  --toggle-border: var(--dvm-filter-border-color, #d1d5db);
+  --toggle-bg: var(--dvm-filter-bg, #ffffff);
+  --toggle-text: var(--dvm-filter-text, #374151);
+  --toggle-active: var(--dvm-btn-primary-bg, #b4061b);
 
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

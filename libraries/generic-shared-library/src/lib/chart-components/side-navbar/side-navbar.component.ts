@@ -1,21 +1,28 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ViewChild } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
-import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
-import { filter } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeSelectorComponent } from '../theme-selector/theme-selector.component';
+import { ThemeService } from '../../shared-services/theme.service';
 
 @Component({
   selector: 'app-side-navbar',
   imports: [
     CommonModule,
+    MatButtonModule,
+    MatDialogModule,
     MatIconModule,
     MatSidenavModule,
     MatToolbarModule,
@@ -26,45 +33,81 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
   templateUrl: './side-navbar.component.html',
   styleUrl: './side-navbar.component.scss',
 })
-export class SideNavbarComponent {
+export class SideNavbarComponent implements OnDestroy {
   isExpanded = true;
   showSubmenu: boolean = false;
   isShowing = false;
   showSubSubMenu: boolean = false;
   isCollapsed = true;
+  isMobileLayout = false;
+  isMobileDrawerOpen = false;
   username!: string;
   logo!: string;
   companyText = environment.COMPANY_LOGO_TEXT;
-  secondaryColor!: string;
-  secondaryColor2!: string;
   secondaryLogo!: string;
-  toolbarBackgroundImage!: string;
-  sidenavBackgroundImage!: string;
+  clientLogo: string = '';
+  clientIcon: string = '';
+  clientText: string = '';
+  hasClientLogo: boolean = false;
   useAltSidenav: boolean = false;
 
-  ngOnInit_initLogosAndColors(): void {
-    // If USE_ALT_SIDENAV is true, use alt logos and red color; else use default logos and default color
+  // Light/Dark theme toggle
+  private themeService = inject(ThemeService);
+  private themeSub?: Subscription;
+  private pendingPreviewSub?: Subscription;
+  isDarkTheme = false;
+
+  /** Drives the toolbar "Save Theme" button visibility — true after the user
+   * hits Apply & Preview in the Theme Options dialog and not yet committed. */
+  hasPendingThemePreview = false;
+
+  /** Live ref to the Theme Options dialog so re-clicking the toolbar button
+   * while the dialog is already open is a no-op instead of stacking dialogs. */
+  private themeSelectorDialogRef: MatDialogRef<ThemeSelectorComponent> | null = null;
+
+  toggleTheme(): void {
+    this.themeService.toggleTheme();
+  }
+
+  /** Persist the previewed theme + customs from the toolbar Save button. */
+  saveThemePreview(): void {
+    this.themeService.commitPendingPreview();
+  }
+
+  ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
+    this.pendingPreviewSub?.unsubscribe();
+  }
+
+  /**
+   * Select logos based on environment flags.
+   * Use Case 1: CLIENT_LOGO_SRC empty → show default SIM Advisory branding (logo + company text).
+   * Use Case 2: CLIENT_LOGO_SRC provided → show client logo alone.
+   * Colors (toolbar/sidebar bg + text) are controlled by ThemeService via CSS variables.
+   */
+  private initLogos(): void {
     const env = environment as any;
     const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
     this.useAltSidenav = useAlt;
 
-    console.log('USE_ALT_SIDENAV:', env.USE_ALT_SIDENAV, 'useAlt:', useAlt);
+    const clientSrc = (env.CLIENT_LOGO_SRC || '').trim();
+    const clientIcon = (env.CLIENT_LOGO_ICON || '').trim();
+    const clientText = (env.CLIENT_LOGO_TEXT || '').trim();
+    this.clientLogo = clientSrc;
+    this.clientIcon = clientIcon;
+    this.clientText = clientText;
+    this.hasClientLogo = !!clientSrc || !!clientIcon;
 
     if (useAlt) {
       this.logo = env.ALT_COMPANY_LOGO_SRC;
       this.secondaryLogo = env.ALT_SECONDARY_LOGO_SRC;
-      // use requested red gradient
-      this.toolbarBackgroundImage = 'linear-gradient(to right, rgb(216, 45, 45), #8b0000)';
-      this.sidenavBackgroundImage = this.toolbarBackgroundImage;
-      this.secondaryColor = '#ff0000'; // keep a color fallback
-      this.secondaryColor2 = '#ff0000';
     } else {
-      this.logo = environment.COMPANY_LOGO_SRC;
-      this.secondaryLogo = environment.SECONDARY_LOGO_SRC;
-      this.secondaryColor = environment.SECONDARY_COLOR ;
-      this.secondaryColor2 = env.SECONDARY_COLOR_2 || this.secondaryColor;
-      this.toolbarBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor + ', ' + this.secondaryColor + ')';
-      this.sidenavBackgroundImage = 'linear-gradient(to right, ' + this.secondaryColor2 + ', ' + this.secondaryColor2 + ')';
+      // Prefer DEFAULT_COMPANY_LOGO (local SVG) over COMPANY_LOGO_SRC (remote PNG) when set.
+      const defaultLogo = (env.DEFAULT_COMPANY_LOGO || '').trim();
+      this.logo = defaultLogo || environment.COMPANY_LOGO_SRC;
+      // Prefer DEFAULT_MAKE_INDIA_LOGO (local SVG) over SECONDARY_LOGO_SRC (remote PNG) when set.
+      const defaultMakeIndia = (env.DEFAULT_MAKE_INDIA_LOGO || '').trim();
+      this.secondaryLogo = defaultMakeIndia || environment.SECONDARY_LOGO_SRC;
     }
   }
 
@@ -82,18 +125,36 @@ export class SideNavbarComponent {
     private http: HttpClient,
     private keycloakService: KeycloakService,
     private router: Router,
-    private responsiveLayoutService: ResponsiveLayoutService
+    private responsiveLayoutService: ResponsiveLayoutService,
+    private breakpointObserver: BreakpointObserver,
+    private dialog: MatDialog,
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event: any) => {
         this.isChatRoute = event.urlAfterRedirects.includes('/chat');
+        if (this.isMobileLayout) {
+          this.isMobileDrawerOpen = false;
+        }
       });
   }
 
 
   async ngOnInit(): Promise<void> {
-    this.ngOnInit_initLogosAndColors();
+    this.breakpointObserver.observe(['(max-width: 991.98px)']).subscribe((state) => {
+      this.isMobileLayout = state.matches;
+      this.isMobileDrawerOpen = false;
+    });
+
+    this.initLogos();
+    // Track active theme so the toolbar toggle icon reflects light/dark state.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      this.isDarkTheme = this.themeService.currentThemeName === 'dark';
+    });
+    // Show/hide the toolbar "Save Theme" button based on pending preview state.
+    this.pendingPreviewSub = this.themeService.pendingPreview$.subscribe(
+      (pending) => (this.hasPendingThemePreview = pending),
+    );
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();
@@ -116,9 +177,31 @@ export class SideNavbarComponent {
   }
 
   toggleSidebar() {
+    if (this.isMobileLayout) {
+      this.isMobileDrawerOpen = !this.isMobileDrawerOpen;
+      return;
+    }
     this.isCollapsed = !this.isCollapsed;
-    // Trigger reflow after sidebar CSS transition completes (300ms)
-    setTimeout(() => this.responsiveLayoutService.triggerReflow(), 350);
+    this.scheduleDesktopReflow();
+  }
+
+  /**
+   * Heavy dashboards (like all-charts) may instantiate/defer widgets around the
+   * sidebar transition window. Fire staged reflows so late-mounted widgets also
+   * recalculate dimensions after expand/collapse.
+   */
+  private scheduleDesktopReflow(): void {
+    // Immediate pass
+    this.responsiveLayoutService.triggerReflow();
+
+    // During transition
+    setTimeout(() => this.responsiveLayoutService.triggerReflow(), 180);
+
+    // After transition end
+    setTimeout(() => {
+      this.responsiveLayoutService.triggerReflow();
+      window.dispatchEvent(new Event('resize'));
+    }, 360);
   }
 
   mouseenter() {
@@ -143,6 +226,25 @@ export class SideNavbarComponent {
 
   showNotifications() {
     alert('Notifications clicked!');
+  }
+
+  openThemeSelector(): void {
+    // Re-clicking the Theme Options button while the dialog is open used to
+    // stack a second instance on top of the first. Guard against that by
+    // tracking the live ref and bailing out if it's still open.
+    if (this.themeSelectorDialogRef) {
+      this.themeSelectorDialogRef.addPanelClass('dvm-theme-selector-pulse');
+      return;
+    }
+    this.themeSelectorDialogRef = this.dialog.open(ThemeSelectorComponent, {
+      panelClass: 'dvm-theme-selector-panel',
+      maxWidth: '92vw',
+      autoFocus: false,
+      restoreFocus: false,
+    });
+    this.themeSelectorDialogRef.afterClosed().subscribe(() => {
+      this.themeSelectorDialogRef = null;
+    });
   }
 
   toggleSubmenu(menuName: string, event?: Event): void {

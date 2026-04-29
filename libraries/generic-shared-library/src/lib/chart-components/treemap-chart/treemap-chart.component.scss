@@ -1,8 +1,11 @@
 
+
+
 .legend-wrapper {
   display: flex; 
   align-items: center; 
-  padding: 0 15px 0px 15px;
+  padding: 0 15px;
+  min-height: 2.25rem;
 }
 
 // The scrollable container for the legend items
@@ -23,16 +26,16 @@
 // Styling for the new arrow buttons
 .scroll-arrow {
   flex-shrink: 0;
-  border: 1px solid #d1d1d1;
- 
+  border: 1px solid var(--dvm-legend-border-color, #d1d1d1);
+
   cursor: pointer;
   font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: bold;
-  color: #333;
+  color: var(--dvm-legend-text-color, #333);
   transition: background-color 0.2s;
 
   &:hover {
-    background-color: #e0e0e0;
+    background-color: var(--dvm-legend-hover-bg, #e0e0e0);
   }
 
 }
@@ -64,10 +67,25 @@
 
 .legend-label {
   font-size: calc(12px * var(--dvm-font-scale, 1));
-  color: #333;
-  white-space: nowrap; 
+  color: var(--dvm-legend-text-color, #333);
+  white-space: nowrap;
 }
 
 .hidden {
   display: none;
+}
+
+.treemap-chart-shell {
+  height: var(--treemap-target-height, 36vh);
+  overflow: hidden;
+}
+
+.treemap-chart-shell.with-legend {
+  height: calc(var(--treemap-target-height, 36vh) - 2.25rem);
+}
+
+.treemap-chart {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }

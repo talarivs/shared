@@ -5,12 +5,15 @@ import { ConfigService } from '../../shared-services/config.service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { formatTooltipValue, getTooltipLabel, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { matchValue, MatchMode } from '../../utils/filter.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-bubble-chart',
-  imports: [],
+  imports: [CapitalCasePipe],
   standalone: true,
   templateUrl: './bubble-chart.component.html',
   styleUrl: './bubble-chart.component.scss',
@@ -24,7 +27,10 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   private configService = inject(ConfigService);
   private chartFilterHandler = inject(ChartFilterHandlerService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: { points: any[] };
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -42,6 +48,18 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init is required because ECharts' registered 'dvm' theme
+    // updates do NOT propagate to already-initialized chart instances.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -49,7 +67,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -70,6 +88,8 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { points: any[] }): void {
+    if (chartData) this.lastChartData = chartData;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allPointNames = (chartData?.points || []).map((p: any) => p[3] || '').filter(Boolean);
 
     const xAxisOption: any = { scale: true, min: 0 };
@@ -85,6 +105,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           if (tooltipCfg?.fields?.length) {
@@ -118,8 +144,12 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
         {
           type: 'scatter',
           data: chartData?.points,
-          symbolSize: function (data: any[]) {
-            return Math.sqrt(data[2]) / 100;
+          symbolSize: (data: any[]) => {
+            const pointCount = chartData?.points?.length || 0;
+            const raw = Math.sqrt(data[2]) / 100;
+            // Single bubble: ensure a visible minimum size for better readability
+            if (pointCount === 1) return Math.max(raw, 50);
+            return Math.max(raw, 8);
           },
           emphasis: {
             focus: 'series',
@@ -129,7 +159,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
               position: 'top',
             },
           },
-          itemStyle: { color: '#5470C6' },
+          itemStyle: { color: theme.chart?.palette?.[0] || '#5470C6' },
         },
       ],
     };
@@ -224,6 +254,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeChart);
     this.myChart?.dispose();
   }

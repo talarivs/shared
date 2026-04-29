@@ -33,6 +33,7 @@ import {
   getFrozenBodyRowTop as _getFrozenBodyRowTop,
   getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from './../../utils/table-freeze.utils';
+import { formatDisplayText } from './../../utils/text-case.utils';
 
 @Component({
   selector: 'generic-table',
@@ -226,8 +227,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    // Per UI Standards (Point 4): headers in Capital Case unless overridden via data.textCase
+    const headerCase = (this.data?.textCase || 'capital') as any;
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
+      this.data?.headerColumns?.map((col: any) => [
+        col.key,
+        formatDisplayText(col.label || col.key, headerCase),
+      ]) || [],
     );
 
     this.initColumnWidths();
@@ -970,8 +976,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    // Per UI Standards (Point 4): headers in Capital Case unless overridden via data.textCase
+    const headerCase = (this.data?.textCase || 'capital') as any;
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
+      this.data?.headerColumns?.map((col: any) => [
+        col.key,
+        formatDisplayText(col.label || col.key, headerCase),
+      ]) || [],
     );
 
     this.initColumnWidths();
@@ -1197,6 +1208,35 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     this.pageIndex = 0;
     this.setPagedData();
     // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
+  }
+
+  /**
+   * Format a header label for display per UI Standards (Point 4).
+   * Used by grouped headers in the template.
+   */
+  formatHeaderLabel(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(value, mode);
+  }
+
+  /**
+   * Determine if a vertical partition line should be shown between this column
+   * and the next one. Per UI Standards (Point 5):
+   *
+   *   data.showColumnDividers = true                    → show on ALL columns
+   *   data.showColumnDividers = false (default)         → no dividers
+   *   data.dividerColumns = ['col1', 'col3']            → show only after these columns
+   *
+   * If both are provided, `dividerColumns` wins (selective mode).
+   *
+   * @param column - current column key being rendered
+   */
+  showDivider(column: string): boolean {
+    const selective = this.data?.dividerColumns;
+    if (Array.isArray(selective) && selective.length > 0) {
+      return selective.includes(column);
+    }
+    return this.data?.showColumnDividers === true;
   }
 
   ngOnDestroy(): void {

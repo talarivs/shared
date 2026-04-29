@@ -15,13 +15,17 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { CommonModule } from '@angular/common';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
+import { getContrastingTextColor } from '../../utils/color.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-stacked-horizontal-bar-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './stacked-horizontal-bar-chart.component.html',
   styleUrls: ['./stacked-horizontal-bar-chart.component.scss']
 })
@@ -45,7 +49,10 @@ export class StackedHorizontalBarChartComponent
 
   chartInstance!: echarts.ECharts;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
   protected unSubscribe$: Subject<void> = new Subject();
   // Scroll / slice support
   protected allCategories: string[] = [];
@@ -73,13 +80,25 @@ export class StackedHorizontalBarChartComponent
   ) {}
 
   ngAfterViewInit(): void {
-    this.chartInstance = echarts.init(this.chartContainer.nativeElement);
+    this.chartInstance = echarts.init(this.chartContainer.nativeElement, 'dvm');
     if (this.chartData) {
       this.initChart(this.chartData);
     }
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.syncVisibleHeightFromContainer();
       this.chartInstance?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.chartInstance) return;
+      const el = this.chartContainer?.nativeElement;
+      if (!el) return;
+      this.chartInstance.dispose();
+      this.chartInstance = echarts.init(el, 'dvm');
+      this.initChart(this.lastChartData);
     });
 
     // Listen to global filter changes and load data
@@ -156,27 +175,22 @@ export class StackedHorizontalBarChartComponent
   }
 
   protected resolveWidgetHeight(): void {
-    const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
-    if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
-      let parsed = NaN;
-      if (typeof widgetHeightRaw === 'number') parsed = widgetHeightRaw;
-      else if (typeof widgetHeightRaw === 'string') {
-        const m = widgetHeightRaw.match(/^(\d+)(px)?$/);
-        if (m) parsed = Number(m[1]);
-      }
-      if (!isNaN(parsed) && parsed > 0) {
-        this.visibleHeight = parsed;
-      }
+    const resolvedHeightPx = this.responsiveLayoutService.resolveHeightToPixels(this._data || this.data);
+    if (resolvedHeightPx && resolvedHeightPx > 0) {
+      this.visibleHeight = resolvedHeightPx;
     }
+    this.syncVisibleHeightFromContainer();
   }
 
   getContainerHeight(): string {
-    const widgetHeightRaw = (this._data && this._data.height) || (this.data && this.data.height);
-    if (widgetHeightRaw !== undefined && widgetHeightRaw !== null) {
-      if (typeof widgetHeightRaw === 'string') return widgetHeightRaw;
-      if (typeof widgetHeightRaw === 'number') return `${widgetHeightRaw}px`;
+    return this.responsiveLayoutService.resolveWidgetHeight(this._data || this.data);
+  }
+
+  protected syncVisibleHeightFromContainer(): void {
+    const containerHeight = this.chartContainer?.nativeElement?.clientHeight;
+    if (containerHeight && containerHeight > 0) {
+      this.visibleHeight = containerHeight;
     }
-    return `${this.visibleHeight}px`;
   }
 
   /**
@@ -197,6 +211,7 @@ export class StackedHorizontalBarChartComponent
   initChart(data: any): void {
 
     if (!data) return;
+    this.lastChartData = data;
     let barArray: any[] | undefined;
     try {
       const dk = this._data?.dataKey || this.data?.dataKey;
@@ -304,7 +319,12 @@ export class StackedHorizontalBarChartComponent
       this.resolveWidgetHeight();
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch (e) {}
+      try {
+        if (this.chartContainer && this.chartContainer.nativeElement) {
+          this.chartContainer.nativeElement.style.height = this.getContainerHeight();
+          this.syncVisibleHeightFromContainer();
+        }
+      } catch (e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
       return;
     }
@@ -328,7 +348,12 @@ export class StackedHorizontalBarChartComponent
       const nonCumminsColor = s1?.itemStyle?.color || s1?.color || (widgetChartConfig.barColors && widgetChartConfig.barColors[1]) || '';
       this.allSeriesData = { cumminsValues, nonCumminsValues, cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor };
       this.updateVisibleData();
-      try { if (this.chartContainer && this.chartContainer.nativeElement) this.chartContainer.nativeElement.style.height = this.getContainerHeight(); } catch (e) {}
+      try {
+        if (this.chartContainer && this.chartContainer.nativeElement) {
+          this.chartContainer.nativeElement.style.height = this.getContainerHeight();
+          this.syncVisibleHeightFromContainer();
+        }
+      } catch (e) {}
       if (this.chartInstance) this.renderChartWithVisibleData(cumminsLabel, nonCumminsLabel, cumminsColor, nonCumminsColor);
     } else {
       this.chartInstance.setOption({});
@@ -339,6 +364,7 @@ export class StackedHorizontalBarChartComponent
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     if (this.chartInstance) {
       this.chartInstance.dispose();
     }
@@ -364,6 +390,7 @@ export class StackedHorizontalBarChartComponent
   }
 
   protected renderChartWithVisibleData(cumminsLabel: string, nonCumminsLabel: string, cumminsColor: string, nonCumminsColor: string): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const displayCategories = (this.visibleCategories || []).slice();
     const series0 = (this.visibleSeries[0]?.data || []).slice();
     const series1 = (this.visibleSeries[1]?.data || []).slice();
@@ -389,7 +416,16 @@ export class StackedHorizontalBarChartComponent
 
     const option = {
       grid: gridConfig,
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
+      },
       legend: { data: [cumminsLabel, nonCumminsLabel] },
       xAxis: {
         type: 'value',
@@ -416,6 +452,7 @@ export class StackedHorizontalBarChartComponent
           label: {
             show: true,
             position: 'inside',
+            color: getContrastingTextColor(cumminsColor),
             formatter: (params: any) => {
               const idx = params.dataIndex;
               const a = Number(series0Reversed[idx] || 0);
@@ -436,6 +473,7 @@ export class StackedHorizontalBarChartComponent
           label: {
             show: true,
             position: 'inside',
+            color: getContrastingTextColor(nonCumminsColor),
             formatter: (params: any) => {
               const idx = params.dataIndex;
               const a = Number(series0Reversed[idx] || 0);
@@ -461,6 +499,7 @@ export class StackedHorizontalBarChartComponent
           label: {
             show: true,
             position: 'right',
+            color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#0A0A0A',
             formatter: (params: any) => {
               const v = Number(params?.value || 0);
               return v < (labelMinTotal || 0) ? '' : this.formatLabelValue(v);

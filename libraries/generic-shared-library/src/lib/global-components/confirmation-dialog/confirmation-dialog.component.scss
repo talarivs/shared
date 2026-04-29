@@ -11,15 +11,15 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background: #f5f7fa;
-  border-bottom: 1px solid #e0e0e0;
+  background: var(--dvm-dialog-header-bg, #f5f7fa);
+  border-bottom: 1px solid var(--dvm-dialog-border-color, #e0e0e0);
 }
 
 .dialog-header h4 {
   margin: 0;
   font-size: calc(20px * var(--dvm-font-scale, 1));
   font-weight: 600;
-  color: #222;
+  color: var(--dvm-dialog-header-text, #222);
 }
 
 ::ng-deep .mat-mdc-icon-button.close-button {
@@ -44,7 +44,7 @@
   font-size: calc(15px * var(--dvm-font-scale, 1));
   font-weight: 400;
   line-height: 1.6;
-  color: #444;
+  color: var(--dvm-dialog-body-text, #444);
 }
 
 /* Actions */
@@ -64,10 +64,10 @@
 }
 
 .confirm-button{
-  background-color: #060606;
-  color: #fff;
+  background-color: var(--dvm-dialog-confirm-btn-bg, #060606);
+  color: var(--dvm-dialog-confirm-btn-text, #fff);
 }
 
 .cancel-button{
-  color: #080808;
+  color: var(--dvm-dialog-cancel-btn-text, #080808);
 }

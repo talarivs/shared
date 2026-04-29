@@ -7,7 +7,8 @@ import {
   ElementRef,
   ViewChild,
   AfterViewInit,
-  OnDestroy
+  OnDestroy,
+  inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
@@ -16,7 +17,10 @@ import * as echarts from 'echarts';
 import { ConfigService} from '@shared-lib/shared-services/config.service';
 import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
+import { ThemeService } from '@shared-lib/shared-services/theme.service';
+import { ResponsiveLayoutService } from '@shared-lib/shared-services/responsive-layout.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 export interface StackedBarSeries {
   name: string;
@@ -27,7 +31,7 @@ export interface StackedBarSeries {
 @Component({
   selector: 'app-stacked-100-bar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe],
   templateUrl: './stacked-barchart-hundred-percentage.component.html',
   styleUrls: ['./stacked-barchart-hundred-percentage.component.scss']
 })
@@ -57,12 +61,16 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
   readonly Math = Math;
 
   protected filterSub?: Subscription;
+  protected reflowSub?: Subscription;
   protected unSubscribe$ = new Subject<void>();
   protected selectedSeriesName: string | null = null;
   protected selectedCategory: string | null = null;
 
   protected chart!: echarts.ECharts;
   private resizeObserver!: ResizeObserver;
+  private themeService = inject(ThemeService);
+  private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeSub?: Subscription;
   protected lastRawBar: any[] = [];
   protected exclusiveLegendName: string | null = null;
 
@@ -76,6 +84,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
     console.log('Stacked100Bar: ngAfterViewInit, chartContainer element:', this.chartContainer.nativeElement);
     
     this.resizeObserver = new ResizeObserver(() => {
+      this.syncVisibleHeightFromContainer();
       this.chart?.resize();
     });
 
@@ -84,18 +93,21 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       setTimeout(() => this.initializeChart(), 100);
       return;
     }
-    // determine initial visible height from config
-    const heightStr = this.data?.height || this.visibleHeight + 'px';
-    this.visibleHeight = parseInt(heightStr as string, 10) || this.visibleHeight;
+    this.syncVisibleHeightFromConfig();
     this.maxVisibleCategories = this.data?.chartConfig?.maxVisibleCategories || this.maxVisibleCategories;
     this.initializeChart();
+
+    this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.syncVisibleHeightFromConfig();
+      this.chart?.resize();
+    });
   }
 
   private initializeChart(): void {
     if (!this.chartContainer) {
       console.error('Stacked100Bar: chartContainer still not available');
       return;
-    }    this.chart = echarts.init(this.chartContainer.nativeElement);
+    }    this.chart = echarts.init(this.chartContainer.nativeElement, 'dvm');
     this.resizeObserver.observe(this.chartContainer.nativeElement);
     console.log('Stacked100Bar: Chart instance initialized:', this.chart);
     this.filterSub = this.globalFilterService.filter$
@@ -107,6 +119,18 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
         console.log('Stacked100Bar: Filter changed:', filters);
         this.loadAndRenderChart(filters);
       });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chart || !this.categories?.length) return;
+      const el = this.chartContainer?.nativeElement;
+      if (!el) return;
+      this.chart.dispose();
+      this.chart = echarts.init(el, 'dvm');
+      this.updateChart();
+    });
+
     this.loadAndRenderChart();
   }
 
@@ -125,6 +149,8 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
+    this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }
@@ -161,14 +187,8 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
           this.sliderIndex = 0;
           // ensure scrollbar config and visible height are applied
           this.maxVisibleCategories = this.data?.chartConfig?.maxVisibleCategories || this.maxVisibleCategories;
-          const heightStr = this.data?.height || this.visibleHeight + 'px';
-          this.visibleHeight = parseInt(heightStr as string, 10) || this.visibleHeight;
-          try {
-            if (this.chartContainer && this.chartContainer.nativeElement) {
-              this.chartContainer.nativeElement.style.height = this.visibleHeight + 'px';
-            }
-            if (this.chart) this.chart.resize();
-          } catch (e) {}
+          this.syncVisibleHeightFromConfig();
+          try { if (this.chart) this.chart.resize(); } catch (e) {}
           this.updateSlicedData();
         } else if (payload?.categories && payload?.series) {
           // Handle pre-formatted response
@@ -176,14 +196,8 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
           this.allSeries = payload.series;
           this.sliderIndex = 0;
           this.maxVisibleCategories = this.data?.chartConfig?.maxVisibleCategories || this.maxVisibleCategories;
-          const heightStr = this.data?.height || this.visibleHeight + 'px';
-          this.visibleHeight = parseInt(heightStr as string, 10) || this.visibleHeight;
-          try {
-            if (this.chartContainer && this.chartContainer.nativeElement) {
-              this.chartContainer.nativeElement.style.height = this.visibleHeight + 'px';
-            }
-            if (this.chart) this.chart.resize();
-          } catch (e) {}
+          this.syncVisibleHeightFromConfig();
+          try { if (this.chart) this.chart.resize(); } catch (e) {}
           this.updateSlicedData();
         } else {
           this.allCategories = [];
@@ -209,6 +223,8 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       this.chart.clear();
       return;
     }
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
 
     console.log('Stacked100Bar: Creating chart option...');
     // Compact number formatter for K/M display
@@ -240,7 +256,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       type: 'scroll',
       orient: 'horizontal',
       top: '5%',
-      textStyle: { fontSize: 11, color: '#333' },
+      textStyle: { fontSize: 11, color: theme.chart?.legendTextColor || '#333' },
       itemGap: itemGap,
       itemWidth: itemWidthPx,
       itemHeight: itemWidthPx
@@ -310,6 +326,12 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (params: any) => {
           // params is an array of series items for the hovered category
           if (!Array.isArray(params) || params.length === 0) return '';
@@ -534,6 +556,27 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
       this.sliderIndex++;
       this.updateSlicedData();
       this.updateChart();
+    }
+  }
+
+  protected getResolvedHeight(): string {
+    return this.responsiveLayoutService.resolveWidgetHeight(this.data);
+  }
+
+  protected syncVisibleHeightFromConfig(): void {
+    const resolvedHeight = this.responsiveLayoutService.resolveHeightToPixels(this.data);
+    if (resolvedHeight && resolvedHeight > 0) {
+      this.visibleHeight = resolvedHeight;
+      return;
+    }
+
+    this.syncVisibleHeightFromContainer();
+  }
+
+  protected syncVisibleHeightFromContainer(): void {
+    const containerHeight = this.chartContainer?.nativeElement?.clientHeight;
+    if (containerHeight && containerHeight > 0) {
+      this.visibleHeight = containerHeight;
     }
   }
 

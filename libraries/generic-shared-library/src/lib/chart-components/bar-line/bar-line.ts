@@ -7,6 +7,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildCategoryFilterData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 type SeriesMode = 'bar' | 'line';
@@ -33,10 +34,12 @@ interface NormalizedInputResult {
   };
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'bar-line',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './bar-line.html',
   styleUrls: ['./bar-line.css'],
 })
@@ -48,7 +51,10 @@ export class BarLine implements AfterViewInit, OnDestroy {
   private filterSubscription!: Subscription;
   private resizeObserver: ResizeObserver | null = null;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
   private renderRetryCount = 0;
   private readonly maxRenderRetries = 12;
   private isCtrlPressed = false;
@@ -97,6 +103,17 @@ export class BarLine implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastChartData);
+    });
   }
 
   private loadAndRenderChart(filters?: any): void {
@@ -119,7 +136,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
     }
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
     this.myChart.showLoading();
 
@@ -154,6 +171,9 @@ export class BarLine implements AfterViewInit, OnDestroy {
       return;
     }
 
+    this.lastChartData = chartData;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
     // Font scale for large / TV screens
     const fs = this.responsiveLayoutService.getFontScale();
@@ -327,7 +347,11 @@ export class BarLine implements AfterViewInit, OnDestroy {
                 position: 'top',
                 formatter: (params: any) => `${Math.round(params.value)}${barSuffix}`,
                 fontSize: sc(10),
-                color: '#444',
+                color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#444',
+                textBorderColor: 'transparent',
+                textBorderWidth: 0,
+                textShadowBlur: 0,
+                textShadowColor: 'transparent',
               },
           data: dataPoints,
         };
@@ -350,7 +374,11 @@ export class BarLine implements AfterViewInit, OnDestroy {
               position: 'top',
               formatter: (params: any) => `${Number(params.value).toFixed(lineDecimals)}${lineSuffix}`,
               fontSize: sc(10),
-              color: '#444',
+              color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#444',
+              textBorderColor: 'transparent',
+              textBorderWidth: 0,
+              textShadowBlur: 0,
+              textShadowColor: 'transparent',
             },
         data: dataPoints,
       };
@@ -360,7 +388,12 @@ export class BarLine implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        textStyle: { fontSize: sc(12) },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || sc(12),
+        },
         formatter: (items: any) => {
           const rows = Array.isArray(items) ? items : [items];
           const title = rows[0]?.axisValueLabel || rows[0]?.name || '';
@@ -371,10 +404,10 @@ export class BarLine implements AfterViewInit, OnDestroy {
                 point.seriesType === 'line'
                   ? `${Number(rawValue).toFixed(lineDecimals)}${lineSuffix}`
                   : `${Math.round(Number(rawValue) / (barScale || 1))}${barSuffix}`;
-              return `${point.marker} ${point.seriesName}: ${valueText}`;
+              return `${point.marker} <b>${point.seriesName}:</b> ${valueText}`;
             })
             .join('<br/>');
-          return `<b>${title}</b><br/>${body}`;
+          return `<div style="text-align:left;"><b>${title}</b><br/>${body}</div>`;
         },
       },
       legend: {
@@ -414,13 +447,13 @@ export class BarLine implements AfterViewInit, OnDestroy {
             data: yearAxisValues,
             triggerEvent: true,
             axisTick: { show: false },
-            axisLine: { show: true, lineStyle: { color: '#9ca3af' } },
+            axisLine: { show: true, lineStyle: { color: theme.chart?.axisLineColor || '#9ca3af' } },
             axisLabel: {
               clickable: true,
               interval: 0,
               rotate: 0,
               fontSize: sc(11),
-              color: config.yearLabelColor || '#374151',
+              color: config.yearLabelColor || theme.chart?.axisLabelColor || '#374151',
               fontWeight: config.yearLabelFontWeight || 600,
             },
           },
@@ -440,20 +473,20 @@ export class BarLine implements AfterViewInit, OnDestroy {
         {
           type: 'value',
           name: config.leftAxisName || `Sales ($${barSuffix})`,
-          nameTextStyle: { fontSize: sc(12) },
+          nameTextStyle: { fontSize: sc(12), color: theme.chart?.axisLabelColor || '#333' },
           triggerEvent: true,
           min: 0,
-          axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}` },
+          axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}`, color: theme.chart?.axisLabelColor },
           splitLine: { show: false },
         },
         {
           type: 'value',
           name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
-          nameTextStyle: { fontSize: sc(12) },
+          nameTextStyle: { fontSize: sc(12), color: theme.chart?.axisLabelColor || '#333' },
           triggerEvent: true,
           min: config.rightAxisMin ?? 40,
           max: config.rightAxisMax ?? 100,
-          axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}` },
+          axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}`, color: theme.chart?.axisLabelColor },
           splitLine: { show: false },
           show: !lineSeriesExplicitlyDisabled,
         },
@@ -1312,6 +1345,7 @@ export class BarLine implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.filterSubscription?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;

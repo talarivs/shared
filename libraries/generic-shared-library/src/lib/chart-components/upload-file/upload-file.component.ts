@@ -11,11 +11,12 @@ import { ConfirmationDialogService } from '../../shared-services/confirmation-di
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { finalize } from 'rxjs/operators';
 import { Router } from '@angular/router';
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-upload-file',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatIconModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [CommonModule, MatButtonModule, MatIconModule, MatTooltipModule, MatProgressSpinnerModule, CapitalCasePipe],
   templateUrl: './upload-file.component.html',
   styleUrl: './upload-file.component.scss',
 })

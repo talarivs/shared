@@ -47,6 +47,7 @@ import { EntityManagementComponent } from '@shared-lib/chart-components/entity-m
 import { StackedLineChartComponent } from '../chart-components/stacked-line-chart/stacked-line-chart.component';
 
 import { HorizontalBarChartSegmentComponent } from '@shared-lib/chart-components/horizontal-bar-chart-segment/horizontal-bar-chart-segment.component';
+import { ResponsiveLayoutService } from './responsive-layout.service';
 import { ConfigurableMultiSeriesScatterChartComponent } from '@shared-lib/chart-components/configurable-multi-series-scatter-chart/configurable-multi-series-scatter-chart.component';
 import { RangeBidirectionalSliderComponent } from '@shared-lib/chart-components/range-bidirectional-slider/range-bidirectional-slider.component';
 import { MultiSeriesBarLineComboChartComponent } from '@shared-lib/chart-components/multi-series-bar-line-combo-chart/multi-series-bar-line-combo-chart.component';
@@ -56,18 +57,24 @@ import { ConfigDrivenSuperTableComponent } from '@shared-lib/chart-components/co
     providedIn: 'root'
 })
 export class ChartRendererService {
-    constructor(private componentFactoryResolver: ComponentFactoryResolver) { }
+    constructor(
+        private componentFactoryResolver: ComponentFactoryResolver,
+        private responsiveLayoutService: ResponsiveLayoutService
+    ) { }
 
     renderChart(
         type: string,
         viewContainerRef: ViewContainerRef,
         chartData: any
     ): void {
-        viewContainerRef.clear();
+        // Enforce a unified height contract for every widget:
+        // 1) use JSON-configured height variants when present (heightSm/heightMd/heightLg/height),
+        // 2) otherwise fallback to global default widget height.
+        if (chartData && typeof chartData === 'object') {
+            chartData.height = this.responsiveLayoutService.resolveWidgetHeight(chartData);
+        }
 
-        // Debug: log render attempts
-        // eslint-disable-next-line no-console
-        console.log('[ChartRendererService] renderChart', type, chartData?.widgetId || chartData?.title || chartData);
+        viewContainerRef.clear();
 
         let component: any;
         switch (type) {

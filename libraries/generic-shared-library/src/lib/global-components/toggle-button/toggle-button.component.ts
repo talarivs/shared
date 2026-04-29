@@ -2,6 +2,7 @@ import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 type ToggleOption = { label: string; route: string; default?: boolean };
 
@@ -52,6 +53,19 @@ export class ToggleButtonComponent implements OnInit, OnDestroy {
 
   isActive(option: ToggleOption): boolean {
     return this.activeRoute === option.route;
+  }
+
+  /**
+   * Format the toggle label per UI Standards (Point 3).
+   * Preserves special sentinels like "$" and "$+%" (used in split layout).
+   * Override via data.textCase.
+   */
+  formatLabel(label: unknown): string {
+    const raw = String(label ?? '').trim();
+    // Preserve special symbols used by the split layout
+    if (raw === '$' || raw === '$+%') return raw;
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(raw, mode);
   }
 
   onToggle(option: ToggleOption): void {

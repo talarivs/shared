@@ -34,6 +34,7 @@ import {
   NgSelectModule,
 } from '@ng-select/ng-select';
 import { MatIcon } from '@angular/material/icon';
+import { formatDisplayText, formatValueSafely } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-global-dropdown',
@@ -72,6 +73,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   selected: any[] = [];
   searchCtrl = new FormControl('');
   filteredOptions: any[] = [];
+  isDropdownOpen = false;
 
   selectedDropdownList: { [key: string]: any[] } = {};
 
@@ -116,11 +118,18 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
     return this.options?.length > 0 && this.selected?.length === this.options.length;
   }
 
+  get placeholderText(): string {
+    return this.data?.disabled ? (this.data?.disabledPlaceholder || 'Select a value first') : 'All';
+  }
+
   isItemSelected(item: any): boolean {
     return this.selected?.includes(item);
   }
 
   toggleSelectAll(event: any): void {
+    if (this.data?.disabled) {
+      return;
+    }
     const isChecked = event?.target?.checked;
 
     // Prevent triggering onChange again
@@ -156,6 +165,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   onChange(event: any): void {
+    if (this.data?.disabled) return;
     if (this.suppressSelectionChange) return;
     this.onChangeFn(this.selected);
     this.onTouchedFn();
@@ -180,6 +190,9 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   onItemClick(item: any): void {
+    if (this.data?.disabled) {
+      return;
+    }
     if (!this.data?.isMultiSelect) {
       if (this.selected === item) {
         // Unselect if same item clicked again
@@ -214,7 +227,12 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   onDropdownClose() {
+    this.isDropdownOpen = false;
     this.searchCtrl.setValue('', { emitEvent: true }); // clears input
+  }
+
+  onDropdownOpen(): void {
+    this.isDropdownOpen = true;
   }
 
   writeValue(value: any): void {
@@ -231,6 +249,22 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
   }
 
   setDisabledState?(isDisabled: boolean): void {}
+
+  /**
+   * Display-formatting helpers for template.
+   * Per UI Standards (Point 3): filter/dropdown names and values in Capital Case.
+   * The textCase can be overridden per-widget via `data.textCase` config.
+   */
+  formatLabel(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(value, mode);
+  }
+
+  formatOption(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatValueSafely(value, mode);
+  }
+
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
