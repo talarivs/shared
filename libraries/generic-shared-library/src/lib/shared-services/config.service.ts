@@ -19,6 +19,19 @@ export class ConfigService {
    */
   private inFlightRequests = new Map<string, Observable<any>>();
 
+  private resolveHeaders(data?: any, filters?: any): Record<string, string> {
+    const providedHeaders = {
+      ...(data?.headers || {}),
+      ...(filters?.headers || {}),
+    } as Record<string, string>;
+
+    if (!providedHeaders['X-TENANT-ID'] && !providedHeaders['x-tenant-id']) {
+      providedHeaders['X-TENANT-ID'] = 'tenantA';
+    }
+
+    return providedHeaders;
+  }
+
   constructor(protected http: HttpClient) { }
 
   /** Exclude internal keys (UI state, widget records) from API request params */
@@ -180,6 +193,8 @@ export class ConfigService {
   ): Observable<any> {
     console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
 
+    const requestHeaders = this.resolveHeaders(data, filters);
+
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
 
@@ -282,8 +297,8 @@ export class ConfigService {
 
     const req$ = (
       requestMethod === 'post'
-        ? this.http.post<any>(url, payload, { params: queryParams })
-        : this.http.get<any>(url, { params: queryParams })
+        ? this.http.post<any>(url, payload, { params: queryParams, headers: requestHeaders })
+        : this.http.get<any>(url, { params: queryParams, headers: requestHeaders })
     ).pipe(
       map((res) => this.unwrapResponse(res)),
       shareReplay({ bufferSize: 1, refCount: true }),
@@ -358,6 +373,7 @@ export class ConfigService {
   getApi(url: string, filters?: any, data?: any, method: 'post' | 'get' = 'post'): Observable<any> {
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
+    const requestHeaders = this.resolveHeaders(data, filters);
 
     //  Embed query params into URL path
     if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
@@ -442,8 +458,8 @@ export class ConfigService {
 
     const request$ = (
       method === 'post'
-        ? this.http.post<any>(url, payload, { params: queryParams })
-        : this.http.get<any>(url, { params: queryParams })
+        ? this.http.post<any>(url, payload, { params: queryParams, headers: requestHeaders })
+        : this.http.get<any>(url, { params: queryParams, headers: requestHeaders })
     ).pipe(
       map((res) => this.unwrapResponse(res)),
       shareReplay(1),
