@@ -302,7 +302,6 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {

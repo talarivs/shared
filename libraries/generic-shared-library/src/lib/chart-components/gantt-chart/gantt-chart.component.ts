@@ -399,7 +399,6 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         ...tooltipConfig,
-        appendToBody: true,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {
