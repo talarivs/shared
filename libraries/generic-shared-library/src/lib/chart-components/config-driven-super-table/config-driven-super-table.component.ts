@@ -4,14 +4,13 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  Directive,
   HostListener,
   Input,
+  OnChanges,
   OnDestroy,
   OnInit,
-  QueryList,
+  SimpleChanges,
   ViewChild,
-  ViewChildren,
   ViewContainerRef,
   ElementRef,
 } from '@angular/core';
@@ -273,21 +272,81 @@ type PopupState = {
   error: string;
   requestId: number;
 };
+type DynamicChartTarget = {
+  type: string;
+  data: any;
+};
 
-@Directive({
-  selector: 'ng-template[superHost]',
+@Component({
+  selector: 'app-super-dynamic-chart-host',
   standalone: true,
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SuperHostDirective {
-  @Input('superHost') hostId = '';
+export class SuperDynamicChartHostComponent implements OnChanges, OnDestroy {
+  @Input() target: DynamicChartTarget | null = null;
 
-  constructor(public viewContainerRef: ViewContainerRef) {}
+  private renderedSignature = '';
+
+  constructor(
+    private viewContainerRef: ViewContainerRef,
+    private chartRendererService: ChartRendererService,
+  ) {}
+
+  ngOnChanges(_: SimpleChanges): void {
+    const target = this.target;
+    if (!target?.type) {
+      this.clearRenderedChart();
+      return;
+    }
+
+    const signature = this.getTargetSignature(target);
+    if (signature === this.renderedSignature) {
+      return;
+    }
+
+    this.renderedSignature = signature;
+    try {
+      this.chartRendererService.renderChart(target.type, this.viewContainerRef, this.cloneObject(target.data));
+    } catch (error) {
+      this.clearRenderedChart();
+      console.error('[ConfigDrivenSuperTable] dynamic chart render failed:', error, target);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.clearRenderedChart();
+  }
+
+  private clearRenderedChart(): void {
+    this.viewContainerRef.clear();
+    this.renderedSignature = '';
+  }
+
+  private getTargetSignature(target: DynamicChartTarget): string {
+    try {
+      return JSON.stringify({ type: target.type, data: target.data }) || target.type;
+    } catch {
+      return target.type;
+    }
+  }
+
+  private cloneObject<T>(value: T): T {
+    if (Array.isArray(value)) return value.map((item) => this.cloneObject(item)) as T;
+    if (value && typeof value === 'object') {
+      return Object.keys(value as Record<string, any>).reduce((acc: any, key: string) => {
+        acc[key] = this.cloneObject((value as Record<string, any>)[key]);
+        return acc;
+      }, {}) as T;
+    }
+    return value;
+  }
 }
 
 @Component({
   selector: 'app-config-driven-super-table',
   standalone: true,
-  imports: [CommonModule, MatProgressSpinnerModule, SuperHostDirective],
+  imports: [CommonModule, MatProgressSpinnerModule, SuperDynamicChartHostComponent],
   templateUrl: './config-driven-super-table.component.html',
   styleUrl: './config-driven-super-table.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -337,18 +396,15 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   selectedState: Record<string, boolean> = {};
   activePopup: PopupState | null = null;
   currentFilters: any = { queryParams: {}, requestParams: {} };
-  private dynamicRenderScheduled = false;
   private popupRequestSequence = 0;
   private stickyOffsetScheduled = false;
 
   @ViewChild('tableRoot') tableRef?: ElementRef<HTMLTableElement>;
-  @ViewChildren(SuperHostDirective) dynamicHosts!: QueryList<SuperHostDirective>;
 
   constructor(
     protected configService: ConfigService,
     protected globalFilterService: GlobalFilterService,
     protected cdr: ChangeDetectorRef,
-    protected chartRendererService: ChartRendererService,
     protected responsiveLayoutService: ResponsiveLayoutService,
   ) {}
 
@@ -356,17 +412,12 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     this.initialized = true;
     this.responsiveLayoutService.reflow$.pipe(takeUntil(this.destroy$)).subscribe(() => {
       this.queueStickyOffsetCalibration();
-      this.queueDynamicChartRender();
       this.cdr.markForCheck();
     });
     this.initializeComponent();
   }
 
   ngAfterViewInit(): void {
-    this.dynamicHosts?.changes.pipe(takeUntil(this.destroy$)).subscribe(() => {
-      this.queueDynamicChartRender();
-    });
-    this.queueDynamicChartRender();
     this.queueStickyOffsetCalibration();
   }
 
@@ -500,7 +551,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     if (this.activePopup && !this.flatRows.some((r) => r.id === this.activePopup?.rowId)) {
       this.activePopup = null;
     }
-    this.queueDynamicChartRender();
     this.queueStickyOffsetCalibration();
     this.cdr.markForCheck();
   }
@@ -1705,7 +1755,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
 
     if (this.activePopup?.rowId === row.id && this.activePopup?.columnKey === column.key) {
       this.activePopup = null;
-      this.queueDynamicChartRender();
       this.cdr.markForCheck();
       return;
     }
@@ -1720,14 +1769,12 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     const requestId = ++this.popupRequestSequence;
     if (popupApiUrl) {
       this.activePopup = this.buildPopupState(row, column, rect, normalized, undefined, true, '', requestId);
-      this.queueDynamicChartRender();
       this.cdr.markForCheck();
       this.loadPopupFromApi(row, column, rect, normalized, popupApiUrl, requestId);
       return;
     }
 
     this.activePopup = this.buildPopupState(row, column, rect, normalized, undefined, false, '', requestId);
-    this.queueDynamicChartRender();
     this.cdr.markForCheck();
   }
 
@@ -1752,7 +1799,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
         next: (response: any) => {
           if (!this.isPopupRequestActive(row.id, column.key, requestId)) return;
           this.activePopup = this.buildPopupState(row, column, rect, popup, response, false, '', requestId);
-          this.queueDynamicChartRender();
           this.cdr.markForCheck();
         },
         error: () => {
@@ -1767,7 +1813,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
             'Unable to load popup data.',
             requestId,
           );
-          this.queueDynamicChartRender();
           this.cdr.markForCheck();
         },
       });
@@ -2062,7 +2107,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
 
   closePopup(): void {
     this.activePopup = null;
-    this.queueDynamicChartRender();
     this.cdr.markForCheck();
   }
 
@@ -2076,7 +2120,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     const el = event.target as HTMLElement;
     if (!el?.closest('.super-table-popup') && !el?.closest('.popup-trigger')) {
       this.activePopup = null;
-      this.queueDynamicChartRender();
       this.cdr.markForCheck();
     }
   }
@@ -2085,7 +2128,6 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   onEscapePress(): void {
     if (this.activePopup) {
       this.activePopup = null;
-      this.queueDynamicChartRender();
       this.cdr.markForCheck();
     }
   }
@@ -2601,15 +2643,16 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return normalized === 'progress';
   }
 
-  getCellHostId(row: FlatRow, column: RenderColumn): string {
-    return `cell::${encodeURIComponent(row.id)}::${encodeURIComponent(column.key)}`;
+  getCellDynamicChartTarget(row: FlatRow, column: RenderColumn, chart: SuperChart): DynamicChartTarget | null {
+    return this.buildDynamicChartTarget(chart, row.source, column, false);
   }
 
-  getPopupHostId(): string {
-    if (!this.activePopup) {
-      return 'popup::none::none';
-    }
-    return `popup::${encodeURIComponent(this.activePopup.rowId)}::${encodeURIComponent(this.activePopup.columnKey)}`;
+  getPopupDynamicChartTarget(chart: SuperChart): DynamicChartTarget | null {
+    if (!this.activePopup) return null;
+    const row = this.flatRows.find((item) => item.id === this.activePopup?.rowId);
+    const column = this.visibleColumns.find((item) => item.key === this.activePopup?.columnKey);
+    if (!row || !column) return null;
+    return this.buildDynamicChartTarget(chart, row.source, column, true);
   }
 
   queueStickyOffsetCalibration(): void {
@@ -2691,92 +2734,12 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return Math.round(value * devicePixelRatio) / devicePixelRatio;
   }
 
-  queueDynamicChartRender(): void {
-    if (this.dynamicRenderScheduled) {
-      return;
-    }
-
-    this.dynamicRenderScheduled = true;
-    setTimeout(() => {
-      this.dynamicRenderScheduled = false;
-      this.renderDynamicChartHosts();
-    }, 0);
-  }
-
-  renderDynamicChartHosts(): void {
-    if (!this.dynamicHosts) {
-      return;
-    }
-
-    for (const host of this.dynamicHosts.toArray()) {
-      host.viewContainerRef.clear();
-      const target = this.resolveDynamicChartTarget(host.hostId);
-      if (!target) {
-        continue;
-      }
-
-      try {
-        this.chartRendererService.renderChart(target.type, host.viewContainerRef, target.data);
-      } catch (error) {
-        console.error('[ConfigDrivenSuperTable] dynamic chart render failed:', error, target);
-      }
-    }
-  }
-
-  resolveDynamicChartTarget(hostId: string): { type: string; data: any } | null {
-    if (!hostId) {
-      return null;
-    }
-
-    const [scope, encodedRowId, encodedColumnKey] = hostId.split('::');
-    if (!scope || !encodedRowId || !encodedColumnKey) {
-      return null;
-    }
-
-    const rowId = decodeURIComponent(encodedRowId);
-    const columnKey = decodeURIComponent(encodedColumnKey);
-
-    if (scope === 'cell') {
-      const row = this.flatRows.find((item) => item.id === rowId);
-      const column = this.visibleColumns.find((item) => item.key === columnKey);
-      if (!row || !column) {
-        return null;
-      }
-
-      const chart = this.resolveChartConfig(row.source, column);
-      if (!chart || this.isInlineMiniChart(chart)) {
-        return null;
-      }
-      return this.buildDynamicChartTarget(chart, row.source, column, false);
-    }
-
-    if (scope === 'popup') {
-      if (!this.activePopup || this.activePopup.rowId !== rowId || this.activePopup.columnKey !== columnKey) {
-        return null;
-      }
-
-      const row = this.flatRows.find((item) => item.id === rowId);
-      const column = this.visibleColumns.find((item) => item.key === columnKey);
-      if (!row || !column) {
-        return null;
-      }
-
-      const chart = this.getPopupChart();
-      if (!chart || this.isInlineMiniChart(chart)) {
-        return null;
-      }
-      return this.buildDynamicChartTarget(chart, row.source, column, true);
-    }
-
-    return null;
-  }
-
   buildDynamicChartTarget(
     chart: SuperChart,
     row: any,
     column: RenderColumn,
     isPopup: boolean,
-  ): { type: string; data: any } | null {
+  ): DynamicChartTarget | null {
     const dynamicType = this.normalizeDynamicType(chart.componentType || chart.chartType || chart.type);
     if (!dynamicType || this.isInlineMiniChartType(dynamicType)) {
       return null;

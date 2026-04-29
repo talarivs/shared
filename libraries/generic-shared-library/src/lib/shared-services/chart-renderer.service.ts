@@ -64,6 +64,37 @@ export class ChartRendererService {
         private responsiveLayoutService: ResponsiveLayoutService
     ) { }
 
+
+       private normalizeChartType(type: string): string {
+        const normalized = String(type || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[_\s]+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '');
+
+        const aliases: Record<string, string> = {
+            barchart: 'bar-chart',
+            bar: 'bar-chart',
+            line: 'line-chart',
+            linechart: 'line-chart',
+            pie: 'pie-chart',
+            piechart: 'pie-chart',
+            donut: 'donut-chart',
+            donutchart: 'donut-chart',
+            stackbar: 'stack-bar-chart',
+            'stacked-bar': 'stack-bar-chart',
+            'stacked-bar-chart': 'stack-bar-chart',
+            stacked100bar: 'stacked-100-bar-chart',
+            'stacked-100-bar': 'stacked-100-bar-chart',
+            supertable: 'config-driven-super-table',
+            'super-table': 'config-driven-super-table',
+            'unified-super-table': 'config-driven-super-table',
+            'multi-series-scatter': 'multi-series-scatter-chart',
+        };
+
+        return aliases[normalized] || normalized;
+    }
     renderChart(
         type: string,
         viewContainerRef: ViewContainerRef,
@@ -79,7 +110,8 @@ export class ChartRendererService {
         viewContainerRef.clear();
 
         let component: any;
-        switch (type) {
+   const chartType = this.normalizeChartType(type);
+        switch (chartType) {
             case 'count':
                 component = CountComponent;
                 break;
