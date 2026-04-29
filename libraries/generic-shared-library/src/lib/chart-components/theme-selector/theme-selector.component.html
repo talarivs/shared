@@ -72,15 +72,24 @@
             </div>
           </div>
 
-          <button
-            *ngIf="selectedCustomPreset"
-            type="button"
-            mat-stroked-button
-            class="ts-edit-custom-btn"
-            (click)="editCustomPreset(selectedCustomPreset!, $event)">
-            <mat-icon>edit</mat-icon>
-            <span>Edit</span>
-          </button>
+          <div *ngIf="selectedCustomPreset" class="ts-custom-actions">
+            <button
+              type="button"
+              mat-stroked-button
+              class="ts-edit-custom-btn"
+              (click)="editCustomPreset(selectedCustomPreset!, $event)">
+              <mat-icon>edit</mat-icon>
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              mat-stroked-button
+              class="ts-delete-custom-btn"
+              (click)="deleteCustomPreset(selectedCustomPreset!, $event)">
+              <mat-icon>delete</mat-icon>
+              <span>Delete</span>
+            </button>
+          </div>
         </div>
       </div>
     </mat-tab>

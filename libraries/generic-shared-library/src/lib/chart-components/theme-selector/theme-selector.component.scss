@@ -237,20 +237,57 @@
   color: var(--dvm-dialog-body-text, #0a0a0a);
 }
 
-.ts-edit-custom-btn {
+.ts-custom-actions {
+  display: flex;
+  gap: 8px;
   margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.ts-edit-custom-btn,
+.ts-delete-custom-btn {
   font-size: 11px !important;
   min-width: 0 !important;
   padding: 0 12px !important;
   height: 28px !important;
   line-height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 
   mat-icon {
     font-size: 14px !important;
     width: 14px !important;
     height: 14px !important;
     margin-right: 4px;
+    line-height: 14px !important;
     vertical-align: middle;
+  }
+
+  // Force Material's internal button surface to honor our compact dimensions
+  // (mat-stroked-button defaults to 36px height + larger horizontal padding,
+  // which made Delete render bulkier than Edit).
+  ::ng-deep .mdc-button__label {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
+
+  ::ng-deep .mat-mdc-button-touch-target {
+    height: 28px !important;
+  }
+}
+
+.ts-delete-custom-btn {
+  color: #c62828 !important;
+  border-color: rgba(198, 40, 40, 0.5) !important;
+
+  ::ng-deep .mat-mdc-button-persistent-ripple::before {
+    background-color: #c62828;
+  }
+
+  &:hover {
+    background-color: rgba(198, 40, 40, 0.08) !important;
   }
 }
 
