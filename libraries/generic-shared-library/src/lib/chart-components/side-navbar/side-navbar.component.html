@@ -39,11 +39,32 @@
     </div>
 
 
-    <div class="d-flex align-items-center gap-3 top-toolbar-right">
+    <div class="d-flex align-items-center top-toolbar-right"
+         style="gap: 12px;">
       <img *ngIf="!useAltSidenav" [src]="secondaryLogo" alt="Secondary Logo"
-           class="secondary-logo"
-           style="margin-right: 6px;">
+           class="secondary-logo">
       <div style="font-weight: 500; color: var(--dvm-toolbar-text, inherit);">Welcome {{ username }}</div>
+
+      <button mat-icon-button (click)="openThemeSelector()"
+              matTooltip="Theme Options" matTooltipPosition="below"
+              matTooltipClass="dvm-theme-tooltip"
+              aria-label="Theme Options"
+              style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
+        <mat-icon>palette</mat-icon>
+      </button>
+
+      <!-- Save Theme — only visible when a previewed theme is pending save. -->
+      <button *ngIf="hasPendingThemePreview"
+              mat-stroked-button
+              (click)="saveThemePreview()"
+              matTooltip="Save the previewed theme"
+              matTooltipPosition="below"
+              aria-label="Save Theme"
+              class="save-theme-btn"
+              style="color: var(--dvm-toolbar-text, rgb(37, 32, 97)); border-color: var(--dvm-toolbar-text, rgba(0,0,0,0.4));">
+        <mat-icon style="margin-right: 4px;">save</mat-icon>
+        <span>Save Theme</span>
+      </button>
 
       <!-- Light/Dark theme toggle -->
       <button mat-icon-button

@@ -61,6 +61,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   protected _widgetId!: string;
   protected myChart!: echarts.ECharts;
   protected filterSub!: Subscription;
+  private themeSub?: Subscription;
+  private lastTreeData?: any;
   protected originalTreemapData: any;
   protected selectedCustomer: string | null = null;
   protected selectedCustomers: string[] = [];
@@ -132,6 +134,17 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastTreeData || !this.myChart) return;
+      const chartDom = document.getElementById(this.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastTreeData);
     });
   }
 
@@ -212,6 +225,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(treeData: any): void {
+    if (treeData) this.lastTreeData = treeData;
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     // Add parent label logic
     treeData.forEach((parent: any) => {
@@ -691,6 +705,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();

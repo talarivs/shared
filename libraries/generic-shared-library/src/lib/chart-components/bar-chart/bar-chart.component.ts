@@ -29,6 +29,8 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: { category: string[]; value: number[] };
 
   ngAfterViewInit(): void {
     // Attach wrapper — handles filter subscription, click events, legend sync, etc.
@@ -44,6 +46,18 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init is required because ECharts' registered 'dvm' theme
+    // updates do NOT propagate to already-initialized chart instances.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
     });
   }
 
@@ -87,6 +101,8 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
     if (!this.data) return;
+
+    if (chartData) this.lastChartData = chartData;
 
     // Resolve effective theme: central + dashboard + widget overrides
     const theme = this.themeService.resolve(this.data?.themeOverrides);
@@ -170,6 +186,7 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

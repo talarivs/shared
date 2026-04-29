@@ -17,8 +17,8 @@
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  background-color: var(--dvm-table-header-bg, #000910);
-  color: var(--dvm-table-header-text, white);
+  background-color: var(--dvm-card-header-bg, #000910);
+  color: var(--dvm-card-header-text, white);
   padding: 5px 10px;
   border-radius: 4px 4px 0 0;
 }
@@ -50,7 +50,7 @@
 }
 
 .header-icon {
-  color: var(--dvm-table-header-text, #e0e0e0);
+  color: var(--dvm-card-header-text, #e0e0e0);
 }
 
 /* ── Dropdown inside header ─────────────────── */
@@ -61,7 +61,7 @@
 
   label {
     font-size: calc(14px * var(--dvm-font-scale, 1));
-    color: var(--dvm-table-header-text, white);
+    color: var(--dvm-card-header-text, white);
     white-space: nowrap;
   }
 
@@ -118,8 +118,8 @@ th {
   font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: bold;
   border-bottom: 1px solid var(--dvm-table-border-color, #ddd);
-  background-color: var(--dvm-table-header-bg, rgba(1, 24, 48, 0.803));
-  color: var(--dvm-table-header-text, white);
+  background-color: var(--dvm-card-header-bg, rgba(1, 24, 48, 0.803));
+  color: var(--dvm-card-header-text, white);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -139,7 +139,7 @@ th {
     height: calc(16px * var(--dvm-font-scale, 1));
     width: calc(16px * var(--dvm-font-scale, 1));
     vertical-align: middle;
-    color: var(--dvm-table-header-text, white);
+    color: var(--dvm-card-header-text, white);
   }
 
   .header-content {

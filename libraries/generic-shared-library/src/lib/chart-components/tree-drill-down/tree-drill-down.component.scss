@@ -76,7 +76,7 @@
 
   &.leaf {
     cursor: pointer;
-    &:hover { background: #e8f0f8; }
+    &:hover { background: var(--dvm-table-hover-bg, #e8f0f8); }
   }
 
   // Indent by level using padding-left

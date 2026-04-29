@@ -26,6 +26,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: [{ name: string; value: number }];
 
   ngAfterViewInit(): void {
     // Attach wrapper as 'legend-only' chart type (pie/donut)
@@ -41,6 +43,11 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (this.lastChartData && this.myChart) this.renderChart(this.lastChartData);
     });
   }
 
@@ -72,6 +79,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
+    if (chartData) this.lastChartData = chartData;
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allSliceNames = (chartData || []).map((item) => item.name);
 
@@ -140,6 +148,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeHandler);
     this.myChart?.dispose();
   }

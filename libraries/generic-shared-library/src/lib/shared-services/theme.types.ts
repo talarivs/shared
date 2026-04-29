@@ -28,6 +28,12 @@ export interface ContentTheme {
   bg: string;
   text: string;
   headingText: string;
+  /**
+   * Optional background image for the dashboard content area.
+   * Accepts any CSS `url(...)` value (data URL, http URL, etc.).
+   * Surfaced to CSS as `--dvm-content-bg-image`.
+   */
+  bgImage?: string;
 }
 
 export interface LayoutTheme {
@@ -44,6 +50,11 @@ export interface CardTheme {
   borderColor: string;
   shadow: string;
   hoverShadow: string;
+  /**
+   * Optional CSS length for card corner radius (e.g. "0px", "8px", "16px").
+   * Surfaced to CSS as `--dvm-card-border-radius`. Defaults to 8px in styles.scss.
+   */
+  borderRadius?: string;
 }
 
 export interface ChartTheme {
@@ -144,6 +155,12 @@ export interface ScrollbarTheme {
 
 export interface Theme {
   name: string;
+  /**
+   * Optional global font family stack. When set, becomes --dvm-font-family.
+   * Primarily driven by the Custom Theme tab; preset themes can inherit the
+   * app default by omitting it.
+   */
+  fontFamily?: string;
   layout: LayoutTheme;
   card: CardTheme;
   chart: ChartTheme;
@@ -168,3 +185,43 @@ export type DeepPartial<T> = {
       ? DeepPartial<T[P]>
       : T[P];
 };
+
+// ============ THEME MANIFEST ============
+
+/**
+ * Entry in the theme registry — describes a selectable theme in the UI.
+ * Loaded from assets/theme-config/themes-manifest.json
+ */
+export interface ThemeManifestEntry {
+  id: string;
+  name: string;
+  type: 'light' | 'dark';
+  preview: {
+    primary: string;
+    surface: string;
+    accent: string;
+  };
+}
+
+export interface ThemeManifest {
+  defaultTheme: string;
+  themes: ThemeManifestEntry[];
+}
+
+// ============ CUSTOM PRESETS ============
+
+/**
+ * A user-created custom template — saved alongside the built-in templates so
+ * the user can pick / edit it later. Persisted as a JSON list in
+ * localStorage under `dvm.theme.customPresets`.
+ */
+export interface CustomPreset {
+  /** Unique id, generated on creation (e.g. `custom-1740000000000`). */
+  id: string;
+  /** Display name shown on the card (e.g. `Custom 1`). */
+  name: string;
+  /** The base template the customs were applied on top of when saved. */
+  baseTemplate: string;
+  /** The user's overrides — same shape `ThemeService.customOverrides` uses. */
+  overrides: DeepPartial<Theme>;
+}

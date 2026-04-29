@@ -30,6 +30,8 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: { category: string[]; series: any[] };
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -46,6 +48,17 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
     });
   }
 
@@ -108,6 +121,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
+    if (chartData) this.lastChartData = chartData;
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allCategories = chartData?.category || [];
 
@@ -247,6 +261,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

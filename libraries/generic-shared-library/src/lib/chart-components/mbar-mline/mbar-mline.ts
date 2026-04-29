@@ -53,6 +53,8 @@ export class MbarMline implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
   private selectedCategories: string[] = [];
   private selectedLegends: string[] = [];
   private allCategories: string[] = [];
@@ -91,6 +93,17 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastChartData);
     });
   }
 
@@ -147,6 +160,8 @@ export class MbarMline implements AfterViewInit, OnDestroy {
       this.showNoDataMessage();
       return;
     }
+
+    this.lastChartData = chartData;
 
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
@@ -1036,6 +1051,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.filterSubscription?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;

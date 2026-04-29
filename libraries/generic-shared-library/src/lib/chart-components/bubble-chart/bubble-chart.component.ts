@@ -29,6 +29,8 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: { points: any[] };
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -45,6 +47,18 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init is required because ECharts' registered 'dvm' theme
+    // updates do NOT propagate to already-initialized chart instances.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
     });
   }
 
@@ -74,6 +88,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { points: any[] }): void {
+    if (chartData) this.lastChartData = chartData;
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allPointNames = (chartData?.points || []).map((p: any) => p[3] || '').filter(Boolean);
 
@@ -239,6 +254,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeChart);
     this.myChart?.dispose();
   }

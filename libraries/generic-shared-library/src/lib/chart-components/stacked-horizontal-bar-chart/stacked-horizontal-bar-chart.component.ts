@@ -51,6 +51,8 @@ export class StackedHorizontalBarChartComponent
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
   protected unSubscribe$: Subject<void> = new Subject();
   // Scroll / slice support
   protected allCategories: string[] = [];
@@ -86,6 +88,17 @@ export class StackedHorizontalBarChartComponent
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.syncVisibleHeightFromContainer();
       this.chartInstance?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.chartInstance) return;
+      const el = this.chartContainer?.nativeElement;
+      if (!el) return;
+      this.chartInstance.dispose();
+      this.chartInstance = echarts.init(el, 'dvm');
+      this.initChart(this.lastChartData);
     });
 
     // Listen to global filter changes and load data
@@ -198,6 +211,7 @@ export class StackedHorizontalBarChartComponent
   initChart(data: any): void {
 
     if (!data) return;
+    this.lastChartData = data;
     let barArray: any[] | undefined;
     try {
       const dk = this._data?.dataKey || this.data?.dataKey;
@@ -350,6 +364,7 @@ export class StackedHorizontalBarChartComponent
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     if (this.chartInstance) {
       this.chartInstance.dispose();
     }

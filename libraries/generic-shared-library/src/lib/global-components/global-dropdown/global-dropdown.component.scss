@@ -34,7 +34,10 @@
   margin: 0 0 4px 2px;
   padding: 0;
   text-align: left;
-  color: var(--dvm-content-text, inherit);
+  // Bind to the theme-controlled form label color (NOT --dvm-content-text,
+  // which the Custom tab can drive to white) so labels remain visible on
+  // the dashboard background regardless of the user's custom text choice.
+  color: var(--dvm-form-label-color, #1F2937);
 }
 
 ::ng-deep .ng-select.global-dropdown-select .ng-arrow-wrapper::after {
@@ -42,7 +45,10 @@
   content: '▼' !important;
   font-size: calc(11px * var(--dvm-font-scale, 1));
   line-height: 1;
-  color: var(--dvm-content-text, #555);
+  // Use form-input-text (theme-controlled, contrasting against the white
+  // dropdown background). Following --dvm-content-text would make this
+  // invisible when the user picks a white Custom text color.
+  color: var(--dvm-form-input-text, #555);
   border: 0 !important;
   width: auto !important;
   height: auto !important;
@@ -120,7 +126,9 @@
   border: 1px solid var(--dvm-filter-border-color, #ccc) !important;
   border-radius: var(--dvm-filter-radius, 8px) !important;
   background-color: var(--dvm-filter-bg, #fff) !important;
-  color: var(--dvm-content-text, #222);
+  // Form-input-text, not content-text — keeps the placeholder/value visible
+  // even when the user's Custom text color matches the filter bg.
+  color: var(--dvm-form-input-text, #222);
 }
 
 .searchInput {
@@ -134,10 +142,13 @@
 
 .custom-option {
   padding-top: 10px;
-  color: var(--dvm-content-text, inherit);
+  // Form-input-text (theme-controlled) — text inside the dropdown panel must
+  // remain readable even when the user picks a Custom text color that matches
+  // the panel background.
+  color: var(--dvm-form-input-text, inherit);
 
   label {
-    color: var(--dvm-content-text, inherit);
+    color: var(--dvm-form-input-text, inherit);
   }
 
   input[type="checkbox"] {
@@ -147,11 +158,13 @@
   }
 }
 
-// Theme support for ng-select dropdown panel
+// Theme support for ng-select dropdown panel — all internal text uses
+// --dvm-form-input-text (theme-controlled) instead of --dvm-content-text
+// (user-controlled via Custom tab) so options/headers stay legible.
 ::ng-deep .ng-dropdown-panel {
   background-color: var(--dvm-card-bg, #fff) !important;
   border-color: var(--dvm-filter-border-color, #ccc) !important;
-  color: var(--dvm-content-text, #222);
+  color: var(--dvm-form-input-text, #222);
 
   .ng-dropdown-panel-items {
     background-color: var(--dvm-card-bg, #fff);
@@ -159,7 +172,7 @@
 
   .ng-option {
     background-color: var(--dvm-card-bg, #fff) !important;
-    color: var(--dvm-content-text, #222) !important;
+    color: var(--dvm-form-input-text, #222) !important;
 
     &.ng-option-marked {
       background-color: var(--dvm-table-hover-bg, #f0f0f0) !important;
@@ -173,14 +186,14 @@
   .ng-dropdown-header {
     background-color: var(--dvm-card-bg, #fff);
     border-bottom-color: var(--dvm-filter-border-color, #ccc);
-    color: var(--dvm-content-text, #222);
+    color: var(--dvm-form-input-text, #222);
   }
 }
 
-// Search input inside dropdown
+// Search input inside dropdown — same reasoning as the panel options.
 .search-input {
   background: var(--dvm-filter-bg, #fff);
-  color: var(--dvm-content-text, #222);
+  color: var(--dvm-form-input-text, #222);
 }
 
 // Scale option checkboxes in dropdown panel

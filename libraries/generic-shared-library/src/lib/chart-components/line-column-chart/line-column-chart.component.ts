@@ -32,6 +32,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
   protected myChart!: echarts.ECharts;
   public hasError = false;
   public errorMessage = '';
@@ -88,6 +89,17 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.chartData);
     });
   }
 
@@ -528,6 +540,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.myChart?.dispose();

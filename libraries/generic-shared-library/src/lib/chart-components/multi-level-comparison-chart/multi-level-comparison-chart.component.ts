@@ -37,6 +37,7 @@ export class MultiLevelComparisonChartComponent
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
   private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
 
   // Cross-filtering state
   selectedCategories: string[] = [];
@@ -143,12 +144,22 @@ export class MultiLevelComparisonChartComponent
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.chart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.response || !this.chart || !this.chartRef?.nativeElement) return;
+      this.chart.dispose();
+      this.chart = echarts.init(this.chartRef.nativeElement, 'dvm');
+      this.renderChart();
+    });
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {

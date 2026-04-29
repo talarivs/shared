@@ -9,6 +9,9 @@ import {
   ChartTheme,
   TooltipTheme,
   TableTheme,
+  ThemeManifest,
+  ThemeManifestEntry,
+  CustomPreset,
 } from './theme.types';
 import { formatValueSafely } from '../utils/text-case.utils';
 
@@ -55,6 +58,94 @@ function deepMerge<T extends Record<string, any>>(
 
 // ============ SERVICE ============
 
+/** LocalStorage keys for persisted user theme selection + custom overrides. */
+const STORAGE_KEY_ACTIVE_THEME = 'dvm.theme.activeName';
+const STORAGE_KEY_CUSTOM_OVERRIDES = 'dvm.theme.customOverrides';
+/** LocalStorage key for the user's named custom presets (Custom 1, Custom 2…). */
+const STORAGE_KEY_CUSTOM_PRESETS = 'dvm.theme.customPresets';
+const STORAGE_KEY_ACTIVE_PRESET_ID = 'dvm.theme.activePresetId';
+
+/**
+ * Tokens that are intentionally FIXED across templates.
+ * Switching a template (Premium Gold, Executive Dark, etc.) should not change:
+ *   - chart series palette (chart colors stay branded)
+ *   - table HEADER colors (navy + white — brand identity)
+ *   - stat card numeric / label colors (so KPI values don't turn gold etc.)
+ *
+ * Row bgs, content bgs, card bgs etc. still flip with the template so the
+ * dashboard "feel" reacts to dark/light. Dashboard-level and widget-level
+ * `themeOverrides.*` still win because they merge AFTER these locked values.
+ */
+const FIXED_CHART_PALETTE: string[] = [
+  '#043D63', '#DA291C', '#2563eb', '#059669', '#d97706',
+  '#7c3aed', '#0891b2', '#be123c', '#4f46e5', '#0d9488',
+  '#c2410c', '#7e22ce', '#0369a1', '#b91c1c', '#15803d',
+  '#a16207', '#6d28d9', '#0e7490', '#9f1239', '#1d4ed8',
+];
+
+const FIXED_TABLE_HEADER = {
+  headerBg: '#043D63',
+  headerText: '#ffffff',
+  rowBg: '#ffffff',
+  altRowBg: '#f9fafb',
+  hoverBg: '#f3f4f6',
+  borderColor: 'rgba(0, 0, 0, 0.2)',
+  commonBg: '#eff6ff',
+  nonCommonBg: '#f9fafb',
+  frozenBg: '#ffffff',
+  frozenBorderColor: 'rgba(0, 0, 0, 0.2)',
+};
+
+const FIXED_STAT_CARD = {
+  bg: '#ffffff',
+  titleColor: '#505050',
+  valueColor: '#0A0A0A',
+  borderColor: 'rgba(0, 0, 0, 0.2)',
+  shadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+};
+
+/**
+ * Detect whether the current theme is a "dark" theme by checking the
+ * perceived brightness of its content background. Used so we don't force
+ * white table/stat-card backgrounds on top of dark themes.
+ */
+function isDarkTheme(theme: Theme): boolean {
+  const bg = theme.layout?.content?.bg;
+  if (typeof bg !== 'string') return false;
+  const hex = bg.replace('#', '').slice(0, 6);
+  if (hex.length !== 6 || !/^[0-9a-f]{6}$/i.test(hex)) return false;
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const brightness = r * 0.299 + g * 0.587 + b * 0.114;
+  return brightness < 128;
+}
+
+/**
+ * Overwrite the central theme's locked tokens with their fixed defaults.
+ *
+ * Always locked (every template): chart palette, table HEADER (navy + white).
+ * Light templates: also lock table row bgs + stat-card to default light values
+ *   so Premium Gold / Soft Blue don't tint rows or numbers.
+ * Dark templates: leave row bgs / stat-card alone so the dashboard looks
+ *   actually dark (no white islands).
+ */
+function lockChartPalette(theme: Theme | null): Theme | null {
+  if (!theme) return theme;
+  const dark = isDarkTheme(theme);
+  const chart = theme.chart ? { ...theme.chart, palette: FIXED_CHART_PALETTE } : theme.chart;
+  const table = theme.table
+    ? (dark
+        // dark theme: only force the brand header — keep dark row bgs from the theme
+        ? { ...theme.table, headerBg: FIXED_TABLE_HEADER.headerBg, headerText: FIXED_TABLE_HEADER.headerText }
+        : { ...theme.table, ...FIXED_TABLE_HEADER })
+    : theme.table;
+  const statCard = theme.statCard
+    ? (dark ? theme.statCard : { ...theme.statCard, ...FIXED_STAT_CARD })
+    : theme.statCard;
+  return { ...theme, chart, table, statCard };
+}
+
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   /** The loaded centralized theme (source of truth). */
@@ -63,15 +154,39 @@ export class ThemeService {
   /** Dashboard-level overrides (set per dashboard, cleared on navigation). */
   private dashboardOverrides: DeepPartial<Theme> | null = null;
 
+  /** User-level custom overrides (from Custom Theme tab — persisted in localStorage). */
+  private customOverrides: DeepPartial<Theme> | null = null;
+
   /** Cache of loaded theme JSON files keyed by name. */
   private themeCache = new Map<string, Theme>();
+
+  /** Cached theme manifest (list of selectable themes). */
+  private manifestCache: ThemeManifest | null = null;
 
   /** Observable that emits whenever the effective global theme changes. */
   private themeSubject = new BehaviorSubject<Theme | null>(null);
   theme$ = this.themeSubject.asObservable();
 
+  /** Observable that emits the manifest once loaded. */
+  private manifestSubject = new BehaviorSubject<ThemeManifest | null>(null);
+  manifest$ = this.manifestSubject.asObservable();
+
+  /**
+   * True while a previewed (Apply & Preview) theme is live but not yet saved.
+   * Top-bar "Save Theme" button subscribes to this to show/hide itself.
+   */
+  private pendingPreviewSubject = new BehaviorSubject<boolean>(false);
+  pendingPreview$ = this.pendingPreviewSubject.asObservable();
+
   /** Name of the currently active centralized theme. */
   currentThemeName = 'default';
+
+  /**
+   * Id of the currently active custom preset (Custom 1, Custom 2, …) if one
+   * is in effect, else `null`. Lets the Theme Selector dialog highlight the
+   * correct card on reopen, and survives reload via localStorage.
+   */
+  activePresetId: string | null = null;
 
   /** localStorage key used to persist the user's light/dark preference. */
   private static readonly STORAGE_KEY = 'dvm.theme';
@@ -93,24 +208,18 @@ export class ThemeService {
   }
 
   /**
-   * Persist the user's theme choice and reload the page.
+   * Persist the user's theme choice and apply it in-memory (no page reload).
    *
-   * We intentionally do NOT apply the theme in-memory (no loadTheme/initFromLoaded)
-   * before the reload. Doing both would:
-   *   1. Re-register the ECharts 'dvm' theme and update CSS vars in the current
-   *      page — subscribers to theme$ (and re-layout work) would run.
-   *   2. Immediately reload, causing the dashboard to render charts a second time.
-   *
-   * Reloading alone ensures the normal DashboardComponent bootstrap picks the new
-   * theme from localStorage and renders each chart exactly once under it.
+   * `init()` updates CSS variables, re-registers the ECharts 'dvm' theme, and
+   * emits on `theme$` — every chart subscribed to `theme$` re-renders under the
+   * new palette. On next page load DashboardComponent reads this key via
+   * `getUserPreference()` so the choice survives refreshes.
    */
   setTheme(themeName: string): void {
     try {
       localStorage.setItem(ThemeService.STORAGE_KEY, themeName);
     } catch { /* storage disabled — swallow */ }
-    if (typeof window !== 'undefined') {
-      window.location.reload();
-    }
+    this.init(themeName);
   }
 
   /**
@@ -119,6 +228,68 @@ export class ThemeService {
   toggleTheme(): void {
     const next = this.currentThemeName === 'dark' ? 'default' : 'dark';
     this.setTheme(next);
+  }
+
+  // ── Manifest (Theme Registry) ───────────────────────────────────
+
+  /**
+   * Load the theme manifest (list of selectable themes) from assets.
+   * Cached after first load. Safe to call multiple times.
+   */
+  loadManifest(): Observable<ThemeManifest> {
+    if (this.manifestCache) return of(this.manifestCache);
+
+    return this.http
+      .get<ThemeManifest>('assets/theme-config/themes-manifest.json')
+      .pipe(
+        tap((manifest) => {
+          this.manifestCache = manifest;
+          this.manifestSubject.next(manifest);
+        }),
+        catchError((err) => {
+          console.warn('[ThemeService] Failed to load theme manifest.', err);
+          const fallback: ThemeManifest = {
+            defaultTheme: 'default',
+            themes: [
+              {
+                id: 'default',
+                name: 'Base Light',
+                type: 'light',
+                preview: { primary: '#043D63', surface: '#ffffff', accent: '#DA291C' },
+              },
+            ],
+          };
+          this.manifestCache = fallback;
+          this.manifestSubject.next(fallback);
+          return of(fallback);
+        }),
+      );
+  }
+
+  /** Synchronous accessor — returns the cached manifest or null if not loaded yet. */
+  getManifest(): ThemeManifest | null {
+    return this.manifestCache;
+  }
+
+  // ── Persistence (LocalStorage) ──────────────────────────────────
+
+  /** Read the saved active theme id from localStorage. */
+  getSavedThemeName(): string | null {
+    try {
+      return localStorage.getItem(STORAGE_KEY_ACTIVE_THEME);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Read saved custom overrides (from Custom Theme tab) from localStorage. */
+  getSavedCustomOverrides(): DeepPartial<Theme> | null {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      return raw ? (JSON.parse(raw) as DeepPartial<Theme>) : null;
+    } catch {
+      return null;
+    }
   }
 
   // ── Initialization ──────────────────────────────────────────────
@@ -188,6 +359,235 @@ export class ThemeService {
     );
   }
 
+  // ── User Theme Selection (Preview / Save / Reset) ───────────────
+
+  /**
+   * Boot-time initialization that checks localStorage first.
+   * Resolution order: saved theme (if any) → fallback name → 'default'.
+   * Also reapplies any saved custom overrides on top.
+   */
+  initFromPersistence(fallbackName = 'default'): void {
+    const savedCustom = this.getSavedCustomOverrides();
+    if (savedCustom) this.customOverrides = savedCustom;
+    this.activePresetId = this.getSavedActivePresetId();
+
+    const savedName = this.getSavedThemeName();
+    const nameToLoad = savedName || fallbackName;
+    this.init(nameToLoad);
+  }
+
+  /**
+   * Temporarily apply a theme without persisting it.
+   * Used by the Theme Selector's "Apply & Preview" action.
+   */
+  previewTheme(themeName: string): void {
+    this.init(themeName);
+  }
+
+  /**
+   * Apply + persist a theme selection to localStorage.
+   * Used by the Theme Selector's "Save" action.
+   */
+  saveTheme(themeName: string): void {
+    this.activePresetId = null;
+    this.init(themeName);
+    try {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, themeName);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist theme selection.', e);
+    }
+  }
+
+  /**
+   * Temporarily layer custom overrides (e.g. custom side-nav / top-nav colors)
+   * on top of the current central theme without persisting.
+   */
+  previewCustomOverrides(overrides: DeepPartial<Theme>): void {
+    this.customOverrides = overrides;
+    this.applyGlobalTheme();
+  }
+
+  /**
+   * Apply a template live (no persistence) and flag a pending preview so the
+   * toolbar Save button shows. Clears any in-memory custom overrides first
+   * (matches the Templates-tab Save semantics).
+   */
+  applyTemplatePreview(themeName: string): void {
+    this.customOverrides = null;
+    this.activePresetId = null;
+    this.init(themeName);
+    this.pendingPreviewSubject.next(true);
+  }
+
+  /**
+   * Apply custom overrides live on top of the active template (no persistence)
+   * and flag a pending preview.
+   */
+  applyCustomOverridesPreview(overrides: DeepPartial<Theme>): void {
+    this.customOverrides = overrides;
+    this.applyGlobalTheme();
+    this.pendingPreviewSubject.next(true);
+  }
+
+  // ── Custom Presets (multiple named user-created templates) ──────
+
+  /** Read the saved list of custom presets (Custom 1, Custom 2 …). */
+  getCustomPresets(): CustomPreset[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_PRESETS);
+      return raw ? (JSON.parse(raw) as CustomPreset[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Add a new preset or update an existing one (matched by id). */
+  upsertCustomPreset(preset: CustomPreset): void {
+    const presets = this.getCustomPresets();
+    const idx = presets.findIndex((p) => p.id === preset.id);
+    if (idx >= 0) {
+      presets[idx] = preset;
+    } else {
+      presets.push(preset);
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_PRESETS, JSON.stringify(presets));
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist custom presets.', e);
+    }
+  }
+
+  /** Remove a custom preset by id. */
+  deleteCustomPreset(id: string): void {
+    const presets = this.getCustomPresets().filter((p) => p.id !== id);
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_PRESETS, JSON.stringify(presets));
+    } catch {
+      /* ignore */
+    }
+    if (this.activePresetId === id) {
+      this.activePresetId = null;
+      try {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  /**
+   * Apply a saved custom preset live: load its base template and layer the
+   * preset's overrides on top, then flag a pending preview so the toolbar
+   * Save button shows.
+   */
+  applyCustomPresetPreview(preset: CustomPreset): void {
+    this.customOverrides = preset.overrides;
+    this.activePresetId = preset.id;
+    this.init(preset.baseTemplate); // applyGlobalTheme runs inside init
+    this.pendingPreviewSubject.next(true);
+  }
+
+  /** Read the persisted active-preset id, if any. */
+  getSavedActivePresetId(): string | null {
+    try {
+      return localStorage.getItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Persist the currently-applied template + customOverrides to localStorage
+   * and clear the pending-preview flag. Called from the toolbar Save button.
+   */
+  commitPendingPreview(): void {
+    try {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, this.currentThemeName);
+      if (this.customOverrides) {
+        localStorage.setItem(
+          STORAGE_KEY_CUSTOM_OVERRIDES,
+          JSON.stringify(this.customOverrides),
+        );
+      } else {
+        localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      }
+      if (this.activePresetId) {
+        localStorage.setItem(STORAGE_KEY_ACTIVE_PRESET_ID, this.activePresetId);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+      }
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist pending preview.', e);
+    }
+    this.pendingPreviewSubject.next(false);
+  }
+
+  /**
+   * Drop the in-flight preview and reload the last-saved template + customs.
+   */
+  discardPendingPreview(): void {
+    if (!this.pendingPreviewSubject.value) return;
+    this.customOverrides = this.getSavedCustomOverrides();
+    this.activePresetId = this.getSavedActivePresetId();
+    const savedName = this.getSavedThemeName() || 'default';
+    this.init(savedName);
+    this.pendingPreviewSubject.next(false);
+  }
+
+  /** Apply + persist custom overrides to localStorage. */
+  saveCustomOverrides(overrides: DeepPartial<Theme>): void {
+    this.previewCustomOverrides(overrides);
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_OVERRIDES, JSON.stringify(overrides));
+    } catch (e) {
+      console.warn('[ThemeService] Could not persist custom overrides.', e);
+    }
+  }
+
+  /** Clear only the custom overrides layer (leaves the active template intact). */
+  clearCustomOverrides(): void {
+    this.customOverrides = null;
+    this.activePresetId = null;
+    try {
+      localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+    } catch {
+      /* ignore */
+    }
+    this.applyGlobalTheme();
+  }
+
+  /**
+   * Discard any preview-only changes and restore the last-saved state.
+   * Useful when the user closes the selector without hitting Save.
+   */
+  cancelPreview(fallbackName = 'default'): void {
+    const savedCustom = this.getSavedCustomOverrides();
+    this.customOverrides = savedCustom;
+    this.activePresetId = this.getSavedActivePresetId();
+    const savedName = this.getSavedThemeName() || fallbackName;
+    this.init(savedName);
+  }
+
+  /**
+   * Wipe all persisted theme state and reload the base default.
+   * Used by the Theme Selector's "Reset to Default" action.
+   */
+  resetToDefault(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_THEME);
+      localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
+    } catch {
+      /* ignore */
+    }
+    this.customOverrides = null;
+    this.activePresetId = null;
+    const defaultName = this.manifestCache?.defaultTheme || 'default';
+    this.init(defaultName);
+  }
+
   // ── Dashboard-Level Overrides ───────────────────────────────────
 
   /**
@@ -223,7 +623,17 @@ export class ThemeService {
       console.warn('[ThemeService] Theme not initialized. Call init() first.');
       return {} as Theme;
     }
-    return deepMerge(this.centralTheme, this.dashboardOverrides, widgetOverrides);
+    // Merge order (lowest → highest priority):
+    //   centralTheme < dashboardOverrides < customOverrides < widgetOverrides
+    // Custom (user) intentionally wins over dashboard so the Custom Theme tab
+    // can override per-dashboard defaults. Widget-level overrides still win
+    // because they're intentional per-widget configuration.
+    return deepMerge(
+      lockChartPalette(this.centralTheme)!,
+      this.dashboardOverrides,
+      this.customOverrides,
+      widgetOverrides,
+    );
   }
 
   /** Convenience: resolve only chart theme tokens. */
@@ -249,19 +659,41 @@ export class ThemeService {
    */
   private applyGlobalTheme(): void {
     if (!this.centralTheme) return;
-    const theme = deepMerge(this.centralTheme, this.dashboardOverrides);
-    this.applyCssVariables(theme);
+    // Merge order matches resolve(): user customs intentionally win over
+    // dashboard config. Chart palette stays locked to the fixed default.
+    const theme = deepMerge(
+      lockChartPalette(this.centralTheme)!,
+      this.dashboardOverrides,
+      this.customOverrides,
+    );
+    this.applyThemeTokensTo(theme);
     this.registerEChartsTheme(theme);
     this.themeSubject.next(theme);
   }
 
   /**
-   * Set every --dvm-* CSS variable on <html> so SCSS stylesheets can consume them.
+   * Compute what the resolved theme WOULD be with the given custom overrides —
+   * without mutating any state. Used by the Theme Selector's preview pane.
    */
-  private applyCssVariables(theme: Theme): void {
-    const root = document.documentElement;
+  previewMerge(customOverrides?: DeepPartial<Theme>): Theme | null {
+    if (!this.centralTheme) return null;
+    return deepMerge(lockChartPalette(this.centralTheme)!, customOverrides);
+  }
+
+  /**
+   * Set every --dvm-* CSS variable on the target element (default: <html>).
+   * Public so the Theme Selector can scope the variables to its preview pane,
+   * making a theme "preview" that only affects the dialog content.
+   */
+  applyThemeTokensTo(
+    theme: Theme,
+    target: HTMLElement = document.documentElement,
+  ): void {
     const set = (k: string, v: string | number) =>
-      root.style.setProperty(k, String(v));
+      target.style.setProperty(k, String(v));
+
+    // Typography — optional global font family (Custom Theme tab)
+    if (theme.fontFamily) set('--dvm-font-family', theme.fontFamily);
 
     // Layout — Sidebar
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);
@@ -279,6 +711,10 @@ export class ThemeService {
     set('--dvm-content-bg', theme.layout.content.bg);
     set('--dvm-content-text', theme.layout.content.text);
     set('--dvm-content-heading-text', theme.layout.content.headingText);
+    // Optional dashboard background image (Custom Theme tab upload).
+    // Stored as a CSS `url(...)` string — pass `none` when unset so styles.scss
+    // can use the var directly without an additional fallback.
+    set('--dvm-content-bg-image', theme.layout.content.bgImage || 'none');
 
     // Card
     set('--dvm-card-bg', theme.card.bg);
@@ -288,6 +724,9 @@ export class ThemeService {
     set('--dvm-card-border-color', theme.card.borderColor);
     set('--dvm-card-shadow', theme.card.shadow);
     set('--dvm-card-hover-shadow', theme.card.hoverShadow);
+    // Optional card corner radius (Custom Theme tab). Falls back to the
+    // default 8px in styles.scss if unset.
+    if (theme.card.borderRadius) set('--dvm-card-border-radius', theme.card.borderRadius);
 
     // Table
     set('--dvm-table-header-bg', theme.table.headerBg);

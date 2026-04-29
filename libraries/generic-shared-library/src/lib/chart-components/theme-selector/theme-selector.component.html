@@ -1,0 +1,262 @@
+<div class="theme-selector">
+  <div class="ts-header">
+    <div class="ts-title">
+      <mat-icon>palette</mat-icon>
+      <span>Theme Options</span>
+    </div>
+    <button mat-icon-button (click)="close()" aria-label="Close">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-tab-group animationDuration="200ms" class="ts-tabs"
+                 [(selectedIndex)]="activeTabIndex"
+                 (selectedTabChange)="onTabChange($event)">
+
+    <!-- ─────────── TEMPLATES TAB ─────────── -->
+    <mat-tab label="Templates">
+      <div class="ts-tab-body">
+        <p class="ts-hint">Pick a template, hit <b>Apply &amp; Preview</b> to try it across the app.</p>
+
+        <p class="ts-section-header">Default Templates</p>
+        <div class="ts-grid">
+          <button
+            type="button"
+            *ngFor="let t of themes"
+            class="ts-card"
+            [class.selected]="selectedId === t.id"
+            [class.active]="activeId === t.id"
+            (click)="selectTemplate(t.id)">
+            <div class="ts-swatches">
+              <span class="sw" [style.background]="t.preview.primary"></span>
+              <span class="sw" [style.background]="t.preview.surface"></span>
+              <span class="sw" [style.background]="t.preview.accent"></span>
+            </div>
+            <div class="ts-card-name">{{ t.name }}</div>
+            <div class="ts-card-type">{{ t.type }}</div>
+            <span class="ts-active-pill" *ngIf="activeId === t.id">Active</span>
+          </button>
+        </div>
+
+        <!-- ── User-created custom presets (Custom 1, Custom 2, …) ── -->
+        <div *ngIf="customPresets.length > 0" class="ts-custom-presets">
+          <p class="ts-section-header">Custom Templates</p>
+          <div class="ts-grid">
+            <div
+              *ngFor="let p of customPresets"
+              class="ts-card ts-card-with-delete"
+              [class.selected]="selectedId === p.id"
+              [class.active]="activeId === p.id">
+              <button
+                type="button"
+                class="ts-card-body-btn"
+                (click)="selectTemplate(p.id)">
+                <div class="ts-swatches">
+                  <span class="sw" [style.background]="presetSwatches(p)[0]"></span>
+                  <span class="sw" [style.background]="presetSwatches(p)[1]"></span>
+                  <span class="sw" [style.background]="presetSwatches(p)[2]"></span>
+                </div>
+                <div class="ts-card-name">{{ p.name }}</div>
+                <div class="ts-card-type">CUSTOM</div>
+              </button>
+              <span class="ts-active-pill" *ngIf="activeId === p.id">Active</span>
+              <!-- Top-right cross to remove this custom preset. stopPropagation
+                   so clicking the X doesn't also select the card. -->
+              <button
+                type="button"
+                class="ts-card-delete"
+                aria-label="Delete custom template"
+                (click)="deleteCustomPreset(p, $event)">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <button
+            *ngIf="selectedCustomPreset"
+            type="button"
+            mat-stroked-button
+            class="ts-edit-custom-btn"
+            (click)="editCustomPreset(selectedCustomPreset!, $event)">
+            <mat-icon>edit</mat-icon>
+            <span>Edit</span>
+          </button>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- ─────────── CUSTOM TAB ─────────── -->
+    <mat-tab label="Custom">
+      <div class="ts-tab-body">
+        <p class="ts-section-header">{{ customSectionHeading }}</p>
+        <p class="ts-hint">
+          {{ editingPresetId
+              ? 'Update the colors and styling for this custom template.'
+              : 'Tweak any token below — Save adds this as a new custom template.' }}
+        </p>
+
+        <div class="ts-custom-row">
+          <label>Side Nav color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.sidebarBg" />
+            <input type="text" [(ngModel)]="custom.sidebarBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Top Nav color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.toolbarBg" />
+            <input type="text" [(ngModel)]="custom.toolbarBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Dashboard background</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.contentBg" />
+            <input type="text" [(ngModel)]="custom.contentBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Card header color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.cardHeaderBg" />
+            <input type="text" [(ngModel)]="custom.cardHeaderBg" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Text color</label>
+          <div class="ts-color-input">
+            <input type="color" [(ngModel)]="custom.contentText" />
+            <input type="text" [(ngModel)]="custom.contentText" class="ts-hex" />
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Background image</label>
+          <div class="ts-bg-image">
+            <div class="ts-bg-image-controls">
+              <input
+                type="file"
+                accept="image/*"
+                (change)="onBackgroundImageSelected($event)"
+                #bgFileInput
+                hidden />
+              <button
+                type="button"
+                mat-stroked-button
+                (click)="bgFileInput.click()"
+                class="ts-bg-image-btn">
+                <mat-icon>upload</mat-icon>
+                <span>{{ custom.contentBgImageDataUrl ? 'Replace' : 'Upload image' }}</span>
+              </button>
+              <button
+                *ngIf="custom.contentBgImageDataUrl"
+                type="button"
+                mat-stroked-button
+                color="warn"
+                (click)="removeBackgroundImage()"
+                class="ts-bg-image-btn">
+                <mat-icon>delete</mat-icon>
+                <span>Remove</span>
+              </button>
+            </div>
+            <div
+              *ngIf="custom.contentBgImageDataUrl"
+              class="ts-bg-image-preview"
+              [style.background-image]="'url(' + custom.contentBgImageDataUrl + ')'">
+            </div>
+            <div *ngIf="bgImageWarning" class="ts-bg-image-warning">{{ bgImageWarning }}</div>
+          </div>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Font Family</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.fontFamily">
+              <mat-option *ngFor="let f of fontChoices" [value]="f.stack">{{ f.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Card border radius</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.cardBorderRadius">
+              <mat-option *ngFor="let r of radiusChoices" [value]="r.value">{{ r.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="ts-custom-row">
+          <label>Card style</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.cardStyle">
+              <mat-option *ngFor="let s of cardStyleChoices" [value]="s.value">{{ s.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </div>
+    </mat-tab>
+
+  </mat-tab-group>
+
+  <!-- ─────────── SHARED PREVIEW PANE (commented out) ───────────
+  <div class="ts-preview-wrap">
+    <div class="ts-preview-label">
+      <mat-icon>visibility</mat-icon>
+      <span>Preview</span>
+      <span class="ts-preview-name" *ngIf="previewThemeName">· {{ previewThemeName }}</span>
+    </div>
+    <div class="ts-preview" #previewPane>
+      <div class="prev-toolbar">
+        <span class="prev-logo"></span>
+        <span class="prev-app-title">Dashboard</span>
+        <span class="prev-spacer"></span>
+        <span class="prev-user">User</span>
+      </div>
+      <div class="prev-body">
+        <aside class="prev-sidebar">
+          <div class="prev-nav-item active">Overview</div>
+          <div class="prev-nav-item">Reports</div>
+          <div class="prev-nav-item">Settings</div>
+        </aside>
+        <main class="prev-main">
+          <div class="prev-card">
+            <div class="prev-card-header">Sample Card</div>
+            <div class="prev-card-body">
+              <div class="prev-palette">
+                <span *ngFor="let c of previewPalette" [style.background]="c"></span>
+              </div>
+              <div class="prev-card-text">The quick brown fox jumps over the lazy dog.</div>
+              <button class="prev-btn" type="button">Primary Action</button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+  -->
+
+  <!-- ─────────── SHARED FOOTER (TAB-AWARE) ─────────── -->
+  <div class="ts-footer">
+    <ng-container *ngIf="activeTabIndex === 0">
+      <button mat-stroked-button color="warn" (click)="resetAll()">Reset to Default</button>
+      <span class="ts-spacer"></span>
+      <button mat-flat-button color="primary" [disabled]="!selectedId" (click)="applyPreview()">
+        Apply &amp; Preview
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="activeTabIndex === 1">
+      <button mat-stroked-button color="warn" (click)="clearCustom()">Clear Custom</button>
+      <span class="ts-spacer"></span>
+      <button mat-flat-button color="primary" (click)="applyCustomPreview()">
+        Apply &amp; Preview
+      </button>
+    </ng-container>
+  </div>
+</div>
