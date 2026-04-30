@@ -783,6 +783,20 @@ export class ThemeService {
     set('--dvm-filter-border-color', theme.filter.borderColor);
     set('--dvm-filter-text', theme.filter.text);
     set('--dvm-filter-icon-color', theme.filter.iconColor);
+    // Optional dropdown-option hover/selected overrides — only emit when
+    // the theme provides them, so non-opting themes keep Material defaults.
+    // Explicitly remove on theme switch so a previous theme's value doesn't
+    // linger after switching back to a non-opting one.
+    if (theme.filter.optionHoverBg) {
+      set('--dvm-filter-option-hover-bg', theme.filter.optionHoverBg);
+    } else {
+      target.style.removeProperty('--dvm-filter-option-hover-bg');
+    }
+    if (theme.filter.optionHoverText) {
+      set('--dvm-filter-option-hover-text', theme.filter.optionHoverText);
+    } else {
+      target.style.removeProperty('--dvm-filter-option-hover-text');
+    }
 
     // Stat Card
     set('--dvm-stat-card-bg', theme.statCard.bg);

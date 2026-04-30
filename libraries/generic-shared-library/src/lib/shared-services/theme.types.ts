@@ -101,6 +101,12 @@ export interface FilterTheme {
   borderColor: string;
   text: string;
   iconColor: string;
+  /** Optional override for dropdown option hover/selected background. */
+  optionHoverBg?: string;
+  /** Optional override for dropdown option hover/selected text color.
+   *  High-contrast themes need this because the bright hover bg leaves
+   *  the default light text unreadable. */
+  optionHoverText?: string;
 }
 
 export interface StatCardTheme {
