@@ -234,7 +234,6 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
       color: seriesNames.map((name, index) => resolveScatterColor(name, index, chartConfig)),
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
         formatter: (params: any) => this.buildTooltip(params, chartConfig),
       },
       legend: {
