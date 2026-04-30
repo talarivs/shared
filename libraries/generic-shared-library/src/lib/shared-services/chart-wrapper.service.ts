@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
 import { GlobalFilterService } from './global-filter-service';
@@ -95,6 +96,7 @@ export class ChartWrapperService {
   constructor(
     private globalFilterService: GlobalFilterService,
     private chartFilterHandler: ChartFilterHandlerService,
+    private router: Router,
   ) {}
 
   /**
@@ -102,7 +104,7 @@ export class ChartWrapperService {
    * Each component gets its own instance to track its own state.
    */
   createInstance(): ChartWrapperInstance {
-    return new ChartWrapperInstance(this.globalFilterService, this.chartFilterHandler);
+    return new ChartWrapperInstance(this.globalFilterService, this.chartFilterHandler, this.router);
   }
 }
 
@@ -126,6 +128,7 @@ export class ChartWrapperInstance {
   constructor(
     private globalFilterService: GlobalFilterService,
     private chartFilterHandler: ChartFilterHandlerService,
+    private router: Router,
   ) {}
 
   // ========================
@@ -328,6 +331,8 @@ export class ChartWrapperInstance {
 
   /** Click handler for category-based charts (bar, line, stacked-bar, etc.) */
   private handleCategoryChartClick(params: any): void {
+    if (this.handleNavigationAction(params)) return;
+
     // Ignore legend clicks — handled by legendselectchanged
     if (params?.componentType === 'legend') {
       params?.event?.event?.preventDefault?.();
@@ -376,6 +381,8 @@ export class ChartWrapperInstance {
 
   /** Click handler for legend-only charts (pie, donut, treemap) */
   private handleLegendOnlyChartClick(params: any): void {
+    if (this.handleNavigationAction(params)) return;
+
     if (this.data?.enableLabelClick || this.data?.enableLegendClick) {
       this.handleSliceClick(params.name);
     } else {
@@ -1030,5 +1037,91 @@ export class ChartWrapperInstance {
       if (c && (!Array.isArray(c) || c.length > 0)) return c;
     }
     return [];
+  }
+
+  private handleNavigationAction(params: any): boolean {
+    const action = this.data?.navigateAction || (this.data?.navigateTo ? { route: this.data.navigateTo } : null);
+    if (!action) return false;
+
+    const rawPath = action.route || action.path || action.url || this.data?.navigateTo;
+    if (!rawPath) return false;
+
+    const context = this.buildNavigationContext(params);
+    const path = this.replaceTokens(String(rawPath), context);
+    const queryParams = this.resolveMap(action.queryParams, context);
+    const state = this.resolveState(action, context);
+    const openInNewTab = action.openIn === 'new_tab' || action.openInNewTab === true;
+
+    if (openInNewTab) {
+      const url = this.router.serializeUrl(this.router.createUrlTree([path], { queryParams }));
+      window.open(url, '_blank');
+      return true;
+    }
+
+    this.router.navigate([path], { queryParams, state });
+    return true;
+  }
+
+  private buildNavigationContext(params: any): Record<string, any> {
+    return {
+      event: {
+        name: params?.name,
+        value: params?.value,
+        seriesName: params?.seriesName,
+        dataIndex: params?.dataIndex,
+        componentType: params?.componentType,
+        axisValue: params?.value,
+      },
+      data: this.data || {},
+      context: {
+        widgetId: this.data?.widgetId,
+      },
+      widgetId: this.data?.widgetId,
+    };
+  }
+
+  private resolveState(action: any, context: Record<string, any>): Record<string, any> | undefined {
+    const state = this.resolveMap(action.state, context);
+    const payload = this.resolveMap(action.payload, context);
+    if (action.stateKey) {
+      return { ...(state || {}), [action.stateKey]: payload || {} };
+    }
+    if (state && payload) return { ...state, ...payload };
+    return state || payload;
+  }
+
+  private resolveMap(source: any, context: Record<string, any>): Record<string, any> | undefined {
+    if (!source || typeof source !== 'object') return undefined;
+    const out: Record<string, any> = {};
+    Object.keys(source).forEach((key) => {
+      out[key] = this.resolveValue(source[key], context);
+    });
+    return out;
+  }
+
+  private resolveValue(value: any, context: Record<string, any>): any {
+    if (typeof value === 'string') {
+      if (value.startsWith('$')) return this.resolveToken(value, context);
+      return this.replaceTokens(value, context);
+    }
+    if (Array.isArray(value)) return value.map((v) => this.resolveValue(v, context));
+    if (value && typeof value === 'object') {
+      const out: Record<string, any> = {};
+      Object.keys(value).forEach((k) => (out[k] = this.resolveValue(value[k], context)));
+      return out;
+    }
+    return value;
+  }
+
+  private replaceTokens(input: string, context: Record<string, any>): string {
+    return String(input).replace(/\$[a-zA-Z0-9_.-]+/g, (token) => {
+      const value = this.resolveToken(token, context);
+      return value === undefined || value === null ? '' : String(value);
+    });
+  }
+
+  private resolveToken(token: string, context: Record<string, any>): any {
+    const path = token.replace(/^\$/, '');
+    return path.split('.').reduce((acc: any, part: string) => (acc == null ? undefined : acc[part]), context);
   }
 }
