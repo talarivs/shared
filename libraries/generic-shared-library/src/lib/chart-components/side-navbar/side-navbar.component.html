@@ -91,6 +91,7 @@
                       [mode]="isMobileLayout ? 'over' : 'side'"
                       [opened]="isMobileLayout ? isMobileDrawerOpen : true"
                       class="sidenav transition-all duration-300 ease-in-out"
+                      [class.is-resizing]="isResizingSidebar"
                       [style.overflow]="'hidden'"
                       style="top: var(--top-toolbar-height);
                         height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));
@@ -98,7 +99,8 @@
                         z-index: 1000;
                         background-color: var(--dvm-sidebar-bg, #97c6f9);
                         color: var(--dvm-sidebar-text, #000);"
-                      [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : 'clamp(220px, 16vw, 320px)')">
+                      [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : sidebarExpandedWidth + 'px')"
+                      [style.transition]="isResizingSidebar ? 'none' : null">
 
       <div class="flex items-center justify-between px-3" style="padding-top: 24px; padding-bottom: 8px;">
         <button mat-icon-button (click)="toggleSidebar()"
@@ -253,6 +255,17 @@
           <img [src]="logo" alt="SIM Advisory" class="sim-logo">
           <span *ngIf="!isCollapsed" class="sim-text">{{ companyText }}</span>
         </div>
+      </div>
+
+      <!-- Resize handle — drag to set sidebar width. Hidden on mobile and
+           when collapsed. Persists to localStorage on release. -->
+      <div *ngIf="!isMobileLayout && !isCollapsed"
+           class="sidebar-resize-handle"
+           [class.dragging]="isResizingSidebar"
+           role="separator"
+           aria-label="Resize sidebar"
+           aria-orientation="vertical"
+           (pointerdown)="startSidebarResize($event)">
       </div>
 
     </mat-sidenav>
