@@ -9,12 +9,15 @@ import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-horizontal-bar-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './horizontal-bar-chart.component.html',
   styleUrl: './horizontal-bar-chart.component.scss',
 })
@@ -30,7 +33,10 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   private configService = inject(ConfigService);
   private chartFilterHandler = inject(ChartFilterHandlerService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: { category: string[]; value: number[] };
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -48,6 +54,18 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init is required because ECharts' registered 'dvm' theme
+    // updates do NOT propagate to already-initialized chart instances.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -55,7 +73,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -110,6 +128,9 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   protected renderChart(chartData?: { category: string[]; value: number[] }): void {
     if (!this.data) return;
 
+    if (chartData) this.lastChartData = chartData;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allCategories = chartData?.category || [];
 
     const extendLeft = this.data.orientation === 'left';
@@ -147,6 +168,12 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         axisPointer: { type: 'shadow' },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
@@ -161,7 +188,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
             const categoryLabel = tooltipLabels.category || 'Category';
             const valueLabel = tooltipLabels.value || 'Value';
             const formattedValue = this.data?.useCommaStat ? formatDecimalWithCommas(value) : value;
-            return `${categoryLabel}: ${category}<br/>${valueLabel}: ${formattedValue}`;
+            return `<div style="text-align:left;"><div><b>${categoryLabel}:</b> ${category}</div><div><b>${valueLabel}:</b> ${formattedValue}</div></div>`;
           };
         })(),
       },
@@ -185,7 +212,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
               return {
                 value,
                 itemStyle: {
-                  color: isSelected ? this.data.barColor || '#91CC75' : 'rgba(200, 200, 200, 0.3)',
+                  color: isSelected ? this.data.barColor || theme.chart?.palette?.[1] || '#91CC75' : 'rgba(200, 200, 200, 0.3)',
                 },
                 label: {
                   show: true,
@@ -194,7 +221,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
                     const val = params.value;
                     return val < 0 ? 'insideLeft' : 'insideRight';
                   },
-                  color: 'black',
+                  color: theme.chart?.textColor || 'black',
                   formatter: ({ value }: any) => formatStat(value),
                 },
               };
@@ -248,6 +275,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   // Custom highlight: color-based (not opacity-based)
   protected applyCategoryHighlight(categories?: string[]): void {
     if (!this.myChart) return;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const option = this.myChart.getOption() as any;
     if (!option?.series?.[0]?.data) return;
 
@@ -259,7 +287,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
         ...original,
         itemStyle: {
           ...(original?.itemStyle || {}),
-          color: isSelected ? this.data.barColor || '#91CC75' : 'rgba(200, 200, 200, 0.3)',
+          color: isSelected ? this.data.barColor || theme.chart?.palette?.[1] || '#91CC75' : 'rgba(200, 200, 200, 0.3)',
         },
       };
     });
@@ -269,6 +297,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
 
   protected resetCategoryHighlight(): void {
     if (!this.myChart) return;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const option = this.myChart.getOption() as any;
     if (!option?.series?.[0]?.data) return;
 
@@ -276,7 +305,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
       ...item,
       itemStyle: {
         ...(item?.itemStyle || {}),
-        color: this.data.barColor || '#91CC75',
+        color: this.data.barColor || theme.chart?.palette?.[1] || '#91CC75',
       },
     }));
 
@@ -294,6 +323,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

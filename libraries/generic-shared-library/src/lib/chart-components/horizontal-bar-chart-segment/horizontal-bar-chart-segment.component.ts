@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnDestroy, ViewChild, inject } from '@angular/core';
 import * as echarts from 'echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
@@ -33,15 +33,18 @@ interface SegmentParentGroup extends SegmentDistributionRow {
 
 type StyleVarMap = Record<string, string>;
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-horizontal-bar-chart-segment',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './horizontal-bar-chart-segment.component.html',
   styleUrl: './horizontal-bar-chart-segment.component.scss',
 })
 export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  @ViewChild('segmentRoot', { static: true }) segmentRoot!: ElementRef<HTMLElement>;
 
   protected myChart: echarts.ECharts | null = null;
   protected allSeriesNames: string[] = [];
@@ -59,6 +62,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private reflowSub?: Subscription;
+  private layoutObserver?: ResizeObserver;
 
   ngAfterViewInit(): void {
     this.refreshVisualConfig();
@@ -76,6 +80,11 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
 
     this.updateLayoutMode();
     this.loadAndRenderChart();
+
+    this.layoutObserver = new ResizeObserver(() => {
+      this.updateLayoutMode();
+    });
+    this.layoutObserver.observe(this.segmentRoot.nativeElement);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.updateLayoutMode();
@@ -432,11 +441,16 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
   }
 
   private updateLayoutMode(): void {
-    this.compactMode = window.innerWidth < 768;
+    const containerWidth =
+      this.segmentRoot?.nativeElement?.clientWidth ||
+      this.segmentRoot?.nativeElement?.getBoundingClientRect?.().width ||
+      window.innerWidth;
+    this.compactMode = containerWidth < 992;
   }
 
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.layoutObserver?.disconnect();
   }
 }

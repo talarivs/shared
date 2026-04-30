@@ -16,6 +16,7 @@ import { debounceTime, EMPTY, Subject, Subscription, switchMap, takeUntil } from
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'lib-drill-down',
@@ -213,8 +214,10 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
           return null;
         }
 
+        // Per UI Standards (Point 4): headers in Capital Case unless overridden
+        const headerCase = (this.data?.textCase || 'capital') as any;
         const column: any = {
-          name: header.name,
+          name: formatDisplayText(header.name, headerCase),
           prop: header.prop,
           width: header.width || undefined,
           type: header.type || undefined,
@@ -224,10 +227,18 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
           frozenLeft: header.frozenLeft || false,
         };
 
+        // Build CSS classes: alignment + optional partition line divider
+        const classes: string[] = [];
         if (header.alignment) {
-          const alignmentClass = `text-${header.alignment}`;
-          column.headerClass = alignmentClass;
-          column.cellClass = alignmentClass;
+          classes.push(`text-${header.alignment}`);
+        }
+        // Table partition lines (UI Standards Point 5)
+        if (this.showDivider(header.prop)) {
+          classes.push('column-divider');
+        }
+        if (classes.length > 0) {
+          column.headerClass = classes.join(' ');
+          column.cellClass = classes.join(' ');
         }
 
         column.headerTemplate = this.infoIconHeader;
@@ -436,6 +447,19 @@ export class DrillDownComponent implements AfterViewInit, OnDestroy {
     const path = navItem.path.startsWith('/') ? navItem.path.substring(1) : navItem.path;
     const fullUrl = `${location.origin}/${path}?${queryString}`;
     window.open(fullUrl, '_blank');
+  }
+
+  /**
+   * Configurable column partition lines (UI Standards Point 5).
+   *   data.showColumnDividers = true        → show on ALL columns
+   *   data.dividerColumns = ['col1']        → show only after specified columns
+   */
+  showDivider(columnProp: string): boolean {
+    const selective = this.data?.dividerColumns;
+    if (Array.isArray(selective) && selective.length > 0) {
+      return selective.includes(columnProp);
+    }
+    return this.data?.showColumnDividers === true;
   }
 
   ngOnDestroy(): void {

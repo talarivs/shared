@@ -1,0 +1,537 @@
+import { CommonModule } from '@angular/common';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTabsModule } from '@angular/material/tabs';
+import { Subscription } from 'rxjs';
+
+import { ThemeService } from '../../shared-services/theme.service';
+import {
+  CustomPreset,
+  DeepPartial,
+  Theme,
+  ThemeManifestEntry,
+} from '../../shared-services/theme.types';
+
+type FontChoice = {
+  label: string;
+  stack: string;
+};
+
+const FONT_CHOICES: FontChoice[] = [
+  { label: 'Inter (Default)', stack: "'Inter', -apple-system, sans-serif" },
+  { label: 'Arial', stack: "'Arial', Helvetica, sans-serif" },
+  { label: 'Roboto', stack: "'Roboto', 'Helvetica Neue', Arial, sans-serif" },
+  { label: 'Georgia', stack: "'Georgia', 'Times New Roman', serif" },
+  { label: 'Courier New', stack: "'Courier New', Courier, monospace" },
+];
+
+type RadiusChoice = {
+  label: string;
+  value: string;
+};
+
+const RADIUS_CHOICES: RadiusChoice[] = [
+  { label: 'None (square)', value: '0px' },
+  { label: 'Small (4px)', value: '4px' },
+  { label: 'Medium (8px) — Default', value: '8px' },
+  { label: 'Large (12px)', value: '12px' },
+  { label: 'Extra Large (16px)', value: '16px' },
+  { label: 'Pill (24px)', value: '24px' },
+];
+
+/**
+ * Card style preset — semantic choice that maps to a {shadow, borderColor}
+ * pair. From the theme-customization design doc (§3.8 Components).
+ */
+type CardStyle = 'flat' | 'elevated' | 'bordered';
+
+interface CardStyleChoice {
+  label: string;
+  value: CardStyle;
+  shadow: string;
+  borderColor: string;
+}
+
+const CARD_STYLE_CHOICES: CardStyleChoice[] = [
+  {
+    label: 'Flat (no shadow)',
+    value: 'flat',
+    shadow: 'none',
+    borderColor: 'transparent',
+  },
+  {
+    label: 'Elevated (shadow) — Default',
+    value: 'elevated',
+    shadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+    borderColor: 'transparent',
+  },
+  {
+    label: 'Bordered (visible border)',
+    value: 'bordered',
+    shadow: 'none',
+    borderColor: 'rgba(0, 0, 0, 0.15)',
+  },
+];
+
+@Component({
+  selector: 'app-theme-selector',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+    MatTabsModule,
+  ],
+  templateUrl: './theme-selector.component.html',
+  styleUrl: './theme-selector.component.scss',
+})
+export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy {
+  private themeService = inject(ThemeService);
+  private dialogRef = inject(MatDialogRef<ThemeSelectorComponent>);
+
+  @ViewChild('previewPane') previewPane!: ElementRef<HTMLElement>;
+
+  // ── Templates tab ──
+  themes: ThemeManifestEntry[] = [];
+  selectedId: string | null = null;
+  activeId: string | null = null;
+
+  // ── Custom tab ──
+  fontChoices = FONT_CHOICES;
+  radiusChoices = RADIUS_CHOICES;
+  cardStyleChoices = CARD_STYLE_CHOICES;
+  custom = {
+    sidebarBg: '#1F4E79',
+    toolbarBg: '#1F4E79',
+    contentBg: '#F7F9FC',
+    cardHeaderBg: '#F4F7FB',
+    contentText: '#0A0A0A',
+    /** Data URL for the uploaded dashboard bg image, or empty string for none. */
+    contentBgImageDataUrl: '',
+    fontFamily: FONT_CHOICES[0].stack,
+    cardBorderRadius: RADIUS_CHOICES[2].value, // 8px (default)
+    cardStyle: 'elevated' as CardStyle,
+  };
+
+  /** Soft warning shown when an uploaded image is large enough to risk
+   * exceeding the localStorage quota when persisted. */
+  bgImageWarning = '';
+
+  // ── Shared preview / tab tracking ──
+  activeTabIndex = 0;
+  previewPalette: string[] = [];
+  previewThemeName = '';
+
+  /** All saved user-created custom presets (Custom 1, Custom 2, …). */
+  customPresets: CustomPreset[] = [];
+
+  /**
+   * Id of the preset currently being edited in the Custom tab.
+   * `null` means "new" mode (inputs reset to white/black, heading reads
+   * "New Custom Template"); a preset id means "edit" mode (inputs prefilled
+   * from that preset, heading reads "Edit Custom Template").
+   */
+  editingPresetId: string | null = null;
+
+  /**
+   * Set transiently by `editCustomPreset()` to suppress the auto-reset that
+   * fires when the Custom tab becomes active. Without this, opening Custom
+   * via the Edit button would immediately wipe the prefilled inputs.
+   */
+  private suppressNextCustomReset = false;
+
+  private sub?: Subscription;
+
+  ngOnInit(): void {
+    // Highlight whichever preset is in effect: a custom preset (if one was
+    // applied) takes precedence over the underlying base template name. So
+    // applying "Custom 1" highlights the Custom 1 card, not its baseTemplate.
+    this.activeId =
+      this.themeService.activePresetId || this.themeService.currentThemeName;
+    this.selectedId = this.activeId;
+    this.customPresets = this.themeService.getCustomPresets();
+
+    const cached = this.themeService.getManifest();
+    if (cached) {
+      this.themes = cached.themes;
+    } else {
+      this.sub = this.themeService.loadManifest().subscribe((m) => {
+        this.themes = m.themes;
+      });
+    }
+  }
+
+  /** Mat-tab-group `(selectedTabChange)` handler — when the user lands on
+   * the Custom tab via the tab label (not via Edit), reset inputs so they
+   * can build a brand-new custom from a clean white/black baseline. */
+  onTabChange(event: { index: number }): void {
+    if (event.index !== 1) return;
+    if (this.suppressNextCustomReset) {
+      this.suppressNextCustomReset = false;
+      return;
+    }
+    this.startNewCustom();
+  }
+
+  /** Switch the Custom tab into "new" mode: reset inputs + clear editing id. */
+  startNewCustom(): void {
+    this.editingPresetId = null;
+    this.resetCustomInputs();
+  }
+
+  /** Open the Custom tab in "edit" mode for a specific preset. */
+  editCustomPreset(preset: CustomPreset, event?: Event): void {
+    if (event) event.stopPropagation();
+    this.editingPresetId = preset.id;
+    this.seedCustomFromPreset(preset);
+    this.suppressNextCustomReset = true;
+    this.activeTabIndex = 1;
+  }
+
+  /** Heading shown above the Custom-tab inputs. */
+  get customSectionHeading(): string {
+    return this.editingPresetId ? 'Edit Custom Template' : 'New Custom Template';
+  }
+
+  /** True when the currently-selected card on the Templates tab is one of
+   * the user's custom presets — drives the visibility of the Edit button. */
+  get selectedCustomPreset(): CustomPreset | null {
+    if (!this.selectedId) return null;
+    return this.customPresets.find((p) => p.id === this.selectedId) || null;
+  }
+
+  /** Three preview swatches derived from a preset's overrides. */
+  presetSwatches(preset: CustomPreset): string[] {
+    return [
+      (preset.overrides.layout?.sidebar?.bg as string) || '#FFFFFF',
+      (preset.overrides.layout?.content?.bg as string) || '#FFFFFF',
+      (preset.overrides.card?.headerBg as string) || '#FFFFFF',
+    ];
+  }
+
+  // ── Custom-tab seeding & reset ─────────────────────────────────
+
+  private resetCustomInputs(): void {
+    this.custom = {
+      sidebarBg: '#FFFFFF',
+      toolbarBg: '#FFFFFF',
+      contentBg: '#FFFFFF',
+      cardHeaderBg: '#FFFFFF',
+      contentText: '#000000',
+      contentBgImageDataUrl: '',
+      fontFamily: FONT_CHOICES[0].stack,
+      cardBorderRadius: RADIUS_CHOICES[2].value,
+      cardStyle: 'elevated',
+    };
+    this.bgImageWarning = '';
+  }
+
+  private seedCustomFromPreset(preset: CustomPreset): void {
+    const o = preset.overrides;
+    this.custom.sidebarBg = (o.layout?.sidebar?.bg as string) || '#FFFFFF';
+    this.custom.toolbarBg = (o.layout?.toolbar?.bg as string) || '#FFFFFF';
+    this.custom.contentBg = (o.layout?.content?.bg as string) || '#FFFFFF';
+    this.custom.contentText = (o.layout?.content?.text as string) || '#000000';
+    this.custom.cardHeaderBg = (o.card?.headerBg as string) || '#FFFFFF';
+    this.custom.cardBorderRadius =
+      (o.card?.borderRadius as string) || RADIUS_CHOICES[2].value;
+    this.custom.fontFamily = (o.fontFamily as string) || FONT_CHOICES[0].stack;
+    // Reverse-map the saved shadow/borderColor back to a semantic CardStyle
+    // so the dropdown reflects what the user picked (elevated by default).
+    const savedShadow = o.card?.shadow as string | undefined;
+    const savedBorder = o.card?.borderColor as string | undefined;
+    const matched = CARD_STYLE_CHOICES.find(
+      (c) => c.shadow === savedShadow && c.borderColor === savedBorder,
+    );
+    this.custom.cardStyle = matched ? matched.value : 'elevated';
+
+    const savedBgImage = o.layout?.content?.bgImage as string | undefined;
+    if (savedBgImage && savedBgImage !== 'none') {
+      const match = savedBgImage.match(/^url\(["']?(.+?)["']?\)$/);
+      this.custom.contentBgImageDataUrl = match ? match[1] : '';
+    } else {
+      this.custom.contentBgImageDataUrl = '';
+    }
+    this.bgImageWarning = '';
+  }
+
+  private nextCustomName(): string {
+    const used = this.customPresets
+      .map((p) => /^Custom (\d+)$/.exec(p.name))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .map((m) => parseInt(m[1], 10));
+    const max = used.length ? Math.max(...used) : 0;
+    return `Custom ${max + 1}`;
+  }
+
+  ngAfterViewInit(): void {
+    this.seedInitialPreview();
+  }
+
+  ngOnDestroy(): void {
+    this.sub?.unsubscribe();
+  }
+
+  // ── Templates tab actions ──
+
+  selectTemplate(id: string): void {
+    this.selectedId = id;
+  }
+
+  applyPreview(): void {
+    if (!this.selectedId) return;
+    // If the selected id matches a saved custom preset, apply that preset
+    // (its base template + overrides). Otherwise treat it as a built-in
+    // template id.
+    const preset = this.customPresets.find((p) => p.id === this.selectedId);
+    if (preset) {
+      this.themeService.applyCustomPresetPreview(preset);
+      this.activeId = preset.id;
+      this.close();
+      return;
+    }
+    this.themeService.applyTemplatePreview(this.selectedId);
+    this.activeId = this.selectedId;
+    this.close();
+  }
+
+  saveTemplate(): void {
+    if (!this.selectedId) return;
+    // Picking a preset template is an intent to drop any previously-saved
+    // Custom-tab overrides — otherwise the old custom sidebar/card colors
+    // would still win over the new template via the merge order in
+    // ThemeService.applyGlobalTheme().
+    this.themeService.clearCustomOverrides();
+    this.themeService.saveTheme(this.selectedId);
+    this.activeId = this.selectedId;
+    this.close();
+  }
+
+  resetAll(): void {
+    this.themeService.resetToDefault();
+    this.close();
+  }
+
+  // ── Custom tab actions ──
+
+  /**
+   * Pick a readable text color (white or near-black) given a background hex.
+   * Uses perceived-brightness (Rec. 601 luma) — same algorithm as the dark/
+   * light theme detection in ThemeService.
+   */
+  private static contrastingText(bgHex: string): string {
+    const hex = (bgHex || '').replace('#', '').slice(0, 6);
+    if (hex.length !== 6 || !/^[0-9a-f]{6}$/i.test(hex)) return '#0A0A0A';
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    const brightness = r * 0.299 + g * 0.587 + b * 0.114;
+    return brightness < 128 ? '#FFFFFF' : '#0A0A0A';
+  }
+
+  private buildCustomOverrides(): DeepPartial<Theme> {
+    const bgImageCss = this.custom.contentBgImageDataUrl
+      ? `url("${this.custom.contentBgImageDataUrl}")`
+      : 'none';
+    // The single "Text color" picker drives every text token the user can see
+    // on the chrome: sidebar nav, toolbar, card headers, page heading, body.
+    // This matches the user's expectation that "Text color" applies globally.
+    const text = this.custom.contentText;
+    // Map the semantic Card Style choice → concrete shadow + border tokens.
+    const style =
+      CARD_STYLE_CHOICES.find((c) => c.value === this.custom.cardStyle) ||
+      CARD_STYLE_CHOICES[1]; // elevated default
+    return {
+      fontFamily: this.custom.fontFamily,
+      layout: {
+        sidebar: { bg: this.custom.sidebarBg, text },
+        toolbar: { bg: this.custom.toolbarBg, text },
+        content: {
+          bg: this.custom.contentBg,
+          text,
+          headingText: text,
+          bgImage: bgImageCss,
+        },
+      },
+      card: {
+        headerBg: this.custom.cardHeaderBg,
+        // Card header text is auto-derived from headerBg brightness so titles
+        // stay readable regardless of the user's "Text color" pick. Without
+        // this, picking a dark text + a dark cardHeaderBg (or light + light)
+        // would leave card titles, table column headers, the entity-mgmt
+        // banner ("010 - Part"), and side-entity-form banner ("Details")
+        // invisible — they all read --dvm-card-header-text.
+        headerText: ThemeSelectorComponent.contrastingText(this.custom.cardHeaderBg),
+        borderRadius: this.custom.cardBorderRadius,
+        shadow: style.shadow,
+        borderColor: style.borderColor,
+      },
+    };
+  }
+
+  applyCustomPreview(): void {
+    // Persist the new/edited preset, then apply it live (preset includes its
+    // base template, so we get the same result on reload). Toolbar's pending
+    // Save button shows so the user can commit.
+    const preset = this.upsertEditingPreset();
+    this.themeService.applyCustomPresetPreview(preset);
+    this.close();
+  }
+
+  saveCustom(): void {
+    // Same upsert as Apply & Preview but also commits to localStorage so the
+    // theme survives a reload without needing the toolbar Save button.
+    const preset = this.upsertEditingPreset();
+    this.themeService.applyCustomPresetPreview(preset);
+    this.themeService.commitPendingPreview();
+    this.close();
+  }
+
+  /**
+   * Build a CustomPreset from the current Custom-tab inputs, save it (insert
+   * if `editingPresetId` is null, update otherwise), and return it.
+   */
+  private upsertEditingPreset(): CustomPreset {
+    const overrides = this.buildCustomOverrides();
+    const baseTemplate =
+      this.activeId || this.themeService.currentThemeName || 'default';
+    let preset: CustomPreset;
+    if (this.editingPresetId) {
+      const existing = this.customPresets.find(
+        (p) => p.id === this.editingPresetId,
+      );
+      preset = {
+        id: this.editingPresetId,
+        name: existing?.name || this.nextCustomName(),
+        baseTemplate: existing?.baseTemplate || baseTemplate,
+        overrides,
+      };
+    } else {
+      preset = {
+        id: 'custom-' + Date.now(),
+        name: this.nextCustomName(),
+        baseTemplate,
+        overrides,
+      };
+    }
+    this.themeService.upsertCustomPreset(preset);
+    this.customPresets = this.themeService.getCustomPresets();
+    this.editingPresetId = preset.id;
+    return preset;
+  }
+
+  /** Delete a saved custom preset (used by future delete affordance). */
+  deleteCustomPreset(preset: CustomPreset, event?: Event): void {
+    if (event) event.stopPropagation();
+    this.themeService.deleteCustomPreset(preset.id);
+    this.customPresets = this.themeService.getCustomPresets();
+    if (this.selectedId === preset.id) this.selectedId = this.activeId;
+    if (this.editingPresetId === preset.id) this.startNewCustom();
+  }
+
+  clearCustom(): void {
+    this.themeService.clearCustomOverrides();
+    this.close();
+  }
+
+  // ── Dialog close ──
+
+  close(): void {
+    this.dialogRef.close();
+  }
+
+  // ── Preview helpers ──
+
+  /** Seed the preview pane with the currently-active resolved theme. */
+  private seedInitialPreview(): void {
+    const active = this.themeService.resolve();
+    if (active && active.chart) this.renderPreview(active);
+  }
+
+  /** Apply a theme's tokens to the scoped preview pane only (never globally). */
+  private renderPreview(theme: Theme): void {
+    if (!this.previewPane?.nativeElement) return;
+    this.themeService.applyThemeTokensTo(theme, this.previewPane.nativeElement);
+    this.previewPalette = (theme.chart?.palette || []).slice(0, 6);
+    this.previewThemeName = theme.name || '';
+  }
+
+  private seedCustomFromCurrent(): void {
+    const fallback = FONT_CHOICES[0].stack;
+    const saved = this.themeService.getSavedCustomOverrides();
+    if (saved) {
+      this.custom.sidebarBg = (saved.layout?.sidebar?.bg as string) || this.custom.sidebarBg;
+      this.custom.toolbarBg = (saved.layout?.toolbar?.bg as string) || this.custom.toolbarBg;
+      this.custom.contentBg = (saved.layout?.content?.bg as string) || this.custom.contentBg;
+      this.custom.contentText = (saved.layout?.content?.text as string) || this.custom.contentText;
+      this.custom.cardHeaderBg = (saved.card?.headerBg as string) || this.custom.cardHeaderBg;
+      this.custom.cardBorderRadius = (saved.card?.borderRadius as string) || this.custom.cardBorderRadius;
+      this.custom.fontFamily = (saved.fontFamily as string) || fallback;
+
+      // Saved bgImage is stored as `url("data:...")` — strip the wrapper to
+      // recover the raw data URL for the file-input preview.
+      const savedBgImage = saved.layout?.content?.bgImage as string | undefined;
+      if (savedBgImage && savedBgImage !== 'none') {
+        const match = savedBgImage.match(/^url\(["']?(.+?)["']?\)$/);
+        this.custom.contentBgImageDataUrl = match ? match[1] : '';
+      }
+    }
+  }
+
+  // ── Background image upload ─────────────────────────────────────
+
+  /** Approx. localStorage byte budget warning threshold for the image. */
+  private static readonly IMAGE_WARN_BYTES = 800_000; // ~800KB raw → ~1.1MB base64
+
+  onBackgroundImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.bgImageWarning = 'Please choose an image file.';
+      return;
+    }
+    if (file.size > ThemeSelectorComponent.IMAGE_WARN_BYTES) {
+      this.bgImageWarning =
+        'Large image — saving may exceed localStorage quota. Consider a smaller file.';
+    } else {
+      this.bgImageWarning = '';
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      this.custom.contentBgImageDataUrl = dataUrl;
+      // Reset the file input so the same file can be re-selected later.
+      input.value = '';
+    };
+    reader.onerror = () => {
+      this.bgImageWarning = 'Failed to read the selected image.';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  removeBackgroundImage(): void {
+    this.custom.contentBgImageDataUrl = '';
+    this.bgImageWarning = '';
+  }
+}

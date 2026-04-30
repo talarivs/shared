@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableAxisLabel, buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 import { ColorConfig, getDefaultColor, getSeriesColor } from '../../utils/color.utils';
 import {
@@ -36,7 +37,11 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastCategories?: string[];
+  private lastSeries?: StackedLineSeries[];
 
   ngAfterViewInit(): void {
     if (!this.data?.widgetId) return;
@@ -53,6 +58,17 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastCategories || !this.lastSeries || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastCategories, this.lastSeries);
+    });
   }
 
   @HostListener('window:resize')
@@ -65,7 +81,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -98,6 +114,8 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    this.lastCategories = categories;
+    this.lastSeries = series;
     this.allCategories = categories;
     this.allSeriesNames = series.map((s) => s.name);
 
@@ -316,6 +334,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.myChart?.dispose();
   }
 }

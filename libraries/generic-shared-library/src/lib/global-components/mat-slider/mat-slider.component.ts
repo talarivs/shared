@@ -7,6 +7,7 @@ import { HttpClient } from '@angular/common/http';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { MatError } from '@angular/material/input';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-mat-slider',
@@ -48,7 +49,10 @@ export class MatSliderComponent implements OnInit {
         this.min = res?.data?.min;
         this.max = res?.data?.max;
         this.step = res?.data?.step;
-        this.label = res?.data?.name ?? 'Slider';
+        // UI Standards (Point 3): filter label in Capital Case unless overridden
+        const rawName = res?.data?.name ?? 'Slider';
+        const mode = (this.data?.textCase || 'capital') as any;
+        this.label = formatDisplayText(rawName, mode);
 
         // Take rangeStart from config and fix it
         this.rangeStart = res?.data?.rangeStart ?? this.min;

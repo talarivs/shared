@@ -17,12 +17,15 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-multi-level-comparison-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './multi-level-comparison-chart.component.html',
   styleUrls: ['./multi-level-comparison-chart.component.scss']
 })
@@ -32,7 +35,9 @@ export class MultiLevelComparisonChartComponent
   private destroy$ = new Subject<void>();
   private lastFilters: any = null;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
 
   // Cross-filtering state
   selectedCategories: string[] = [];
@@ -133,11 +138,20 @@ export class MultiLevelComparisonChartComponent
   }
 
   ngAfterViewInit(): void {
-    this.chart = echarts.init(this.chartRef.nativeElement);
+    this.chart = echarts.init(this.chartRef.nativeElement, 'dvm');
     this.renderChart();
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.chart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.response || !this.chart || !this.chartRef?.nativeElement) return;
+      this.chart.dispose();
+      this.chart = echarts.init(this.chartRef.nativeElement, 'dvm');
+      this.renderChart();
     });
   }
 
@@ -145,6 +159,7 @@ export class MultiLevelComparisonChartComponent
     this.destroy$.next();
     this.destroy$.complete();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -252,10 +267,12 @@ export class MultiLevelComparisonChartComponent
   renderChart(): void {
     // Ensure chart DOM is available (template uses *ngIf="data")
     if (!this.chart && this.chartRef && this.chartRef.nativeElement) {
-      this.chart = echarts.init(this.chartRef.nativeElement);
+      this.chart = echarts.init(this.chartRef.nativeElement, 'dvm');
     }
 
     if (!this.response) return;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
 
     // Resolve all keys from JSON config (this.data)
     const engineField   = this.key('engineKey');
@@ -451,7 +468,12 @@ const barSeriesName =
 
       tooltip: {
         trigger: 'axis',
-        textStyle: { fontSize: s(12) },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || s(12),
+        },
         formatter: (params: any) => {
           if (!Array.isArray(params) || !params.length) return '';
           const idx = params[0].dataIndex;

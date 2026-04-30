@@ -3,7 +3,7 @@
   <div *ngIf="!isUploadSuccessful">
     <div class="host-container">
       <div class="upload-container">
-        <h3 class="upload-title">{{ data?.title || title }}</h3>
+        <h3 class="upload-title">{{ (data?.title || title) | capitalCase }}</h3>
 
         <!-- Drag and Drop Zone -->
         <div

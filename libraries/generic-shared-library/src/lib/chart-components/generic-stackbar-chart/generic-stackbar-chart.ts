@@ -7,6 +7,7 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import {
   formatValueLabel,
   formatPercentageLabel,
@@ -15,16 +16,20 @@ import {
   convertToPercentage,
   sortSeriesByTotal,
   buildConfigurableTooltipFormatter,
+  buildConfigurableAxisLabel,
 } from './../../utils/chart.utils';
 import {
   getSeriesColor,
   ColorConfig,
 } from './../../utils/color.utils';
+import { formatStat } from '../../utils/format.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'generic-stackbar-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './generic-stackbar-chart.html',
   styleUrl: './generic-stackbar-chart.scss',
 })
@@ -49,7 +54,10 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   private globalFilterService = inject(GlobalFilterService);
   private chartFilterHandler = inject(ChartFilterHandlerService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -65,6 +73,17 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
       this.myChart?.resize();
     });
 
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastChartData);
+    });
+
     this.addKeyboardListeners();
   }
 
@@ -77,7 +96,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -117,6 +136,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   protected initChart(chartData: any): void {
     if (!chartData) return;
 
+    this.lastChartData = chartData;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
     const showLegend = config.showLegend !== false;
     const legendPosition = config.legendPosition || 'top';
@@ -282,7 +304,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           formatter: (params: any) =>
             stackType === 'percentage' ? formatPercentageLabel(params.value) : formatValueLabel(params.value),
           fontSize: 10,
-          color: dataLabelPosition === 'inside' ? '#fff' : '#333',
+          color: dataLabelPosition === 'inside' ? '#fff' : (theme.chart?.textColor || '#333'),
         };
       }
 
@@ -301,7 +323,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
           ...(seriesColor ? { itemStyle: { color: seriesColor } } : {}),
         };
         if (showDataLabels) {
-          seriesConfig.label = { show: true, position: 'top', formatter: (params: any) => formatValueLabel(params.value), fontSize: 10, color: '#333' };
+          seriesConfig.label = { show: true, position: 'top', formatter: (params: any) => formatValueLabel(params.value), fontSize: 10, color: theme.chart?.textColor || '#333' };
         }
         return seriesConfig;
       });
@@ -315,7 +337,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         label: {
           show: true, position: 'top', distance: 8,
           formatter: (params: any) => stackType === 'percentage' ? '100%' : formatValueLabel(totals[params.dataIndex]),
-          fontSize: 11, fontWeight: 'bold', color: '#333',
+          fontSize: 11, fontWeight: 'bold', color: theme.chart?.textColor || '#333',
         },
         itemStyle: { color: 'transparent' }, emphasis: { itemStyle: { color: 'transparent' } },
       });
@@ -340,18 +362,66 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         ] as any
       : { type: 'category', data: categories, triggerEvent: true, axisLabel: { clickable: true } } as any;
 
+    const leftAxisLabelConfig = buildConfigurableAxisLabel(config?.yAxis);
+    const rightAxisLabelConfig = buildConfigurableAxisLabel(config?.yAxisRight);
+    const leftAxisUseFormatStat = config?.yAxis?.useFormatStat;
+
+    const leftAxisFormatter =
+      stackType === 'percentage'
+        ? (leftAxisLabelConfig?.formatter || '{value}%')
+        : (
+            leftAxisLabelConfig?.formatter
+            || (leftAxisUseFormatStat === false ? '{value}' : ((value: number) => formatStat(value)))
+          );
+
     // Y-axis
     const yAxisConfig = lineSeriesData.length > 0
       ? [
-          { type: 'value', name: 'Sales', position: 'left', splitLine: { show: false }, axisLabel: { show: showYAxisLabels, formatter: stackType === 'percentage' ? '{value}%' : undefined }, ...(stackType === 'percentage' ? { max: 100 } : {}) },
-          { type: 'value', name: 'Gross Margin %', position: 'right', splitLine: { show: false }, axisLabel: { show: true, formatter: '{value}%' }, min: config.rightAxisMin ?? 40, max: 100 },
+          {
+            type: 'value',
+            name: config?.yAxis?.name || 'Sales',
+            position: 'left',
+            splitLine: { show: false },
+            axisLabel: {
+              show: leftAxisLabelConfig?.show ?? showYAxisLabels,
+              formatter: leftAxisFormatter,
+            },
+            ...(stackType === 'percentage' ? { max: 100 } : {}),
+          },
+          {
+            type: 'value',
+            name: config?.yAxisRight?.name || 'Gross Margin %',
+            position: 'right',
+            splitLine: { show: false },
+            axisLabel: {
+              show: rightAxisLabelConfig?.show ?? true,
+              formatter: rightAxisLabelConfig?.formatter || '{value}%',
+            },
+            min: config.rightAxisMin ?? 40,
+            max: 100,
+          },
         ]
-      : { type: 'value', splitLine: { show: false }, axisLabel: { show: showYAxisLabels, formatter: stackType === 'percentage' ? '{value}%' : undefined }, ...(stackType === 'percentage' ? { max: 100 } : {}) };
+      : {
+          type: 'value',
+          splitLine: { show: false },
+          axisLabel: {
+            show: leftAxisLabelConfig?.show ?? showYAxisLabels,
+            formatter: leftAxisFormatter,
+          },
+          ...(stackType === 'percentage' ? { max: 100 } : {}),
+        };
 
     const option: any = {
       tooltip: {
-        trigger: 'item', appendToBody: true, backgroundColor: '#fff', borderColor: '#ccc', borderWidth: 1,
-        padding: [10, 14], textStyle: { color: '#333', fontSize: 13 },
+        trigger: 'item', appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        borderWidth: 1,
+        padding: [10, 14],
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
@@ -362,9 +432,9 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
             if (stackType === 'percentage') {
               const originalSeries = seriesData.find((s) => s.name === params.seriesName);
               const originalValue = originalSeries?.data[params.dataIndex] || 0;
-              return `<div style="line-height: 1.8;"><div><b>Year Quarter:</b> ${params.name}</div><div><b>Updated Segment:</b> ${params.seriesName}</div><div><b>Percentage:</b> ${params.value.toFixed(1)}%</div><div><b>Value:</b> ${formatNumberWithCommas(originalValue)}</div><div><b>Total:</b> ${formatNumberWithCommas(total)}</div></div>`;
+              return `<div style="text-align:left; line-height: 1.8;"><div><b>Year Quarter:</b> ${params.name}</div><div><b>Updated Segment:</b> ${params.seriesName}</div><div><b>Percentage:</b> ${params.value.toFixed(1)}%</div><div><b>Value:</b> ${formatNumberWithCommas(originalValue)}</div><div><b>Total:</b> ${formatNumberWithCommas(total)}</div></div>`;
             }
-            return `<div style="line-height: 1.8;"><div><b>Year Quarter:</b> ${params.name}</div><div><b>Updated Segment:</b> ${params.seriesName}</div><div><b>Sum of Total Sales:</b> ${formatNumberWithCommas(params.value)}</div><div><b>Total:</b> ${formatNumberWithCommas(total)}</div></div>`;
+            return `<div style="text-align:left; line-height: 1.8;"><div><b>Year Quarter:</b> ${params.name}</div><div><b>Updated Segment:</b> ${params.seriesName}</div><div><b>Sum of Total Sales:</b> ${formatNumberWithCommas(params.value)}</div><div><b>Total:</b> ${formatNumberWithCommas(total)}</div></div>`;
           };
         })(),
       },
@@ -627,6 +697,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     window.removeEventListener('resize', this.handleResize);

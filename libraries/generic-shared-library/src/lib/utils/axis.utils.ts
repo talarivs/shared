@@ -143,7 +143,7 @@ export function buildSecondaryXAxisOption(
     axisTick: {
       show: true,
       length: tickPositions.length > 0 ? 15 : 0,
-      lineStyle: { color: '#ccc' },
+      lineStyle: { color: data?.themeAxisLineColor || '#ccc' },
       alignWithLabel: false,
       interval: (index: number) => tickPositions.includes(index),
     },
@@ -181,7 +181,7 @@ export function buildSecondaryYAxisOption(
       show: true,
       ...(yAxis2FormatterFn ? { formatter: yAxis2FormatterFn } : {}),
     },
-    axisLine: { show: true, lineStyle: { color: '#999' } },
+    axisLine: { show: true, lineStyle: { color: data?.themeAxisLineColor || '#999' } },
     splitLine: { show: false },
     ...(yAxis2Cfg?.name
       ? {

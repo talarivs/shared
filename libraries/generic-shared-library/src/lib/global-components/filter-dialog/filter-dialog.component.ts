@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, AbstractControl, Validators } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { formatDisplayText } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-filter-dialog',
@@ -54,19 +55,15 @@ export class FilterDialogComponent implements OnInit {
 
   ngOnInit(): void {
     if (Array.isArray(this.data?.tableColumns) && this.data.tableColumns.length > 0) {
+      // UI Standards (Point 3): enforce Capital Case on field names for consistency
       this.fields = this.data.tableColumns
         .filter((col: any) => col && col.key)
         .map((col: any) => ({
           value: col.key,
-          viewValue: col.label || this.toTitleCase(String(col.key))
+          viewValue: formatDisplayText(col.label || col.key, 'capital'),
         }));
     }
     this.queryForm = this.createRuleSetGroup();
-  }
-
-  private toTitleCase(str: string): string {
-    const withSpaces = str.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, ' $2');
-    return withSpaces.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
   }
 
   createRuleSetGroup(): FormGroup {

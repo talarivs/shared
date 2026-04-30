@@ -7,14 +7,17 @@
 }
 
 .btn {
-    background: #b4061b;
+    background: var(--dvm-btn-primary-bg, #b4061b);
     color: white;
     border: none;
-    padding: 6px;
+    padding: calc(var(--dvm-filter-button-padding-y, 6px) * var(--dvm-font-scale, 1))
+      calc(var(--dvm-filter-button-padding-x, 10px) * var(--dvm-font-scale, 1));
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--dvm-filter-radius, 8px);
     transition: background-color 0.3s;
-    width: 230px;
+    width: var(--dvm-filter-button-width, 230px);
+    font-size: calc(var(--dvm-filter-button-font-size, 13px) * var(--dvm-font-scale, 1));
+    min-height: calc(var(--dvm-filter-control-height, 32px) * var(--dvm-font-scale, 1));
 }
 
 .btn-selected {
@@ -47,10 +50,10 @@
 }
 
 ::ng-deep .insight-tooltip-panel .mdc-tooltip__surface {
-    background-color: #ffffff !important;
-    color: #1f2937 !important;
+    background-color: var(--dvm-card-bg, #ffffff) !important;
+    color: var(--dvm-content-text, #1f2937) !important;
     border-radius: 4px !important;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--dvm-filter-border-color, #d1d5db);
     width: min(560px, 92vw);
     max-width: 92vw !important;
     max-height: min(70vh, 520px);

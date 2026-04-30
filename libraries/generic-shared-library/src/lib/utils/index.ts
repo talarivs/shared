@@ -38,6 +38,8 @@ export {
   // Axis
   buildXAxisConfig,
   buildYAxisConfig,
+  buildCategoryAxisFormatter,
+  buildLegendNameFormatter,
   // Format
   formatValueLabel,
   formatPercentageLabel,
@@ -130,6 +132,7 @@ export {
   // Palettes
   DEFAULT_CHART_COLORS,
   EXTENDED_CHART_COLORS,
+  getThemePalette,
   getDefaultColor,
   generateColors,
   // Color Manipulation
@@ -158,3 +161,12 @@ export {
   wrapWithPrefixSuffix,
   capitalizeKey,
 } from './formatting.utils';
+
+// ============ TEXT CASE UTILITIES (UI Standards Points 3 & 4) ============
+export {
+  type TextCaseMode,
+  toCapitalCase,
+  toCamelCase,
+  formatDisplayText,
+  formatValueSafely,
+} from './text-case.utils';

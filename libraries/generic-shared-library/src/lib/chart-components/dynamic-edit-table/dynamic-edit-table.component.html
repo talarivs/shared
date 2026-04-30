@@ -22,16 +22,17 @@
                     [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
                     [class.no-freeze-row]="data?.freezeRow === false"
                     [class.collapsed-col-header]="isColumnCollapsed(col)"
+                    [class.column-divider]="showDivider(col)"
                     [style.left.px]="getFrozenColumnLeftByIndex(colIdx)"
                     (click)="isColumnCollapsed(col) ? toggleColumnCollapse(col, $event) : null">
                   <div class="header-content" *ngIf="!isColumnCollapsed(col)">
-                    <span class="header-label">{{ col }}</span>
+                    <span class="header-label">{{ formatHeaderLabel(col) }}</span>
                     <span class="collapse-col-toggle"
                       (click)="toggleColumnCollapse(col, $event)"
                       title="Collapse column">&#9664;</span>
                   </div>
                   <span class="collapsed-col-label" *ngIf="isColumnCollapsed(col)"
-                    [title]="'Expand ' + col">{{ col }}</span>
+                    [title]="'Expand ' + formatHeaderLabel(col)">{{ formatHeaderLabel(col) }}</span>
                 </th>
               </tr>
             </thead>
@@ -42,6 +43,7 @@
                     [class.frozen-col-last]="isLastFrozenColumnIndex(colIdx)"
                     [class.frozen-body-row-cell]="isFrozenBodyRow(rowIdx, table.tableData.length)"
                     [class.collapsed-col-cell]="isColumnCollapsed(col)"
+                    [class.column-divider]="showDivider(col)"
                     [style.left.px]="getFrozenColumnLeftByIndex(colIdx)"
                     [style.top.px]="getFrozenBodyRowTop(rowIdx, table.tableData.length)"
                     [style.bottom.px]="getFrozenBodyRowBottom(rowIdx, table.tableData.length)">

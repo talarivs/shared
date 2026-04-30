@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, map, shareReplay, finalize } from 'rxjs';
+import { Observable, map, shareReplay, finalize, of } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 
@@ -172,7 +172,6 @@ export class ConfigService {
         const end = parseInt(value[1], 10);
 
         params = params.set('startRange', start.toString());
-        console.log('Start Range:', start);
         params = params.set('endRange', end.toString());
       } else if (key === 'button') {
         params = params.set(value[0], true);
@@ -191,14 +190,15 @@ export class ConfigService {
     method?: string,
     isTable = false,
   ): Observable<any> {
-    console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
+
+    if (!url) {
+      return of(this.unwrapResponse(data?.data ?? data?.widgetData ?? data ?? {}));
+    }
 
     const requestHeaders = this.resolveHeaders(data, filters);
 
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
-
-    console.log('lclick 39 inside getConfig config service', url, data, filters, method, isTable);
 
     // Embed Query Params into URL
     if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
@@ -254,8 +254,6 @@ export class ConfigService {
         version: data?.version || '1.0',
       };
     }
-
-    console.log('[ConfigService.getConfig] Built payload:', payload);
 
     // Query Params Logic
     const useQueryParams = filters?.useQueryParams === true || data?.useQueryParam === true;

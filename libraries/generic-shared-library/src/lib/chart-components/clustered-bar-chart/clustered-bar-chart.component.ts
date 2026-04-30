@@ -16,8 +16,10 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '../../utils/filter.utils';
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 export interface ClusteredBarSeries {
   name: string;
@@ -28,7 +30,7 @@ export interface ClusteredBarSeries {
 @Component({
   selector: 'app-clustered-bar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe],
   templateUrl: './clustered-bar-chart.component.html',
   styleUrls: ['./clustered-bar-chart.component.scss']
 })
@@ -55,7 +57,9 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   protected lastRawBar: any[] = [];
   private resizeObserver!: ResizeObserver;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
   // Scroll offset for visible window
   scrollOffset = 0;
   maxVisibleCategories = 5;
@@ -95,9 +99,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
       setTimeout(() => this.initializeChart(), 100);
       return;
     }
-    // Update visible height based on data height
-    const heightStr = this.data?.height || '250px';
-    this.visibleHeight = parseInt(heightStr, 10);
+    this.syncVisibleHeightFromContainer();
     this.initializeChart();
   }
 
@@ -128,13 +130,25 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
       console.error('ClusteredBar: chartContainer still not available');
       return;
     }
-    this.chart = echarts.init(this.chartContainer.nativeElement);
+    this.chart = echarts.init(this.chartContainer.nativeElement, 'dvm');
     this.resizeObserver.observe(this.chartContainer.nativeElement);
     console.log('ClusteredBar: Chart instance initialized:', this.chart);
     setTimeout(() => this.chart?.resize(), 0);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
+      this.syncVisibleHeightFromContainer();
       this.chart?.resize();
+    });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chart || !this.categories?.length) return;
+      const el = this.chartContainer?.nativeElement;
+      if (!el) return;
+      this.chart.dispose();
+      this.chart = echarts.init(el, 'dvm');
+      this.renderChart();
     });
 
     this.filterSub = this.globalFilterService.filter$
@@ -179,6 +193,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.chart?.dispose();
     this.resizeObserver?.disconnect();
   }
@@ -188,16 +203,8 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
     this.showLegend = (this.data?.chartConfig && typeof this.data.chartConfig.showLegend !== 'undefined')
       ? Boolean(this.data.chartConfig.showLegend)
       : (typeof this.data?.showLegend !== 'undefined' ? Boolean(this.data.showLegend) : this.showLegend);
-    // Update visibleHeight from actual container for scrollbar calculations
-    try {
-      const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
-      if (actualHeight && actualHeight > 0) {
-        this.visibleHeight = actualHeight;
-      }
-      this.chart?.resize();
-    } catch (e) {
-      // ignore if DOM not ready
-    }
+    this.syncVisibleHeightFromContainer();
+    this.chart?.resize();
 
     console.log('ClusteredBar: loadAndRenderChart called, data=', this.data, 'filters=', filters);
     if (!this.data || !this.data.apiUrl) {
@@ -253,7 +260,8 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
         }
         
             // Assign colors using chartConfig keys if provided
-            const defaultPalette = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'];
+            const themeForPalette = this.themeService.resolve(this.data?.themeOverrides);
+            const defaultPalette = themeForPalette.chart?.palette || ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'];
             const topNColors: string[] = this.data?.chartConfig?.topNColorsByStackPosition || [];
             const colorMap: { [k: string]: string } = this.data?.chartConfig?.colorMap || {};
             const colors = this.data?.colors || defaultPalette;
@@ -275,6 +283,7 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
   }
 
   protected renderChart(): void {
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     console.log('ClusteredBar: renderChart called with categories=', this.categories, 'series=', this.series);
     if (!this.categories.length || !this.series.length) {
       console.warn('ClusteredBar: No categories or series data, clearing chart');
@@ -372,6 +381,12 @@ const startIdx = page * this.maxVisibleCategories;
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         position: (pos: any) => [pos[0], Math.max(pos[1] - 12, 8)],
         formatter: (params: any) => {
           if (!params) return '';
@@ -450,7 +465,7 @@ const startIdx = page * this.maxVisibleCategories;
         splitLine: { show: false },
         axisLabel: {
           show: true,
-          color: '#333',
+          color: theme.chart?.textColor || '#333',
           fontSize: sc(10),
           align: 'right',
           interval: 0,
@@ -468,7 +483,7 @@ const startIdx = page * this.maxVisibleCategories;
           show: true,
           position: 'right',
           fontSize: sc(10),
-          color: '#333',
+          color: theme.chart?.textColor || '#333',
           formatter: (params: any) => {
             const val = params?.value;
             if (val == null || val === 0) return '';
@@ -914,7 +929,7 @@ const newOffset = rowsScrolled;
     }
   }
 
-protected transformData(
+  protected transformData(
   rawData: any[],
   categoryKey: string,
   seriesKey: string,
@@ -1000,4 +1015,11 @@ protected transformData(
 
   return { category: sortedCategories, series };
 }
+
+  protected syncVisibleHeightFromContainer(): void {
+    const actualHeight = this.chartContainer?.nativeElement?.clientHeight;
+    if (actualHeight && actualHeight > 0) {
+      this.visibleHeight = actualHeight;
+    }
+  }
 }

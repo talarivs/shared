@@ -173,5 +173,5 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background-color: #fff;
+  background-color: var(--dvm-table-frozen-bg, #fff);
 }
