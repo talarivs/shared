@@ -1,183 +1,383 @@
 # Config-Driven Super Table
 
-`ConfigDrivenSuperTableComponent` renders a table from JSON. It supports grouped headers, frozen rows and columns, drill-down rows, editable cells, row selection, toolbar controls, table actions, popups, inline/dynamic chart cells, images, links, and row grouping.
+`ConfigDrivenSuperTableComponent` renders a feature-rich table from JSON. It supports frozen columns, grouped headers, drill-down rows, row selection, editable cells, dropdowns, checkboxes, image/link/action columns, toolbar controls, table actions, popups, row/cell overrides, and chart cells.
 
-## Minimal Config
+The table does not hard-code chart components. For non-progress chart cells it delegates rendering to `ChartRendererService`, so any chart type registered in that service can be used inside a table column by configuration.
+
+## Quick Use
+
+Add the widget to a dashboard config:
 
 ```json
 {
   "widgetId": "widget-config-driven-super-table",
   "type": "config-driven-super-table",
+  "title": "Config-Driven Super Table",
+  "class": "col-12",
   "apiUrl": "assets/charts-config/config-driven-super-table-config.json",
   "method": "get",
   "rowsPath": "data",
-  "tableHeight": "70vh",
+  "height": "520px",
+  "tableHeight": "520px",
+  "rowHeight": 128,
+  "editable": true,
+  "rowEditableKey": "isEditable",
+  "drillDown": {
+    "enabled": true,
+    "childKey": "children",
+    "rowIdKey": "id",
+    "toggleColumnKey": "account",
+    "defaultExpandedLevel": 1
+  },
+  "freezePane": {
+    "topRows": 0,
+    "leftColumns": 3,
+    "topRowHeight": 48
+  },
+  "columns": []
+}
+```
+
+Use `rowsPath: "data"` with platform-style mock responses because `ConfigService` unwraps `responseList[0].data[0]` before the table extracts rows.
+
+## Response Format
+
+Keep mock data in the same shape as other chart configs, such as `bar-chart-config.json`:
+
+```json
+{
+  "requestData": {
+    "year": ["2026"]
+  },
+  "responseList": [
+    {
+      "data": [
+        {
+          "data": [
+            {
+              "id": "root-na",
+              "account": "Apex Industrial",
+              "status": "Review",
+              "forecast": 1215000,
+              "isEditable": true,
+              "_selected": true,
+              "healthWidgetType": "progress",
+              "healthChart": {
+                "value": 72,
+                "max": 100,
+                "color": "#2563eb"
+              },
+              "children": [
+                {
+                  "id": "na-services",
+                  "account": "Apex - Services",
+                  "status": "Draft",
+                  "isEditable": true,
+                  "healthWidgetType": "line",
+                  "healthChart": [
+                    { "period": "Q1", "value": 42 },
+                    { "period": "Q2", "value": 48 }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "entity": "super_table_account_pipeline",
+  "workflowId": "SUPER-TABLE-DEMO",
+  "endpoints": [
+    {
+      "functionName": "ConfigDrivenSuperTableDemo",
+      "version": "1.0"
+    }
+  ],
+  "version": "1.0",
+  "error": null
+}
+```
+
+If you pass inline rows directly in the widget config, use `rows`, `tableData`, or `data` as an array and omit `apiUrl`.
+
+## Feature Demo Columns
+
+This is the recommended pattern for showing the main table capabilities in one config:
+
+```json
+{
   "columns": [
     {
       "key": "__serial",
       "label": "Serial N",
       "type": "serial",
-      "width": 92,
+      "width": 96,
       "sticky": "left",
       "selectionKey": "_selected",
       "cascadeSelection": true
     },
     {
-      "key": "account",
-      "label": "Account",
-      "width": 220,
-      "drillDownToggle": true
-    }
-  ],
-  "rows": [
-    {
-      "id": "row-1",
-      "account": "Apex Industrial",
-      "_selected": true
-    }
-  ]
-}
-```
-
-## Top-Level Keys
-
-| Key | Type | Use |
-| --- | --- | --- |
-| `widgetId` | string | Unique id used in emitted events and generated nested chart ids. |
-| `type` | string | Use `config-driven-super-table` when rendered by the chart renderer. |
-| `title`, `class` | string | Dashboard wrapper metadata, used outside this component. |
-| `columns` | array | Primary column definitions. |
-| `headerColumns` | array | Legacy alias for `columns`. Used only when `columns` is missing. |
-| `columnGroups` | array | Multi-row grouped headers. |
-| `headerGroups` | array | Legacy alias for `columnGroups`. |
-| `rows`, `tableData`, `data` | array | Inline row data. First non-empty source wins. |
-| `apiUrl`, `mockDataUrl` | string | Remote or asset URL for row data. |
-| `method` | string | Request method. Defaults to `get` for `.json`, otherwise `post`. |
-| `rowsPath` | string | Dot path to rows inside the API response, for example `data.items`. |
-| `responseKey`, `dataKey`, `key` | string | Fallback response paths for rows. |
-| `tableHeight`, `height` | string or number | Max scroll height. Numbers become pixels. |
-| `rowHeight` | string or number | Body row height. |
-| `headerRowHeight` | string or number | Header row height. |
-| `emptyStateMessage` | string | Message shown when no rows are available. |
-| `errorMessage` | string | Message shown when remote data fails to load. |
-| `editable` | boolean | Global edit switch. Column and row config can narrow this. |
-| `defaultSort` | object | Initial sort: `{ "key": "forecast", "direction": "desc" }`. |
-| `sort.enabled` | boolean | Set `false` to disable all column sorting. |
-| `freezePane` | object | Frozen rows/columns: `topRows`, `leftColumns`, `topRowHeight`. |
-| `drillDown` | object | Tree row settings. See below. |
-| `rowGrouping` | object | Generates grouped parent rows from flat data. See below. |
-| `rowConfigKey` | string | Row-level config key. Defaults to `_rowConfig`. |
-| `cellConfigKey` | string | Cell-level config key. Defaults to `_cellConfig`. |
-| `rowEditableKey` | string | Row field used to decide whether a row can be edited. |
-| `rowEditableWhen` | array | Allowed values for `rowEditableKey`. |
-| `controls`, `tableControls` | array | Toolbar controls above the table. |
-| `tableActions` | array | Action buttons above the table. |
-| `eventNamespace` | string | Prefix for emitted browser events. |
-| `editEventName` | string | Event emitted on editable cell changes. |
-| `controlEventName` | string | Event emitted by toolbar controls. |
-| `actionEventName` | string | Event emitted by cell/table actions and cell clicks. |
-| `selectionEventName` | string | Event emitted by serial row selection. Falls back to `actionEventName`. |
-| `dependsOnFilters` | array | Filter keys that trigger remote reloads. |
-| `reloadOnAnyFilterChange` | boolean | Reload remote rows on every filter change when no dependencies are listed. |
-
-## Columns
-
-Each column needs a `key`. Most behavior is driven by the column `type`.
-
-| Key | Type | Use |
-| --- | --- | --- |
-| `key` | string | Row field path or synthetic column id. |
-| `label` | string | Header label. Serial columns default to `Serial N`. |
-| `type` | string | `text`, `number`, `input`, `select`, `textarea`, `checkbox`, `action`, `chart`, `link`, `image`, or `serial`. |
-| `width`, `minWidth` | string or number | Column width. Numbers become pixels. |
-| `align` | string | `left`, `center`, or `right`. |
-| `editable` | boolean | Allows editing when the row is also editable. |
-| `sortable` | boolean | Enables header click sorting. |
-| `hidden` | boolean | Removes the column from rendering. |
-| `sticky` | string | Use `left` to freeze a column. |
-| `selectionKey` | string | Serial column row field for initial selected state. Defaults to `_selected`. |
-| `cascadeSelection` | boolean | Serial column only. Selecting a parent row also selects descendants. |
-| `placeholder` | string | Placeholder for input/textarea cells. |
-| `inputType` | string | Input type for `input` cells, for example `number` or `date`. |
-| `disabled` | boolean | Disables editing for the column. |
-| `trueLabel`, `falseLabel` | string | Display labels for checkbox cells. |
-| `options` | array | Static options for select cells. Strings or `{ "label", "value" }`. |
-| `optionsPath` | string | Row path that provides select options. |
-| `className` | string | Body cell class. |
-| `headerClassName` | string | Header cell class. |
-| `tooltip` | string or object | Tooltip text, or `{ "path": "details.summary" }`. |
-| `popup` | string or object | Popup content/config. See below. |
-| `chart` | object | Chart config for chart cells. |
-| `actions` | array | Button definitions for `action` cells. |
-| `navigation` | object | Link navigation config. |
-| `drillDownToggle` | boolean | Places the expand/collapse button in this column. |
-
-## Serial Column
-
-Add a first column with `type: "serial"` to show row numbers and checkboxes. The header renders the label and a select-all checkbox. Clicking the header checkbox selects or clears all row checkboxes, including collapsed child rows.
-
-```json
-{
-  "key": "__serial",
-  "label": "Serial N",
-  "type": "serial",
-  "width": 92,
-  "sticky": "left",
-  "selectionKey": "_selected",
-  "cascadeSelection": true
-}
-```
-
-Rows can start selected by including the configured selection key:
-
-```json
-{ "id": "row-1", "account": "Apex Industrial", "_selected": true }
-```
-
-Selection events include:
-
-```json
-{
-  "widgetId": "widget-config-driven-super-table",
-  "action": "rowSelectionAll",
-  "selected": true,
-  "selectedRowIds": ["row-1", "row-1::child-1"]
-}
-```
-
-## Header Groups
-
-Use `columnGroups` to create grouped headers. Columns not listed in a group still render in their configured column order, so the serial column can remain first without being included in a group.
-
-```json
-{
-  "columnGroups": [
-    {
-      "label": "Hierarchy",
-      "columns": ["accountImage", "account", "region", "segment"]
+      "key": "accountImage",
+      "label": "Logo",
+      "type": "image",
+      "width": 92,
+      "sticky": "left"
     },
     {
-      "label": "Performance",
-      "children": [
-        { "label": "Revenue", "columns": ["q1Revenue", "q2Revenue"] },
-        { "label": "Health", "columns": ["forecast", "winRate"] }
+      "key": "account",
+      "label": "Account",
+      "type": "text",
+      "width": 260,
+      "sticky": "left",
+      "sortable": true,
+      "editable": false,
+      "drillDownToggle": true,
+      "tooltip": { "path": "details.summary" },
+      "popup": {
+        "type": "table",
+        "title": "Recent Changes",
+        "sourcePath": "details.recentChanges",
+        "table": {
+          "columns": [
+            { "key": "field", "label": "Field" },
+            { "key": "oldValue", "label": "Old" },
+            { "key": "newValue", "label": "New" }
+          ]
+        }
+      }
+    },
+    {
+      "key": "status",
+      "label": "Status",
+      "type": "select",
+      "width": 150,
+      "sortable": true,
+      "options": ["Draft", "Review", "Approved", "Blocked"]
+    },
+    {
+      "key": "owner",
+      "label": "Owner",
+      "type": "text",
+      "width": 170,
+      "placeholder": "Owner name"
+    },
+    {
+      "key": "forecast",
+      "label": "Forecast",
+      "type": "number",
+      "width": 150,
+      "align": "right",
+      "sortable": true,
+      "popup": {
+        "type": "chart",
+        "title": "Win Rate Trend",
+        "sourcePath": "trendChart"
+      }
+    },
+    {
+      "key": "approved",
+      "label": "Approved",
+      "type": "checkbox",
+      "width": 120,
+      "trueLabel": "Yes",
+      "falseLabel": "No"
+    },
+    {
+      "key": "healthChart",
+      "label": "Health Widget",
+      "type": "chart",
+      "width": 390,
+      "chart": {
+        "typeSourcePath": "healthWidgetType",
+        "dataPath": "healthChart",
+        "defaultType": "progress",
+        "typeMap": {
+          "progress": "progress",
+          "bar": "bar-chart",
+          "line": "line-chart",
+          "donut": "donut-chart",
+          "nested": "config-driven-super-table"
+        },
+        "typeConfigMap": {
+          "bar-chart": {
+            "height": "104px",
+            "categoryKey": "period",
+            "valueKey": "value"
+          },
+          "line-chart": {
+            "height": "104px",
+            "categoryKey": "period",
+            "valueKey": "value"
+          },
+          "donut-chart": {
+            "height": "104px",
+            "categoryKey": "name",
+            "valueKey": "value"
+          },
+          "config-driven-super-table": {
+            "height": "116px",
+            "tableHeight": "116px",
+            "rowHeight": 28,
+            "editable": false,
+            "columns": [
+              { "key": "metric", "label": "Metric", "width": 120 },
+              { "key": "current", "label": "Current", "type": "number", "align": "right", "width": 100 },
+              { "key": "target", "label": "Target", "type": "number", "align": "right", "width": 100 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": "recordLink",
+      "label": "Record",
+      "type": "link",
+      "width": 140,
+      "navigation": {
+        "path": "/customer-overview",
+        "openInNewTab": true,
+        "queryParams": {
+          "account": "account",
+          "region": "region"
+        }
+      }
+    },
+    {
+      "key": "comments",
+      "label": "Comments",
+      "type": "textarea",
+      "width": 280,
+      "placeholder": "Add comment"
+    },
+    {
+      "key": "rowActions",
+      "label": "Actions",
+      "type": "action",
+      "width": 180,
+      "actions": [
+        { "label": "Open", "value": "open", "eventName": "superTableRowAction" },
+        { "label": "Flag", "value": "flag", "eventName": "superTableRowAction", "disabledKey": "approved" }
       ]
     }
   ]
 }
 ```
 
-Group keys:
+## Chart Cells
 
-| Key | Type | Use |
-| --- | --- | --- |
-| `key` | string | Single column key when `columns` and `children` are omitted. |
-| `label` | string | Header group label. |
-| `columns` | array | Column keys in this group. |
-| `children` | array | Nested header groups. |
-| `className` | string | Header group class. |
+Set a column to `type: "chart"`.
+
+Use `progress` for lightweight inline progress bars. Use any non-progress chart type to render a real chart component through `ChartRendererService`.
+
+Important chart keys:
+
+| Key | Use |
+| --- | --- |
+| `type`, `componentType`, `chartType` | Fixed chart type for all rows. |
+| `typeSourcePath` | Row path that decides which chart type to render. |
+| `typeMap` | Maps row values like `bar` or `nested` to renderer types. |
+| `dataPath` | Row path that provides the chart payload. |
+| `typeConfigMap` | Per-chart config merged into the dynamic widget config. |
+| `defaultType` | Fallback chart type. |
+
+Common aliases are normalized, so `bar`, `bar-chart`, `line`, `line-chart`, `pie`, `donut`, `stackbar`, `progress`, and `super-table` are accepted where supported by the renderer.
+
+Inline chart payload examples:
+
+```json
+{
+  "healthWidgetType": "progress",
+  "healthChart": {
+    "value": 72,
+    "max": 100,
+    "color": "#2563eb"
+  }
+}
+```
+
+```json
+{
+  "healthWidgetType": "bar",
+  "healthChart": [
+    { "period": "Q1", "value": 44 },
+    { "period": "Q2", "value": 61 }
+  ]
+}
+```
+
+```json
+{
+  "healthWidgetType": "nested",
+  "healthChart": [
+    { "metric": "Quality", "current": 82, "target": 88 },
+    { "metric": "Delivery", "current": 76, "target": 85 }
+  ]
+}
+```
+
+Chart popups use the same chart shape:
+
+```json
+{
+  "key": "forecast",
+  "type": "number",
+  "popup": {
+    "type": "chart",
+    "title": "Win Rate Trend",
+    "sourcePath": "trendChart"
+  }
+}
+```
+
+Row payload:
+
+```json
+{
+  "trendChart": {
+    "type": "line-chart",
+    "widgetData": {
+      "data": [
+        { "period": "Jan", "value": 58 },
+        { "period": "Feb", "value": 62 }
+      ],
+      "categoryKey": "period",
+      "valueKey": "value",
+      "height": "220px"
+    }
+  }
+}
+```
+
+## Column Groups
+
+Use `columnGroups` to create multi-row headers. Columns not listed in a group still render in their configured order.
+
+```json
+{
+  "columnGroups": [
+    {
+      "label": "Account",
+      "columns": ["accountImage", "account", "region", "segment"]
+    },
+    {
+      "label": "Workflow",
+      "columns": ["status", "owner", "approved"]
+    },
+    {
+      "label": "Commercial",
+      "children": [
+        { "label": "Numbers", "columns": ["forecast"] },
+        { "label": "Charts", "columns": ["healthChart"] }
+      ]
+    }
+  ]
+}
+```
 
 ## Drill-Down Rows
+
+Tree rows are enabled with `drillDown`. Add child rows under the configured `childKey`.
 
 ```json
 {
@@ -186,130 +386,84 @@ Group keys:
     "childKey": "children",
     "rowIdKey": "id",
     "toggleColumnKey": "account",
-    "expandedKey": "expanded",
     "defaultExpandedLevel": 1
   }
 }
 ```
 
-| Key | Use |
+## Editing Rules
+
+Editing is allowed only when all applicable checks pass:
+
+| Check | Meaning |
 | --- | --- |
-| `enabled` | Enables tree behavior. Tree behavior is also inferred when rows contain children. |
-| `childKey` | Child rows array key. Defaults to `children`. |
-| `rowIdKey` | Stable row id key. Defaults to `id`. |
-| `toggleColumnKey` | Column that hosts expand/collapse buttons. |
-| `expandedKey` | Row field that controls initial expansion. |
-| `defaultExpandedLevel` | Number of tree levels expanded by default. |
+| `editable` | Global table switch. Set `false` to make everything read-only. |
+| `rowEditableKey` | Row field, usually `isEditable`, must be truthy. |
+| `_rowConfig.editable` | Can make one row read-only. |
+| `_rowConfig.disabled` | Disables a row. |
+| column `editable` | Can narrow editing for one column. |
+| `_cellConfig[columnKey]` | Can override type, placeholder, disabled, popup, or chart config for one cell. |
 
-## Row Grouping
-
-`rowGrouping` converts flat rows into generated parent rows.
+Example:
 
 ```json
 {
-  "rowGrouping": {
-    "enabled": true,
-    "groupBy": [
-      {
-        "key": "fiscalYear",
-        "label": "Fiscal Year",
-        "labelTemplate": "{label}: {value}",
-        "sort": "asc"
-      }
-    ],
-    "labelColumnKey": "account",
-    "idPrefix": "grp",
-    "groupRowConfig": {
-      "editable": false,
-      "className": "row-group"
-    }
-  }
-}
-```
-
-Use `levels` as an alias for `groupBy`.
-
-## Row And Cell Config
-
-Use `_rowConfig` and `_cellConfig` by default. Rename them with `rowConfigKey` and `cellConfigKey`.
-
-```json
-{
-  "id": "row-1",
-  "account": "Apex Industrial",
+  "id": "root-apac",
+  "isEditable": false,
   "_rowConfig": {
     "editable": false,
-    "disabled": true,
-    "className": "row-locked",
-    "backgroundColor": "#f8fafc"
+    "className": "highlight-risk-row"
   },
   "_cellConfig": {
     "comments": {
-      "editable": true,
-      "placeholder": "Add comment"
-    },
-    "healthChart": {
-      "type": "chart",
-      "chart": { "defaultType": "line-chart" }
+      "placeholder": "Add next action"
     }
   }
 }
 ```
 
-## Toolbar Controls
+## Toolbar Controls And Actions
 
-Controls can update global filters, emit events, navigate, and load options remotely.
+Controls render above the table. Select controls can emit global filters and custom browser events.
 
 ```json
 {
   "controls": [
     {
-      "key": "regionSelector",
-      "label": "Region",
+      "key": "statusFilter",
+      "label": "Status",
       "type": "select",
       "defaultValue": "ALL",
       "options": [
-        { "label": "All Regions", "value": "ALL" },
-        { "label": "APAC", "value": "APAC" }
+        { "label": "All Statuses", "value": "ALL" },
+        { "label": "Draft", "value": "Draft" },
+        { "label": "Review", "value": "Review" }
       ],
-      "filterKey": "region",
+      "filterKey": "status",
       "asQueryParam": false
+    },
+    {
+      "key": "refresh",
+      "label": "Refresh",
+      "type": "button",
+      "eventName": "superTableRefresh"
     }
+  ],
+  "tableActions": [
+    { "label": "Export", "value": "export", "eventName": "superTableAction" },
+    { "label": "Save", "value": "save", "eventName": "superTableAction" }
   ]
 }
 ```
 
-Control keys: `key`, `label`, `type`, `className`, `value`, `defaultValue`, `options`, `optionsApiUrl`, `optionsMethod`, `optionsResponsePath`, `optionsLabelKey`, `optionsValueKey`, `optionsQueryParams`, `optionsRequestParams`, `optionsCustomPayload`, `optionsSkipDefaultPayload`, `optionsUseQueryParams`, `reloadOptionsOnFilterChange`, `filterKey`, `asQueryParam`, `filterListener`, `eventName`, `navigate`.
-
-## Actions
-
-Table actions and cell actions share the same shape.
-
-```json
-{
-  "label": "Save",
-  "value": "save",
-  "eventName": "superTableAction",
-  "apiUrl": "assets/charts-config/super-table-action-save.json",
-  "method": "get",
-  "responsePath": "data",
-  "requestParams": {
-    "action": "$action.value",
-    "region": "$controls.regionSelector"
-  }
-}
-```
-
-Action keys: `label`, `value`, `className`, `eventName`, `apiUrl`, `method`, `queryParams`, `requestParams`, `useQueryParams`, `useQueryParam`, `responsePath`, `dataPath`, `customPayload`, `skipDefaultPayload`, `successMessage`, `errorMessage`, `disabled`, `disabledKey`, `showWhenKey`, `navigate`.
+Action keys: `label`, `value`, `className`, `eventName`, `apiUrl`, `method`, `queryParams`, `requestParams`, `useQueryParams`, `responsePath`, `dataPath`, `customPayload`, `skipDefaultPayload`, `successMessage`, `errorMessage`, `disabled`, `disabledKey`, `showWhenKey`, `navigate`.
 
 ## Popups
 
-Popups can be text, table, or chart content. A string popup is treated as text.
+Popups can render text, tables, or charts. A string popup is treated as text.
 
 ```json
 {
-  "key": "account",
-  "label": "Account",
   "popup": {
     "type": "table",
     "title": "Recent Changes",
@@ -325,65 +479,22 @@ Popups can be text, table, or chart content. A string popup is treated as text.
 }
 ```
 
-Popup keys: `type`, `title`, `text`, `sourcePath`, `apiUrl`, `method`, `useQueryParams`, `useQueryParam`, `responsePath`, `dataPath`, `queryParams`, `requestParams`, `customPayload`, `skipDefaultPayload`, `table`, `chart`.
+Popup keys: `type`, `title`, `text`, `sourcePath`, `apiUrl`, `method`, `useQueryParams`, `responsePath`, `dataPath`, `queryParams`, `requestParams`, `customPayload`, `skipDefaultPayload`, `table`, `chart`.
 
-## Chart Cells
+## Supported Column Types
 
-Set a column to `type: "chart"`. The component can render mini progress bars inline or delegate full charts through `ChartRendererService`.
-
-```json
-{
-  "key": "healthChart",
-  "label": "Health",
-  "type": "chart",
-  "chart": {
-    "typeSourcePath": "healthType",
-    "typeMap": {
-      "bar": "bar-chart",
-      "nested": "config-driven-super-table"
-    },
-    "dataPath": "healthChart",
-    "typeConfigMap": {
-      "bar-chart": {
-        "height": "150px"
-      },
-      "config-driven-super-table": {
-        "tableHeight": "180px",
-        "columns": [
-          { "key": "metric", "label": "Metric" },
-          { "key": "current", "label": "Current", "type": "number" }
-        ]
-      }
-    },
-    "defaultType": "line-chart"
-  }
-}
-```
-
-Chart config keys: `type`, `componentType`, `chartType`, `data`, `widgetData`, `series`, `value`, `max`, `color`, `lineColor`, `barColor`, `height`, `typePath`, `componentTypePath`, `chartTypePath`, `typeSourcePath`, `typeMapPath`, `typeKeyPath`, `typeMap`, `defaultType`, `dataPath`, `payloadPath`, `widgetDataPath`, `chartDataPath`, `typeConfigMap`, `chartConfigMap`, `widgetConfigMap`, `typeConfigPath`, `chartConfigPath`, `widgetConfigPath`.
-
-## Link And Image Cells
-
-Link cells use `navigation`:
-
-```json
-{
-  "key": "recordLink",
-  "type": "link",
-  "navigation": {
-    "path": "/customer-overview",
-    "openInNewTab": true,
-    "queryParams": {
-      "account": "account",
-      "region": "region"
-    }
-  }
-}
-```
-
-Navigation keys: `path`, `url`, `openInNewTab`, `queryParams`, `pathParams`.
-
-Image cells read the cell value as an image URL/path. Supported values include `http`, `https`, `data:`, `blob:`, root-relative paths, `assets/...`, relative paths, and Windows absolute paths.
+| Type | Renders |
+| --- | --- |
+| `text` | Plain text or editable text input. |
+| `number` | Number input when editable. |
+| `select` | Dropdown using `options` or `optionsPath`. |
+| `textarea` | Multi-line editable text. |
+| `checkbox` | Boolean checkbox with optional labels. |
+| `serial` | Row number and selection checkbox. |
+| `chart` | Inline progress or dynamic chart component. |
+| `image` | Image from URL/path. |
+| `link` | Clickable navigation link. |
+| `action` | One or more row action buttons. |
 
 ## Events
 
@@ -393,8 +504,15 @@ Common payload actions:
 
 | Action | Trigger |
 | --- | --- |
-| `cellClick` | Any body cell click. |
-| `rowSelection` | A serial row checkbox changes. |
-| `rowSelectionAll` | The serial header checkbox changes. |
-| action `value` | Cell or table action buttons. |
+| `cellClick` | Body cell click. |
+| `rowSelection` | Serial row checkbox changed. |
+| `rowSelectionAll` | Serial header checkbox changed. |
+| action `value` | Cell or table action button clicked. |
 
+## Current Demo Files
+
+| File | Purpose |
+| --- | --- |
+| `projects/my-app/public/assets/dashboard-config/all-charts.json` | Dashboard widget config for the feature demo. |
+| `projects/my-app/public/assets/charts-config/config-driven-super-table-config.json` | Platform-style mock response with rows and chart payloads. |
+| `libs/shared/libraries/generic-shared-library/src/lib/shared-services/chart-renderer.service.ts` | Registry used for dynamic chart cells. |

@@ -52,6 +52,8 @@ import { ConfigurableMultiSeriesScatterChartComponent } from '@shared-lib/chart-
 import { RangeBidirectionalSliderComponent } from '@shared-lib/chart-components/range-bidirectional-slider/range-bidirectional-slider.component';
 import { MultiSeriesBarLineComboChartComponent } from '@shared-lib/chart-components/multi-series-bar-line-combo-chart/multi-series-bar-line-combo-chart.component';
 import { ConfigDrivenSuperTableComponent } from '@shared-lib/chart-components/config-driven-super-table/config-driven-super-table.component';
+import { MineAssessmentDrilldownDashboardComponent } from '../chart-components/mine-assessment-drilldown-dashboard/mine-assessment-drilldown-dashboard.component';
+
 
 @Injectable({
     providedIn: 'root'
@@ -62,6 +64,8 @@ export class ChartRendererService {
         private responsiveLayoutService: ResponsiveLayoutService
     ) { }
 
+
+      
     renderChart(
         type: string,
         viewContainerRef: ViewContainerRef,
@@ -77,6 +81,7 @@ export class ChartRendererService {
         viewContainerRef.clear();
 
         let component: any;
+   
         switch (type) {
             case 'count':
                 component = CountComponent;
@@ -93,6 +98,11 @@ export class ChartRendererService {
             case 'pie-chart':
                 component = PieChartComponent;
                 break;
+               case 'mine-assessment-drilldown-dashboard':
+      case 'mine-assessment-dashboard':
+      case 'tree-driven-donut-analysis-chart':
+        component = MineAssessmentDrilldownDashboardComponent;
+            break;
             case 'numberstatscomponent':
             case 'number-stats':
                 component = NumberStatsComponent;
@@ -109,10 +119,15 @@ export class ChartRendererService {
             case 'stacked-line':
                 component = StackedLineChartComponent;
                 break;
+            case 'mine-assessment-drilldown-dashboard':
+            case 'mine-assessment-dashboard':
+            case 'tree-driven-donut-analysis-chart':
+                component = MineAssessmentDrilldownDashboardComponent;
+                break;
             case 'waterfall-chart':
                 component = WaterfallChartComponent;
                 break;
-             case 'Multi-series-scatter-chart':
+             case 'multi-series-scatter-chart':
                 component = ConfigurableMultiSeriesScatterChartComponent;
                 break;
              case 'multi-series-bar-line-combo-chart':
