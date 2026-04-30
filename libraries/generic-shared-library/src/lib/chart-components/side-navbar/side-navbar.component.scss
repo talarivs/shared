@@ -58,6 +58,49 @@
 
 .sidenav {
   border-radius: 0;
+
+  // Belt-and-suspenders for the inline `transition: none` while dragging:
+  // the Tailwind `transition-all` class on the host can still leak through
+  // child element transitions. This kills any width animation on the
+  // sidebar surface so the cursor and edge stay in sync 1:1 during drag.
+  &.is-resizing,
+  &.is-resizing * {
+    transition: none !important;
+  }
+}
+
+// Drag handle pinned to the sidebar's right edge. Wider hit area than
+// visual stripe so users don't have to be pixel-perfect; the visible
+// stripe brightens on hover and during the drag itself.
+.sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  margin-right: -2px; // shift slightly past the edge so hover detection
+  cursor: ew-resize;  // covers both inside and just-outside the sidebar
+  z-index: 1001;
+  background: transparent;
+  transition: background 120ms ease-in-out;
+  touch-action: none; // prevent scroll gestures from hijacking the drag
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 2px;
+    bottom: 0;
+    width: 2px;
+    background: transparent;
+    transition: background 120ms ease-in-out;
+  }
+
+  &:hover::after,
+  &.dragging::after {
+    background: var(--dvm-sidebar-text, rgba(0, 0, 0, 0.45));
+    opacity: 0.6;
+  }
 }
 ::ng-deep  .mdc-list {
     padding:0 !important;
