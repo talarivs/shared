@@ -55,6 +55,12 @@ export interface CardTheme {
    * Surfaced to CSS as `--dvm-card-border-radius`. Defaults to 8px in styles.scss.
    */
   borderRadius?: string;
+  /**
+   * Optional CSS length for card body horizontal padding (e.g. "8px", "20px").
+   * Surfaced as `--dvm-card-body-padding`. Drives the "Card padding" density
+   * choice in the Custom Theme tab (compact / comfortable / spacious).
+   */
+  padding?: string;
 }
 
 export interface ChartTheme {
@@ -143,6 +149,13 @@ export interface ButtonTheme {
   secondaryBg: string;
   secondaryText: string;
   disabledBg: string;
+  /**
+   * Optional CSS length for primary/filter button corner radius. Surfaced as
+   * `--dvm-btn-border-radius` AND `--dvm-filter-radius` so the chosen shape
+   * (Square / Rounded / Pill) applies to action buttons + filter buttons in
+   * lockstep.
+   */
+  borderRadius?: string;
 }
 
 export interface ScrollbarTheme {
@@ -161,6 +174,14 @@ export interface Theme {
    * app default by omitting it.
    */
   fontFamily?: string;
+  /**
+   * Optional CSS length controlling the gap between dashboard widgets.
+   * Surfaced as `--dvm-widget-gap`; consumed by `DashboardComponent.gridStyle`
+   * as a fallback over the JSON-configured gap so the Custom Theme tab's
+   * "Widget spacing" choice (Compact / Comfortable / Spacious) overrides
+   * the dashboard's own default.
+   */
+  widgetGap?: string;
   layout: LayoutTheme;
   card: CardTheme;
   chart: ChartTheme;

@@ -188,6 +188,15 @@ export class ThemeService {
    */
   activePresetId: string | null = null;
 
+  /**
+   * In-memory custom preset that has been previewed but not yet committed to
+   * localStorage. Set by the Theme Selector's "Apply & Preview" path so the
+   * preset isn't persisted until the user clicks the toolbar Save Theme
+   * button. `commitPendingPreview()` writes it to the saved presets list and
+   * clears this field; discard/reset paths also clear it.
+   */
+  pendingCustomPreset: CustomPreset | null = null;
+
   /** localStorage key used to persist the user's light/dark preference. */
   private static readonly STORAGE_KEY = 'dvm.theme';
 
@@ -432,8 +441,8 @@ export class ThemeService {
 
   // ── Custom Presets (multiple named user-created templates) ──────
 
-  /** Read the saved list of custom presets (Custom 1, Custom 2 …). */
-  getCustomPresets(): CustomPreset[] {
+  /** Raw read of persisted presets — used by mutators (upsert/delete). */
+  private readSavedPresetsFromStorage(): CustomPreset[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_PRESETS);
       return raw ? (JSON.parse(raw) as CustomPreset[]) : [];
@@ -442,9 +451,21 @@ export class ThemeService {
     }
   }
 
+  /**
+   * Read the user's custom presets (Custom 1, Custom 2 …) from localStorage.
+   * Returns ONLY committed presets — the in-memory `pendingCustomPreset`
+   * (staged via Apply & Preview) is intentionally excluded so the dialog's
+   * Custom Templates list does not show an entry for unsaved work. The
+   * pending preset becomes a real card only after the toolbar Save Theme
+   * triggers `commitPendingPreview()`.
+   */
+  getCustomPresets(): CustomPreset[] {
+    return this.readSavedPresetsFromStorage();
+  }
+
   /** Add a new preset or update an existing one (matched by id). */
   upsertCustomPreset(preset: CustomPreset): void {
-    const presets = this.getCustomPresets();
+    const presets = this.readSavedPresetsFromStorage();
     const idx = presets.findIndex((p) => p.id === preset.id);
     if (idx >= 0) {
       presets[idx] = preset;
@@ -460,12 +481,13 @@ export class ThemeService {
 
   /** Remove a custom preset by id. */
   deleteCustomPreset(id: string): void {
-    const presets = this.getCustomPresets().filter((p) => p.id !== id);
+    const presets = this.readSavedPresetsFromStorage().filter((p) => p.id !== id);
     try {
       localStorage.setItem(STORAGE_KEY_CUSTOM_PRESETS, JSON.stringify(presets));
     } catch {
       /* ignore */
     }
+    if (this.pendingCustomPreset?.id === id) this.pendingCustomPreset = null;
     if (this.activePresetId === id) {
       this.activePresetId = null;
       try {
@@ -500,9 +522,15 @@ export class ThemeService {
   /**
    * Persist the currently-applied template + customOverrides to localStorage
    * and clear the pending-preview flag. Called from the toolbar Save button.
+   * Also flushes any in-memory `pendingCustomPreset` to the saved presets list
+   * so the user's Apply & Preview work is only persisted at this point.
    */
   commitPendingPreview(): void {
     try {
+      if (this.pendingCustomPreset) {
+        this.upsertCustomPreset(this.pendingCustomPreset);
+        this.pendingCustomPreset = null;
+      }
       localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, this.currentThemeName);
       if (this.customOverrides) {
         localStorage.setItem(
@@ -528,6 +556,7 @@ export class ThemeService {
    */
   discardPendingPreview(): void {
     if (!this.pendingPreviewSubject.value) return;
+    this.pendingCustomPreset = null;
     this.customOverrides = this.getSavedCustomOverrides();
     this.activePresetId = this.getSavedActivePresetId();
     const savedName = this.getSavedThemeName() || 'default';
@@ -549,6 +578,7 @@ export class ThemeService {
   clearCustomOverrides(): void {
     this.customOverrides = null;
     this.activePresetId = null;
+    this.pendingCustomPreset = null;
     try {
       localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
       localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
@@ -563,6 +593,7 @@ export class ThemeService {
    * Useful when the user closes the selector without hitting Save.
    */
   cancelPreview(fallbackName = 'default'): void {
+    this.pendingCustomPreset = null;
     const savedCustom = this.getSavedCustomOverrides();
     this.customOverrides = savedCustom;
     this.activePresetId = this.getSavedActivePresetId();
@@ -584,6 +615,7 @@ export class ThemeService {
     }
     this.customOverrides = null;
     this.activePresetId = null;
+    this.pendingCustomPreset = null;
     const defaultName = this.manifestCache?.defaultTheme || 'default';
     this.init(defaultName);
   }
@@ -695,6 +727,10 @@ export class ThemeService {
     // Typography — optional global font family (Custom Theme tab)
     if (theme.fontFamily) set('--dvm-font-family', theme.fontFamily);
 
+    // Optional widget gap — consumed by DashboardComponent.gridStyle as
+    // `gap: var(--dvm-widget-gap, <jsonGap>px)` so this wins when set.
+    if (theme.widgetGap) set('--dvm-widget-gap', theme.widgetGap);
+
     // Layout — Sidebar
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);
     set('--dvm-sidebar-text', theme.layout.sidebar.text);
@@ -727,6 +763,8 @@ export class ThemeService {
     // Optional card corner radius (Custom Theme tab). Falls back to the
     // default 8px in styles.scss if unset.
     if (theme.card.borderRadius) set('--dvm-card-border-radius', theme.card.borderRadius);
+    // Optional card body horizontal padding ("Card padding" density choice).
+    if (theme.card.padding) set('--dvm-card-body-padding', theme.card.padding);
 
     // Table
     set('--dvm-table-header-bg', theme.table.headerBg);
@@ -788,6 +826,13 @@ export class ThemeService {
     set('--dvm-btn-secondary-bg', theme.button.secondaryBg);
     set('--dvm-btn-secondary-text', theme.button.secondaryText);
     set('--dvm-btn-disabled-bg', theme.button.disabledBg);
+    // Optional button corner radius — drives both the action-button radius
+    // (--dvm-btn-border-radius) and the filter-button radius
+    // (--dvm-filter-radius) so the chosen shape is consistent.
+    if (theme.button.borderRadius) {
+      set('--dvm-btn-border-radius', theme.button.borderRadius);
+      set('--dvm-filter-radius', theme.button.borderRadius);
+    }
 
     // Scrollbar
     set('--dvm-scrollbar-track-bg', theme.scrollbar.trackBg);

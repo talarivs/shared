@@ -19,6 +19,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { Subscription } from 'rxjs';
 
 import { ThemeService } from '../../shared-services/theme.service';
+import { LayoutPreset, LayoutService } from '../../shared-services/layout.service';
 import {
   CustomPreset,
   DeepPartial,
@@ -87,6 +88,44 @@ const CARD_STYLE_CHOICES: CardStyleChoice[] = [
   },
 ];
 
+/** Button shape — drives --dvm-btn-border-radius + --dvm-filter-radius. */
+type ButtonShape = 'square' | 'rounded' | 'pill';
+
+interface ButtonShapeChoice {
+  label: string;
+  value: ButtonShape;
+  borderRadius: string;
+}
+
+const BUTTON_SHAPE_CHOICES: ButtonShapeChoice[] = [
+  { label: 'Square', value: 'square', borderRadius: '0px' },
+  { label: 'Rounded — Default', value: 'rounded', borderRadius: '8px' },
+  { label: 'Pill', value: 'pill', borderRadius: '999px' },
+];
+
+/**
+ * Generic spacing semantic — used for both widget gap and card padding.
+ * Each choice carries a concrete CSS length so the saved preset is
+ * round-trippable (we reverse-map the px back to the dropdown value).
+ */
+interface SpacingChoice {
+  label: string;
+  value: 'compact' | 'comfortable' | 'spacious';
+  px: string;
+}
+
+const WIDGET_SPACING_CHOICES: SpacingChoice[] = [
+  { label: 'Compact (8px)', value: 'compact', px: '8px' },
+  { label: 'Comfortable (16px) — Default', value: 'comfortable', px: '16px' },
+  { label: 'Spacious (24px)', value: 'spacious', px: '24px' },
+];
+
+const CARD_PADDING_CHOICES: SpacingChoice[] = [
+  { label: 'Compact (8px)', value: 'compact', px: '8px' },
+  { label: 'Comfortable (12px) — Default', value: 'comfortable', px: '12px' },
+  { label: 'Spacious (20px)', value: 'spacious', px: '20px' },
+];
+
 @Component({
   selector: 'app-theme-selector',
   standalone: true,
@@ -106,6 +145,7 @@ const CARD_STYLE_CHOICES: CardStyleChoice[] = [
 })
 export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy {
   private themeService = inject(ThemeService);
+  private layoutService = inject(LayoutService);
   private dialogRef = inject(MatDialogRef<ThemeSelectorComponent>);
 
   @ViewChild('previewPane') previewPane!: ElementRef<HTMLElement>;
@@ -119,6 +159,9 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   fontChoices = FONT_CHOICES;
   radiusChoices = RADIUS_CHOICES;
   cardStyleChoices = CARD_STYLE_CHOICES;
+  buttonShapeChoices = BUTTON_SHAPE_CHOICES;
+  widgetSpacingChoices = WIDGET_SPACING_CHOICES;
+  cardPaddingChoices = CARD_PADDING_CHOICES;
   custom = {
     sidebarBg: '#1F4E79',
     toolbarBg: '#1F4E79',
@@ -130,11 +173,20 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     fontFamily: FONT_CHOICES[0].stack,
     cardBorderRadius: RADIUS_CHOICES[2].value, // 8px (default)
     cardStyle: 'elevated' as CardStyle,
+    buttonShape: 'rounded' as ButtonShape,
+    buttonColor: '#1F4E79',
+    widgetSpacing: 'comfortable' as SpacingChoice['value'],
+    cardPadding: 'comfortable' as SpacingChoice['value'],
   };
 
   /** Soft warning shown when an uploaded image is large enough to risk
    * exceeding the localStorage quota when persisted. */
   bgImageWarning = '';
+
+  // ── Custom Layout Templates tab ──
+  layouts: LayoutPreset[] = [];
+  selectedLayoutId: string | null = null;
+  activeLayoutId: string | null = null;
 
   // ── Shared preview / tab tracking ──
   activeTabIndex = 0;
@@ -160,6 +212,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   private suppressNextCustomReset = false;
 
   private sub?: Subscription;
+  private layoutSub?: Subscription;
 
   ngOnInit(): void {
     // Highlight whichever preset is in effect: a custom preset (if one was
@@ -176,6 +229,19 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     } else {
       this.sub = this.themeService.loadManifest().subscribe((m) => {
         this.themes = m.themes;
+      });
+    }
+
+    // Layout tab: hydrate active id from the LayoutService and pre-select it
+    // so the matching card is highlighted when the user lands on the tab.
+    this.activeLayoutId = this.layoutService.getActiveLayoutId();
+    this.selectedLayoutId = this.activeLayoutId;
+    const cachedLayouts = this.layoutService.getManifest();
+    if (cachedLayouts) {
+      this.layouts = cachedLayouts.layouts;
+    } else {
+      this.layoutSub = this.layoutService.loadManifest().subscribe((m) => {
+        this.layouts = m.layouts;
       });
     }
   }
@@ -241,6 +307,10 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       fontFamily: FONT_CHOICES[0].stack,
       cardBorderRadius: RADIUS_CHOICES[2].value,
       cardStyle: 'elevated',
+      buttonShape: 'rounded',
+      buttonColor: '#1F4E79',
+      widgetSpacing: 'comfortable',
+      cardPadding: 'comfortable',
     };
     this.bgImageWarning = '';
   }
@@ -272,6 +342,25 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       this.custom.contentBgImageDataUrl = '';
     }
     this.bgImageWarning = '';
+
+    // Reverse-map the saved button-radius / spacing tokens back to the
+    // semantic dropdown values so the Edit dialog reflects what the user
+    // originally picked. Falls back to the defaults if the saved value
+    // doesn't match any choice (e.g. preset migrated from an older shape).
+    const savedBtnRadius = o.button?.borderRadius as string | undefined;
+    const matchedBtnShape = BUTTON_SHAPE_CHOICES.find(
+      (c) => c.borderRadius === savedBtnRadius,
+    );
+    this.custom.buttonShape = matchedBtnShape ? matchedBtnShape.value : 'rounded';
+    this.custom.buttonColor = (o.button?.primaryBg as string) || '#1F4E79';
+
+    const savedWidgetGap = o.widgetGap as string | undefined;
+    const matchedGap = WIDGET_SPACING_CHOICES.find((c) => c.px === savedWidgetGap);
+    this.custom.widgetSpacing = matchedGap ? matchedGap.value : 'comfortable';
+
+    const savedCardPad = o.card?.padding as string | undefined;
+    const matchedPad = CARD_PADDING_CHOICES.find((c) => c.px === savedCardPad);
+    this.custom.cardPadding = matchedPad ? matchedPad.value : 'comfortable';
   }
 
   private nextCustomName(): string {
@@ -289,6 +378,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+    this.layoutSub?.unsubscribe();
   }
 
   // ── Templates tab actions ──
@@ -328,7 +418,42 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   resetAll(): void {
     this.themeService.resetToDefault();
+    // "Reset to Default" should also drop any active layout — otherwise the
+    // dashboard would still be reshaped after a theme reset, which feels
+    // inconsistent with "back to factory baseline".
+    this.layoutService.clearActiveLayout();
+    this.activeLayoutId = null;
+    this.selectedLayoutId = null;
     this.close();
+  }
+
+  // ── Custom Layout Templates tab actions ──
+
+  selectLayout(id: string): void {
+    this.selectedLayoutId = id;
+  }
+
+  applyLayoutPreview(): void {
+    if (!this.selectedLayoutId) return;
+    // Live-apply without persisting — the toolbar Save Theme button (driven
+    // by LayoutService.pendingLayout$) commits this when the user is happy.
+    this.layoutService.applyLayoutPreview(this.selectedLayoutId);
+    this.activeLayoutId = this.selectedLayoutId;
+    this.close();
+  }
+
+  /** Drop any active layout — dashboards revert to their own pageContent. */
+  clearLayout(): void {
+    this.layoutService.clearActiveLayout();
+    this.activeLayoutId = null;
+    this.selectedLayoutId = null;
+    this.close();
+  }
+
+  /** Template-side helper: turn a row count into a fixed-length array so
+   * `*ngFor` can render that many wireframe cells in the layout preview. */
+  countToArray(count: number): unknown[] {
+    return new Array(Math.max(0, count));
   }
 
   // ── Custom tab actions ──
@@ -360,8 +485,23 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const style =
       CARD_STYLE_CHOICES.find((c) => c.value === this.custom.cardStyle) ||
       CARD_STYLE_CHOICES[1]; // elevated default
+    const btnShape =
+      BUTTON_SHAPE_CHOICES.find((c) => c.value === this.custom.buttonShape) ||
+      BUTTON_SHAPE_CHOICES[1];
+    const widgetGap =
+      WIDGET_SPACING_CHOICES.find((c) => c.value === this.custom.widgetSpacing) ||
+      WIDGET_SPACING_CHOICES[1];
+    const cardPad =
+      CARD_PADDING_CHOICES.find((c) => c.value === this.custom.cardPadding) ||
+      CARD_PADDING_CHOICES[1];
+    // Hover bg auto-darkens the chosen primary so users get a visible hover
+    // state without exposing yet another picker. Text auto-derived for
+    // contrast on the chosen primary.
+    const btnHover = ThemeSelectorComponent.darkenHex(this.custom.buttonColor);
+    const btnText = ThemeSelectorComponent.contrastingText(this.custom.buttonColor);
     return {
       fontFamily: this.custom.fontFamily,
+      widgetGap: widgetGap.px,
       layout: {
         sidebar: { bg: this.custom.sidebarBg, text },
         toolbar: { bg: this.custom.toolbarBg, text },
@@ -384,8 +524,32 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         borderRadius: this.custom.cardBorderRadius,
         shadow: style.shadow,
         borderColor: style.borderColor,
+        padding: cardPad.px,
+      },
+      button: {
+        primaryBg: this.custom.buttonColor,
+        primaryText: btnText,
+        primaryHoverBg: btnHover,
+        borderRadius: btnShape.borderRadius,
       },
     };
+  }
+
+  /**
+   * Darken a hex color by the given fraction (0–1). Used to auto-derive a
+   * button-hover bg from the user's chosen primary so they don't have to pick
+   * one explicitly. Returns the input unchanged for non-hex strings (e.g.
+   * named CSS colors, rgba(...)) so we never silently corrupt valid input.
+   */
+  private static darkenHex(hex: string, amount = 0.12): string {
+    const m = (hex || '').replace('#', '').slice(0, 6);
+    if (m.length !== 6 || !/^[0-9a-f]{6}$/i.test(m)) return hex;
+    const f = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+    const r = f(parseInt(m.slice(0, 2), 16) * (1 - amount));
+    const g = f(parseInt(m.slice(2, 4), 16) * (1 - amount));
+    const b = f(parseInt(m.slice(4, 6), 16) * (1 - amount));
+    const toHex = (n: number) => n.toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   }
 
   applyCustomPreview(): void {
@@ -407,8 +571,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   /**
-   * Build a CustomPreset from the current Custom-tab inputs, save it (insert
-   * if `editingPresetId` is null, update otherwise), and return it.
+   * Build a CustomPreset from the current Custom-tab inputs and stage it as
+   * the in-memory pending preset. NOT persisted to localStorage here — the
+   * toolbar Save Theme button (`commitPendingPreview`) is what writes it to
+   * the saved presets list. This makes Apply & Preview a true preview that
+   * the user can walk away from without leaving a saved Custom 1, Custom 2…
    */
   private upsertEditingPreset(): CustomPreset {
     const overrides = this.buildCustomOverrides();
@@ -433,7 +600,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         overrides,
       };
     }
-    this.themeService.upsertCustomPreset(preset);
+    this.themeService.pendingCustomPreset = preset;
     this.customPresets = this.themeService.getCustomPresets();
     this.editingPresetId = preset.id;
     return preset;
