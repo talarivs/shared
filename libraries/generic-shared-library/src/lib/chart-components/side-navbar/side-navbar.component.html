@@ -275,7 +275,10 @@
       class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       style="margin-top: var(--top-toolbar-height); height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));">
 
-      <div [style.margin]="isChatRoute ? '0' : '1.5rem'">
+      <div
+        [style.margin]="isChatRoute ? '0' : '1.5rem'"
+        [style.height]="isChatRoute ? '100%' : null"
+        [style.min-height]="isChatRoute ? '0' : null">
         <router-outlet></router-outlet>
       </div>
     </mat-sidenav-content>
