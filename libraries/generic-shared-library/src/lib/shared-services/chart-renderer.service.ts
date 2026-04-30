@@ -54,7 +54,6 @@ import { MultiSeriesBarLineComboChartComponent } from '@shared-lib/chart-compone
 import { ConfigDrivenSuperTableComponent } from '@shared-lib/chart-components/config-driven-super-table/config-driven-super-table.component';
 import { MineAssessmentDrilldownDashboardComponent } from '../chart-components/mine-assessment-drilldown-dashboard/mine-assessment-drilldown-dashboard.component';
 
-
 @Injectable({
     providedIn: 'root'
 })
