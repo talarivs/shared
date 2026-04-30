@@ -167,7 +167,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'axis',
-        appendToBody: true,
+       
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {

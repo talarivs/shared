@@ -235,7 +235,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
+       
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {
