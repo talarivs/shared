@@ -418,10 +418,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   resetAll(): void {
     this.themeService.resetToDefault();
-    // "Reset to Default" should also drop any active layout — otherwise the
-    // dashboard would still be reshaped after a theme reset, which feels
-    // inconsistent with "back to factory baseline".
-    this.layoutService.clearActiveLayout();
+    // "Reset to Default" should also drop *all* saved layouts — not just the
+    // active dashboard's. Otherwise other dashboards would keep their
+    // per-dashboard picks (and the legacy global) after a "factory reset",
+    // which feels inconsistent with the user's intent.
+    this.layoutService.clearAllSavedLayouts();
     this.activeLayoutId = null;
     this.selectedLayoutId = null;
     this.close();
