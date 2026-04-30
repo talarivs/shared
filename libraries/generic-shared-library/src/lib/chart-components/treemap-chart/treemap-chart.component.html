@@ -1,5 +1,5 @@
 
-<div class="card treemap-card" [style.--treemap-target-height]="data?.height || '36vh'">
+<div class="card treemap-card" [style.--treemap-target-height]="treemapTargetHeight">
   <div class="card-header" style="border-bottom: none;">
     <div class="card-title d-flex flex-column align-items-center">
       <h4 >{{ data.title | capitalCase }}</h4>
@@ -40,9 +40,9 @@
 
   </div>
 
-  <div class="card-body">
+  <div class="card-body treemap-body">
     <div [class.hidden]="hasError" class="treemap-chart-shell" [class.with-legend]="!hasError && legendItems.length > 0">
-      <div [id]="data.widgetId" class="treemap-chart"></div>
+      <div [id]="widgetId" class="treemap-chart"></div>
     </div>
   </div>
   

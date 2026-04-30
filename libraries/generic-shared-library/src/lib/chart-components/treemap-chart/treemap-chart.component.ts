@@ -72,6 +72,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   public legendItems: { name: string; color: string }[] = [];
   public activeLegend: string | null = null;
   public activeLegends: string[] = [];
+  protected isFullscreenFocus = false;
 
   constructor(
     protected configService: ConfigService,
@@ -84,6 +85,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
+    this.isFullscreenFocus = this.isInFullscreenFocus();
     // Initial load
     this.loadAndRenderChart()
       ?.pipe(takeUntil(this.unSubscribe$))
@@ -181,7 +183,25 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('window:resize')
   onResize() {
+    this.myChart?.resize();
+    setTimeout(() => this.myChart?.resize(), 0);
     this.updateArrowVisibility();
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    this.isFullscreenFocus = this.isInFullscreenFocus();
+    // Focus/fullscreen mode can update container size after the event tick.
+    this.myChart?.resize();
+    setTimeout(() => this.myChart?.resize(), 120);
+    setTimeout(() => this.updateArrowVisibility(), 120);
+  }
+
+  protected get treemapTargetHeight(): string {
+    if (this.isFullscreenFocus) {
+      return '100%';
+    }
+    return this.data?.height || 'var(--dvm-chart-height-lg, 58vh)';
   }
 
   public scrollLegend(direction: 'left' | 'right'): void {
@@ -700,6 +720,20 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     } catch {
       return [];
     }
+  }
+
+  private isInFullscreenFocus(): boolean {
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+    if (!fullscreenEl) {
+      return false;
+    }
+
+    const chartDom = document.getElementById(this.widgetId);
+    if (!chartDom) {
+      return false;
+    }
+
+    return fullscreenEl.contains(chartDom);
   }
 
   ngOnDestroy(): void {
