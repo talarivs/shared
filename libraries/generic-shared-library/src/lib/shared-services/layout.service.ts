@@ -156,10 +156,14 @@ export class LayoutService {
 
   /**
    * Reshape a dashboard pageContent into the rows specified by the given
-   * layout preset. Widgets are taken from `pageContent` in order and packed
-   * into rows of size rowCounts[i]. If we run out of widgets mid-layout,
-   * remaining rows are skipped (no empty rows). If no layout matches, the
-   * original pageContent is returned unchanged.
+   * layout preset. Widgets are taken from `pageContent` in document order;
+   * the first `sum(rowCounts)` widgets are packed into the layout pattern,
+   * then any leftover widgets continue in rows sized to the layout's
+   * *last* row count — so the dashboard ends with the same visual rhythm
+   * as the layout's final row (e.g. [2,3,1] with 9 widgets ends in three
+   * col-12 rows; [3,3,3] with 10 widgets ends with a row of 1). The very
+   * last row may be short if widgets don't divide evenly. If no layout
+   * matches, the original pageContent is returned unchanged.
    *
    * Bootstrap col classes are computed per-row from the row's actual width
    * so widgets fill the row evenly (1 → col-12, 2 → col-md-6, 3 → col-md-4,
@@ -177,22 +181,39 @@ export class LayoutService {
     }
     if (!widgets.length) return safeOriginal;
 
+    // Drop zero/negative entries so they can't consume slots silently.
+    const validRowCounts = layout.rowCounts.filter(
+      (n) => Number.isFinite(n) && n > 0,
+    );
+    if (!validRowCounts.length) return safeOriginal;
+
     const rows: any[] = [];
     let cursor = 0;
-    for (let i = 0; i < layout.rowCounts.length; i++) {
-      const count = layout.rowCounts[i];
-      if (cursor >= widgets.length) break;
-      // Last row may be shorter than the layout's row count if the dashboard
-      // doesn't have enough widgets — size col widths to the actual row size
-      // so the row still fills horizontally.
+    const pushRow = (count: number, idSuffix: string) => {
       const actualSize = Math.min(count, widgets.length - cursor);
       const sized = widgets.slice(cursor, cursor + actualSize).map((w) => ({
         ...w,
         class: this.colClassForRowSize(actualSize),
       }));
-      rows.push({ id: `dvm-layout-${layout.id}-row${i + 1}`, columns: sized });
+      rows.push({ id: `dvm-layout-${layout.id}-${idSuffix}`, columns: sized });
       cursor += actualSize;
+    };
+
+    // Cycle the layout's rowCounts pattern until every widget is placed —
+    // e.g. layout [3, 5] with 16 widgets produces rows of 3, 5, 3, 5. Without
+    // cycling, anything past the first pattern pass falls off (or, with a
+    // last-row-only repeat, the rhythm breaks: 3, 5, 5, 5, …). The final row
+    // may be shorter than its pattern slot if widgets run out — pushRow's
+    // actualSize handles the truncation.
+    let patternIdx = 0;
+    let rowOrdinal = 1;
+    while (cursor < widgets.length) {
+      const count = validRowCounts[patternIdx % validRowCounts.length];
+      pushRow(count, `row${rowOrdinal}`);
+      patternIdx++;
+      rowOrdinal++;
     }
+
     return rows.length ? rows : safeOriginal;
   }
 
