@@ -273,6 +273,84 @@
       </div>
     </mat-tab>
 
+    <!-- ─────────── SLIDESHOW TAB ─────────── -->
+    <mat-tab label="Slideshow">
+      <div class="ts-tab-body ts-slideshow">
+        <p class="ts-hint">
+          Hit <b>Play</b> to cycle through every theme. <b>Pause</b> when you find
+          one you like, then <b>Save</b> to apply it permanently.
+        </p>
+
+        <ng-container *ngIf="slideshowItems.length > 0; else noSlides">
+          <div class="ts-slide-stage">
+            <div class="ts-slide-card">
+              <div class="ts-slide-swatches">
+                <span class="sw" [style.background]="currentSlide?.swatches?.[0]"></span>
+                <span class="sw" [style.background]="currentSlide?.swatches?.[1]"></span>
+                <span class="sw" [style.background]="currentSlide?.swatches?.[2]"></span>
+              </div>
+              <div class="ts-slide-name">{{ currentSlide?.name }}</div>
+              <div class="ts-slide-meta">
+                <span class="ts-slide-type">{{ currentSlide?.type }}</span>
+                <span class="ts-slide-counter">
+                  {{ slideshowIndex + 1 }} / {{ slideshowItems.length }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ts-slideshow-controls">
+            <button
+              mat-icon-button
+              class="ts-slide-nav"
+              [disabled]="slideshowItems.length < 2"
+              (click)="prevSlide()"
+              aria-label="Previous theme">
+              <mat-icon>skip_previous</mat-icon>
+            </button>
+
+            <button
+              mat-icon-button
+              class="ts-slide-play"
+              [disabled]="slideshowItems.length === 0"
+              (click)="slideshowPlaying ? pauseSlideshow() : playSlideshow()"
+              [attr.aria-label]="slideshowPlaying ? 'Pause' : 'Play'">
+              <mat-icon>{{ slideshowPlaying ? 'pause' : 'play_arrow' }}</mat-icon>
+            </button>
+
+            <button
+              mat-icon-button
+              class="ts-slide-nav"
+              [disabled]="slideshowItems.length < 2"
+              (click)="nextSlide()"
+              aria-label="Next theme">
+              <mat-icon>skip_next</mat-icon>
+            </button>
+
+            <span class="ts-spacer"></span>
+
+            <div class="ts-slideshow-speed">
+              <label>Speed</label>
+              <mat-form-field appearance="outline" class="ts-speed-select">
+                <mat-select
+                  [(ngModel)]="slideshowIntervalMs"
+                  (selectionChange)="onSlideshowSpeedChange()">
+                  <mat-option [value]="2000">Fast (2s)</mat-option>
+                  <mat-option [value]="3000">Normal (3s)</mat-option>
+                  <mat-option [value]="5000">Slow (5s)</mat-option>
+                  <mat-option [value]="8000">Very slow (8s)</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </div>
+        </ng-container>
+
+        <ng-template #noSlides>
+          <p class="ts-hint">No themes available to preview yet.</p>
+        </ng-template>
+      </div>
+    </mat-tab>
+
   </mat-tab-group>
 
   <!-- ─────────── SHARED PREVIEW PANE (commented out) ───────────
@@ -345,6 +423,25 @@
         [disabled]="!selectedLayoutId"
         (click)="applyLayoutPreview()">
         Apply &amp; Preview
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="activeTabIndex === 3">
+      <button mat-stroked-button (click)="cancelSlideshow()">Cancel</button>
+      <span class="ts-spacer"></span>
+      <button
+        mat-flat-button
+        color="primary"
+        [disabled]="!currentSlide"
+        (click)="applySlideshowTheme()">
+        Apply &amp; Preview
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        [disabled]="!currentSlide"
+        (click)="saveSlideshowTheme()">
+        Save
       </button>
     </ng-container>
   </div>

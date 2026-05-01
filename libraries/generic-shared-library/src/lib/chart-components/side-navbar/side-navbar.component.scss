@@ -276,3 +276,82 @@ button {
     }
   }
 }
+
+// ── Slideshow toolbar controls ─────────────────────────────────────
+// Visible only while the slideshow is running. Sits to the left of the
+// existing Theme Options / Save Theme / theme-toggle / logout cluster so
+// the slideshow buttons read as a related group, not random additions.
+.slideshow-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  // Subtle pill so the controls cluster reads as a unit against the
+  // toolbar bg without needing a hard border.
+  background: rgba(255, 255, 255, 0.08);
+
+  .slideshow-btn {
+    color: var(--dvm-toolbar-text, #ffffff);
+    width: 32px;
+    height: 32px;
+    line-height: 32px;
+  }
+
+  .slideshow-btn .mat-icon {
+    font-size: 20px !important;
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  .slideshow-counter {
+    font-size: calc(12px * var(--dvm-font-scale, 1));
+    font-weight: 500;
+    color: var(--dvm-toolbar-text, #ffffff);
+    opacity: 0.8;
+    margin: 0 6px;
+    white-space: nowrap;
+  }
+
+  .slideshow-action {
+    color: var(--dvm-toolbar-text, #ffffff);
+    border-color: var(--dvm-toolbar-text, rgba(255, 255, 255, 0.4));
+    min-width: 0;
+    padding: 0 12px;
+    font-size: calc(12px * var(--dvm-font-scale, 1));
+    line-height: 28px;
+    height: 28px;
+  }
+}
+
+// ── Slideshow progress bar ─────────────────────────────────────────
+// Fixed under the top toolbar so it stays visible across scroll. Height
+// is small enough to read as ambient progress without stealing real estate.
+.slideshow-progress-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 1002; // one above the toolbar so the bar's color isn't dimmed by it
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.slideshow-progress-fill {
+  height: 100%;
+  // Brand-blue fill — falls back to the theme primary so bright themes
+  // (premium gold, soft blue) get a hue that matches their palette.
+  background: var(--dvm-btn-primary-bg, #2563eb);
+  // The width is bound to the rAF-driven progress value, which already
+  // updates every frame; a CSS transition would only fight that and add
+  // a lag at slide-change boundaries. So no transition here.
+  transition: none;
+
+  // While paused, dim the fill so users have a visual cue that the timer
+  // is on hold (the width itself stops moving but adding the dim makes
+  // the pause state unmistakable).
+  &.paused {
+    opacity: 0.4;
+  }
+}

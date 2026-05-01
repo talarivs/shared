@@ -20,6 +20,7 @@ import { Subscription } from 'rxjs';
 
 import { ThemeService } from '../../shared-services/theme.service';
 import { LayoutPreset, LayoutService } from '../../shared-services/layout.service';
+import { SlideItem, SlideshowService } from '../../shared-services/slideshow.service';
 import {
   CustomPreset,
   DeepPartial,
@@ -146,6 +147,7 @@ const CARD_PADDING_CHOICES: SpacingChoice[] = [
 export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy {
   private themeService = inject(ThemeService);
   private layoutService = inject(LayoutService);
+  private slideshowService = inject(SlideshowService);
   private dialogRef = inject(MatDialogRef<ThemeSelectorComponent>);
 
   @ViewChild('previewPane') previewPane!: ElementRef<HTMLElement>;
@@ -187,6 +189,14 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   layouts: LayoutPreset[] = [];
   selectedLayoutId: string | null = null;
   activeLayoutId: string | null = null;
+
+  // ── Slideshow tab ──
+  // All slideshow state lives in SlideshowService so the dashboard toolbar
+  // can keep playing after the dialog closes. The component just mirrors
+  // the service state into local fields via a subscription, plus reads
+  // service.state for the few synchronous getters the template binds.
+  slideshowIntervalMs = 3000;
+  private slideshowSub?: Subscription;
 
   // ── Shared preview / tab tracking ──
   activeTabIndex = 0;
@@ -244,11 +254,24 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         this.layouts = m.layouts;
       });
     }
+
+    // If a slideshow is already running (the user opened the dialog while it
+    // was playing in the toolbar), pre-select the Slideshow tab and pull the
+    // current speed so the dropdown reflects reality. Otherwise the dropdown
+    // shows the default 3s — fine for the first run.
+    this.slideshowSub = this.slideshowService.state$.subscribe((state) => {
+      this.slideshowIntervalMs = state.intervalMs;
+      if (state.active && this.activeTabIndex === 0) {
+        this.activeTabIndex = 3;
+      }
+    });
   }
 
   /** Mat-tab-group `(selectedTabChange)` handler — when the user lands on
    * the Custom tab via the tab label (not via Edit), reset inputs so they
-   * can build a brand-new custom from a clean white/black baseline. */
+   * can build a brand-new custom from a clean white/black baseline. The
+   * slideshow keeps running (if active) regardless of the active tab; the
+   * toolbar surfaces controls so users don't need to stay on this tab. */
   onTabChange(event: { index: number }): void {
     if (event.index !== 1) return;
     if (this.suppressNextCustomReset) {
@@ -379,6 +402,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
     this.layoutSub?.unsubscribe();
+    this.slideshowSub?.unsubscribe();
+    // Note: closing the dialog no longer cancels the slideshow. The whole
+    // point of moving state into SlideshowService was to let the toolbar
+    // keep cycling themes after the user dismisses the dialog with X / ESC.
+    // Apply / Save / Cancel must be triggered explicitly (toolbar or footer).
   }
 
   // ── Templates tab actions ──
@@ -455,6 +483,120 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * `*ngFor` can render that many wireframe cells in the layout preview. */
   countToArray(count: number): unknown[] {
     return new Array(Math.max(0, count));
+  }
+
+  // ── Slideshow tab actions (delegate to SlideshowService) ──
+
+  /**
+   * Unified list of every theme the slideshow can cycle through — built-in
+   * manifest themes followed by the user's saved custom presets. Built on
+   * the fly so it always reflects the latest themes/customPresets state
+   * (e.g. a preset deleted via the Templates tab disappears from cycling).
+   */
+  get slideshowItems(): SlideItem[] {
+    const builtins: SlideItem[] = this.themes.map((t) => ({
+      id: t.id,
+      name: t.name,
+      isCustom: false,
+      swatches: [t.preview.primary, t.preview.surface, t.preview.accent],
+      type: t.type,
+    }));
+    const customs: SlideItem[] = this.customPresets.map((p) => ({
+      id: p.id,
+      name: p.name,
+      isCustom: true,
+      swatches: this.presetSwatches(p),
+      type: 'custom',
+    }));
+    return [...builtins, ...customs];
+  }
+
+  /** Sync read of the service's current cursor — drives the stage card. */
+  get slideshowIndex(): number {
+    const s = this.slideshowService.state;
+    return s.active ? s.index : 0;
+  }
+
+  /** Sync read of `playing` — drives the play/pause toggle icon. */
+  get slideshowPlaying(): boolean {
+    return this.slideshowService.state.playing;
+  }
+
+  /** The slide currently on stage. When the slideshow hasn't been started
+   *  yet, fall back to the first item so the dialog has something to show
+   *  before the user clicks Play. */
+  get currentSlide(): SlideItem | null {
+    const s = this.slideshowService.state;
+    if (s.active && s.current) return s.current;
+    return this.slideshowItems[0] || null;
+  }
+
+  /** User clicked Play. Hand the items list to the service so it survives
+   *  dialog close, then close the dialog so the slideshow plays "in the
+   *  dashboard" with toolbar controls — that's the whole UX point. If the
+   *  service is already active, just resume (e.g. user re-opened dialog
+   *  while paused, hit play again). */
+  playSlideshow(): void {
+    const items = this.slideshowItems;
+    if (items.length === 0) return;
+    if (this.slideshowService.isActive) {
+      this.slideshowService.play();
+    } else {
+      const startIndex = this.slideshowIndex;
+      this.slideshowService.start(items, startIndex, this.slideshowIntervalMs, true);
+    }
+    this.close();
+  }
+
+  pauseSlideshow(): void {
+    this.slideshowService.pause();
+  }
+
+  nextSlide(): void {
+    if (this.slideshowService.isActive) {
+      this.slideshowService.next();
+      return;
+    }
+    // Pre-start preview from the dialog: bootstrap the service with items
+    // (paused) so prev/next can step through without auto-advancing.
+    const items = this.slideshowItems;
+    if (!items.length) return;
+    const next = (this.slideshowIndex + 1) % items.length;
+    this.slideshowService.start(items, next, this.slideshowIntervalMs, false);
+  }
+
+  prevSlide(): void {
+    if (this.slideshowService.isActive) {
+      this.slideshowService.prev();
+      return;
+    }
+    const items = this.slideshowItems;
+    if (!items.length) return;
+    const prev = (this.slideshowIndex - 1 + items.length) % items.length;
+    this.slideshowService.start(items, prev, this.slideshowIntervalMs, false);
+  }
+
+  /** Speed dropdown change handler — push to the service. */
+  onSlideshowSpeedChange(): void {
+    this.slideshowService.setIntervalMs(this.slideshowIntervalMs);
+  }
+
+  /** Footer Apply & Preview — delegate to service then close the dialog. */
+  applySlideshowTheme(): void {
+    this.slideshowService.applyAndStop();
+    this.close();
+  }
+
+  /** Footer Save — delegate to service then close the dialog. */
+  saveSlideshowTheme(): void {
+    this.slideshowService.saveAndStop();
+    this.close();
+  }
+
+  /** Footer Cancel — revert to the theme active before slideshow started. */
+  cancelSlideshow(): void {
+    this.slideshowService.cancelAndStop();
+    this.close();
   }
 
   // ── Custom tab actions ──
