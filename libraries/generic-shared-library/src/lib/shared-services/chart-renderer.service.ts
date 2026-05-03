@@ -98,11 +98,11 @@ export class ChartRendererService {
             case 'pie-chart':
                 component = PieChartComponent;
                 break;
-               case 'mine-assessment-drilldown-dashboard':
-      case 'mine-assessment-dashboard':
-      case 'tree-driven-donut-analysis-chart':
-        component = MineAssessmentDrilldownDashboardComponent;
-            break;
+            case 'mine-assessment-drilldown-dashboard':
+            case 'mine-assessment-dashboard':
+            case 'tree-driven-donut-analysis-chart':
+                component = MineAssessmentDrilldownDashboardComponent;
+                break;
             case 'numberstatscomponent':
             case 'number-stats':
                 component = NumberStatsComponent;
@@ -118,11 +118,6 @@ export class ChartRendererService {
                 break;
             case 'stacked-line':
                 component = StackedLineChartComponent;
-                break;
-            case 'mine-assessment-drilldown-dashboard':
-            case 'mine-assessment-dashboard':
-            case 'tree-driven-donut-analysis-chart':
-                component = MineAssessmentDrilldownDashboardComponent;
                 break;
             case 'waterfall-chart':
                 component = WaterfallChartComponent;
@@ -233,9 +228,6 @@ export class ChartRendererService {
                 break;
             case 'donut-chart':
                 component = DonutChartComponent;
-                break;
-            case 'mixed-stackbar-chart':
-                component = MixedStackbarChartComponent;
                 break;
             case 'stacked-horizontal-bar-chart':
                 component = StackedHorizontalBarChartComponent;

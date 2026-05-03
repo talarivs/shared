@@ -173,7 +173,6 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: 'item',
-       
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {

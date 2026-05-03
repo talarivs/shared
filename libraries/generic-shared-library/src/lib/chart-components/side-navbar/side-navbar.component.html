@@ -1,5 +1,5 @@
 
-<div class="nav-bar" style="--top-toolbar-height: calc((40px * var(--dvm-font-scale, 1)) + 16px); height: var(--dvh, 100vh); overflow: hidden;">
+<div class="nav-bar" style="--top-toolbar-height: calc((40px * var(--dvm-font-scale, 1)) + 16px); height: var(--dvh, 100vh); min-height: var(--dvh, 100vh); overflow: hidden;">
 
   <!-- TOP TOOLBAR -->
       <mat-toolbar
@@ -91,6 +91,7 @@
                       [mode]="isMobileLayout ? 'over' : 'side'"
                       [opened]="isMobileLayout ? isMobileDrawerOpen : true"
                       class="sidenav transition-all duration-300 ease-in-out"
+                      [class.is-resizing]="isResizingSidebar"
                       [style.overflow]="'hidden'"
                       style="top: var(--top-toolbar-height);
                         height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));
@@ -98,7 +99,8 @@
                         z-index: 1000;
                         background-color: var(--dvm-sidebar-bg, #97c6f9);
                         color: var(--dvm-sidebar-text, #000);"
-                      [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : 'clamp(220px, 16vw, 320px)')">
+                      [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : sidebarExpandedWidth + 'px')"
+                      [style.transition]="isResizingSidebar ? 'none' : null">
 
       <div class="flex items-center justify-between px-3" style="padding-top: 24px; padding-bottom: 8px;">
         <button mat-icon-button (click)="toggleSidebar()"
@@ -255,6 +257,17 @@
         </div>
       </div>
 
+      <!-- Resize handle — drag to set sidebar width. Hidden on mobile and
+           when collapsed. Persists to localStorage on release. -->
+      <div *ngIf="!isMobileLayout && !isCollapsed"
+           class="sidebar-resize-handle"
+           [class.dragging]="isResizingSidebar"
+           role="separator"
+           aria-label="Resize sidebar"
+           aria-orientation="vertical"
+           (pointerdown)="startSidebarResize($event)">
+      </div>
+
     </mat-sidenav>
 
     <!-- CONTENT -->
@@ -262,7 +275,10 @@
       class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       style="margin-top: var(--top-toolbar-height); height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));">
 
-      <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height:100%;">
+      <div
+        [style.margin]="isChatRoute ? '0' : '1.5rem'"
+        [style.height]="isChatRoute ? '100%' : null"
+        [style.min-height]="isChatRoute ? '0' : null">
         <router-outlet></router-outlet>
       </div>
     </mat-sidenav-content>

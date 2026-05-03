@@ -14,8 +14,11 @@
         (blur)="onInputCommit()"
         (keyup.enter)="onInputCommit()"
       />
-      <mat-error *ngIf="errorMsg">{{ errorMsg }}</mat-error>
     </mat-form-field>
+  </div>
+
+  <div class="range-slider__error" *ngIf="errorMsg" role="alert">
+    {{ errorMsg }}
   </div>
 
   <mat-slider

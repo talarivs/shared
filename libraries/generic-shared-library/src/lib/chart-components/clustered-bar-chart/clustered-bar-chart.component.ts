@@ -380,7 +380,6 @@ const startIdx = page * this.maxVisibleCategories;
         // show all series values for the hovered category, stacked vertically
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-       
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {

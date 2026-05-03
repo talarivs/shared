@@ -145,7 +145,6 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       title: {},
       tooltip: {
         trigger: 'axis',
-        
         axisPointer: { type: 'shadow' },
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',

@@ -12,10 +12,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
-import { filter, Subscription } from 'rxjs';
+import { combineLatest, filter, Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ThemeSelectorComponent } from '../theme-selector/theme-selector.component';
 import { ThemeService } from '../../shared-services/theme.service';
+import { LayoutService } from '../../shared-services/layout.service';
 
 @Component({
   selector: 'app-side-navbar',
@@ -34,6 +35,13 @@ import { ThemeService } from '../../shared-services/theme.service';
   styleUrl: './side-navbar.component.scss',
 })
 export class SideNavbarComponent implements OnDestroy {
+  /** Sidebar drag-resize bounds + persistence key. Min/max chosen so the
+   *  menu icons + labels stay readable at min and don't crowd content at max. */
+  private static readonly SIDEBAR_MIN_WIDTH = 200;
+  private static readonly SIDEBAR_MAX_WIDTH = 480;
+  private static readonly SIDEBAR_DEFAULT_WIDTH = 280;
+  private static readonly SIDEBAR_WIDTH_STORAGE_KEY = 'dvm.sidebar.expandedWidth';
+
   isExpanded = true;
   showSubmenu: boolean = false;
   isShowing = false;
@@ -51,8 +59,19 @@ export class SideNavbarComponent implements OnDestroy {
   hasClientLogo: boolean = false;
   useAltSidenav: boolean = false;
 
+  /** Width (px) used when the sidebar is expanded and not in mobile drawer
+   *  mode. Hydrated from localStorage on init; updated live during drag. */
+  sidebarExpandedWidth = SideNavbarComponent.SIDEBAR_DEFAULT_WIDTH;
+  /** True while the user is actively dragging the resize handle. Suppresses
+   *  the sidebar's width transition so width tracks the cursor 1:1. */
+  isResizingSidebar = false;
+  private resizeStartX = 0;
+  private resizeStartWidth = 0;
+  private resizePointerId: number | null = null;
+
   // Light/Dark theme toggle
   private themeService = inject(ThemeService);
+  private layoutService = inject(LayoutService);
   private themeSub?: Subscription;
   private pendingPreviewSub?: Subscription;
   isDarkTheme = false;
@@ -69,14 +88,95 @@ export class SideNavbarComponent implements OnDestroy {
     this.themeService.toggleTheme();
   }
 
-  /** Persist the previewed theme + customs from the toolbar Save button. */
+  /** Persist the previewed theme + customs + layout from the toolbar Save
+   *  button. The single Save covers all three pending states so the user
+   *  doesn't have to click multiple buttons after previewing changes. */
   saveThemePreview(): void {
     this.themeService.commitPendingPreview();
+    this.layoutService.commitPendingLayout();
   }
 
   ngOnDestroy(): void {
     this.themeSub?.unsubscribe();
     this.pendingPreviewSub?.unsubscribe();
+    // If the user navigates away mid-drag the window listeners would leak
+    // and keep firing on a destroyed component — clean them up here.
+    if (this.isResizingSidebar) this.endSidebarResize(false);
+  }
+
+  /** Begin a drag-resize on the sidebar's right edge. No-op on mobile (the
+   *  drawer is full-width) or when collapsed (handle isn't rendered). */
+  startSidebarResize(event: PointerEvent): void {
+    if (this.isMobileLayout || this.isCollapsed) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.resizePointerId = event.pointerId;
+    this.resizeStartX = event.clientX;
+    this.resizeStartWidth = this.sidebarExpandedWidth;
+    this.isResizingSidebar = true;
+    window.addEventListener('pointermove', this.onResizePointerMove);
+    window.addEventListener('pointerup', this.onResizePointerUp);
+    window.addEventListener('pointercancel', this.onResizePointerUp);
+  }
+
+  private onResizePointerMove = (event: PointerEvent): void => {
+    if (this.resizePointerId !== event.pointerId) return;
+    const delta = event.clientX - this.resizeStartX;
+    const next = this.clampSidebarWidth(this.resizeStartWidth + delta);
+    if (next !== this.sidebarExpandedWidth) {
+      this.sidebarExpandedWidth = next;
+    }
+  };
+
+  private onResizePointerUp = (event: PointerEvent): void => {
+    if (this.resizePointerId !== event.pointerId) return;
+    this.endSidebarResize(true);
+  };
+
+  /** Tear down the drag — optionally persist the new width and trigger the
+   *  same staged reflow used by collapse/expand so chart widgets resize. */
+  private endSidebarResize(commit: boolean): void {
+    this.isResizingSidebar = false;
+    this.resizePointerId = null;
+    window.removeEventListener('pointermove', this.onResizePointerMove);
+    window.removeEventListener('pointerup', this.onResizePointerUp);
+    window.removeEventListener('pointercancel', this.onResizePointerUp);
+    if (commit) {
+      this.persistSidebarWidth();
+      this.scheduleDesktopReflow();
+    }
+  }
+
+  private clampSidebarWidth(width: number): number {
+    return Math.min(
+      SideNavbarComponent.SIDEBAR_MAX_WIDTH,
+      Math.max(SideNavbarComponent.SIDEBAR_MIN_WIDTH, Math.round(width)),
+    );
+  }
+
+  private persistSidebarWidth(): void {
+    try {
+      localStorage.setItem(
+        SideNavbarComponent.SIDEBAR_WIDTH_STORAGE_KEY,
+        String(this.sidebarExpandedWidth),
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private loadSidebarWidth(): void {
+    try {
+      const raw = localStorage.getItem(
+        SideNavbarComponent.SIDEBAR_WIDTH_STORAGE_KEY,
+      );
+      if (!raw) return;
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) return;
+      this.sidebarExpandedWidth = this.clampSidebarWidth(parsed);
+    } catch {
+      /* ignore */
+    }
   }
 
   /**
@@ -147,14 +247,20 @@ export class SideNavbarComponent implements OnDestroy {
     });
 
     this.initLogos();
+    this.loadSidebarWidth();
     // Track active theme so the toolbar toggle icon reflects light/dark state.
     this.themeSub = this.themeService.theme$.subscribe(() => {
       this.isDarkTheme = this.themeService.currentThemeName === 'dark';
     });
-    // Show/hide the toolbar "Save Theme" button based on pending preview state.
-    this.pendingPreviewSub = this.themeService.pendingPreview$.subscribe(
-      (pending) => (this.hasPendingThemePreview = pending),
-    );
+    // Show/hide the toolbar "Save Theme" button based on pending preview
+    // state — true if EITHER the theme/custom OR the custom layout is in a
+    // previewed-but-not-saved state. A single Save commits whichever is pending.
+    this.pendingPreviewSub = combineLatest([
+      this.themeService.pendingPreview$,
+      this.layoutService.pendingLayout$,
+    ]).subscribe(([themePending, layoutPending]) => {
+      this.hasPendingThemePreview = themePending || layoutPending;
+    });
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();

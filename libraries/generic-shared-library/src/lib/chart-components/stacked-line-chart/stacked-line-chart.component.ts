@@ -189,7 +189,6 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
-     
         ...(tooltipFormatter ? { formatter: tooltipFormatter } : {}),
       },
       legend: {

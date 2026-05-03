@@ -36,6 +36,21 @@ import { Subscription } from 'rxjs';
 export class SideEntityFormComponent implements OnInit, OnDestroy {
   @Input() data:any;
 
+  get containerHeight(): string {
+    const configured = this.data?.height || this.data?.chartConfig?.height;
+    if (typeof configured === 'number') {
+      return `${configured}px`;
+    }
+    if (typeof configured === 'string' && configured.trim()) {
+      const normalized = configured.trim().toLowerCase();
+      if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+        return '100%';
+      }
+      return configured;
+    }
+    return '100%';
+  }
+
   // Local copy of the record for editing
   editableRecord: any = null;
   originalRecord: any = null;

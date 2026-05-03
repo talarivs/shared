@@ -245,7 +245,6 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
       tooltip: {
         trigger: 'item',
-       
         confine: false,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',

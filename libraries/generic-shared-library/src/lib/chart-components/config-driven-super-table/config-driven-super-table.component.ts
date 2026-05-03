@@ -20,6 +20,8 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartRendererService } from '../../shared-services/chart-renderer.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
+import { DeepPartial, Theme } from '../../shared-services/theme.types';
 
 type SortDirection = 'asc' | 'desc' | 'none';
 type CellType =
@@ -164,6 +166,7 @@ type SuperColumnGroup = {
 };
 type SuperConfig = {
   widgetId?: string;
+  themeOverrides?: DeepPartial<Theme>;
   editable?: boolean;
   columns?: SuperColumn[];
   headerColumns?: SuperColumn[];
@@ -355,11 +358,15 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   private readonly destroy$ = new Subject<void>();
   private initialized = false;
   private filtersSubscribed = false;
+  private themeReady = false;
   private usingDefaultSort = true;
   private _data: SuperConfig | null = null;
 
   @Input() set data(value: SuperConfig | null) {
     this._data = value;
+    if (this.initialized && this.themeReady) {
+      this.applyResolvedTheme();
+    }
     this.initializeComponent();
   }
   get data(): SuperConfig | null {
@@ -406,10 +413,19 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     protected globalFilterService: GlobalFilterService,
     protected cdr: ChangeDetectorRef,
     protected responsiveLayoutService: ResponsiveLayoutService,
+    protected themeService: ThemeService,
+    protected hostElement: ElementRef<HTMLElement>,
   ) {}
 
   ngOnInit(): void {
     this.initialized = true;
+    this.themeService.theme$.pipe(takeUntil(this.destroy$)).subscribe((theme) => {
+      this.themeReady = !!theme;
+      if (theme) {
+        this.applyResolvedTheme();
+      }
+      this.cdr.markForCheck();
+    });
     this.responsiveLayoutService.reflow$.pipe(takeUntil(this.destroy$)).subscribe(() => {
       this.queueStickyOffsetCalibration();
       this.cdr.markForCheck();
@@ -553,6 +569,17 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     }
     this.queueStickyOffsetCalibration();
     this.cdr.markForCheck();
+  }
+
+  private applyResolvedTheme(): void {
+    if (!this.data || !this.themeReady) return;
+    const resolvedTheme = this.themeService.resolve(this.data.themeOverrides);
+    if (!this.isResolvedTheme(resolvedTheme)) return;
+    this.themeService.applyThemeTokensTo(resolvedTheme, this.hostElement.nativeElement);
+  }
+
+  private isResolvedTheme(theme: Theme | null | undefined): theme is Theme {
+    return !!theme?.layout && !!theme?.card && !!theme?.table && !!theme?.form && !!theme?.button && !!theme?.dialog;
   }
   initializeControlValues(): void {
     const next: Record<string, any> = {};
@@ -1511,12 +1538,20 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     if (frozenRow || frozenCol) {
       style['position'] = 'sticky';
       style['z-index'] = frozenRow && frozenCol ? 460 : frozenRow ? 450 : 430;
-      style['background'] = rowCfg?.backgroundColor || (rowIndex % 2 === 0 ? '#ffffff' : '#f8fafc');
+      style['background'] = rowCfg?.backgroundColor || this.getStickyCellBackground(rowIndex);
+      style['color'] = 'var(--dvm-content-text, #0f172a)';
     }
     if (frozenRow) style['top'] = `${this.getHeaderStackHeight() + this.getFrozenBodyRowsHeight(rowIndex)}px`;
     if (frozenCol) style['left'] = `${column.leftOffset}px`;
     return style;
   }
+
+  private getStickyCellBackground(rowIndex: number): string {
+    return rowIndex % 2 === 0
+      ? 'var(--dvm-table-row-bg, #ffffff)'
+      : 'var(--dvm-table-alt-row-bg, #f8fafc)';
+  }
+
   getRowHeightForIndex(rowIndex: number): number {
     if (rowIndex < this.freezeTopRows && this.frozenTopRowHeight > 0) {
       return this.frozenTopRowHeight;

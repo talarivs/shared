@@ -74,9 +74,22 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   protected _widgetId!: string;
 
   get tableHeight(): string {
-    return (
-      this.data?.heightContainer || this.data?.height || this.data?.chartConfig?.height || 'auto'
-    );
+    const configured =
+      this.data?.heightContainer || this.data?.height || this.data?.chartConfig?.height;
+
+    if (typeof configured === 'number') {
+      return `${configured}px`;
+    }
+
+    if (typeof configured === 'string' && configured.trim()) {
+      const normalized = configured.trim().toLowerCase();
+      if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+        return '100%';
+      }
+      return configured;
+    }
+
+    return '100%';
   }
 
   pagedData: any[] = [];
