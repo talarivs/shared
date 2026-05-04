@@ -21,7 +21,23 @@ export interface LayoutManifest {
   layouts: LayoutPreset[];
 }
 
-const STORAGE_KEY_ACTIVE_LAYOUT = 'dvm.layout.activeId';
+/**
+ * Legacy storage key from when layout was a single global setting. Still read
+ * (never written) so users who picked a layout before per-dashboard scoping
+ * shipped continue to see it as the default for dashboards they haven't
+ * touched yet. Cleared by `clearAllSavedLayouts()` (Reset to Default).
+ */
+const STORAGE_KEY_LEGACY_GLOBAL = 'dvm.layout.activeId';
+
+/**
+ * Per-dashboard saved layouts: `{ <dashboardKey>: <layoutId | null> }`.
+ *   - string value: user explicitly picked this layout for that dashboard
+ *   - null value:   user explicitly cleared the layout (suppresses any JSON
+ *                   default and the legacy global fallback)
+ *   - missing key:  user has never touched this dashboard's layout — falls
+ *                   back to dashboard JSON `layoutId` then to the legacy global
+ */
+const STORAGE_KEY_PER_DASHBOARD = 'dvm.layout.perDashboard';
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {
@@ -31,18 +47,20 @@ export class LayoutService {
   manifest$ = this.manifestSubject.asObservable();
 
   /**
-   * Active layout id, or `null` for "use the dashboard's own pageContent".
-   * Boot-time hydrated from localStorage; emits whenever user picks a layout.
+   * Active layout id for the *currently-viewed dashboard*, or `null` for
+   * "use that dashboard's own pageContent". Updated whenever:
+   *   1. a dashboard registers itself via `setActiveDashboardKey()`
+   *   2. the user previews/commits/clears a layout via the Theme Options dialog
    */
   private activeLayoutIdSubject = new BehaviorSubject<string | null>(null);
   activeLayoutId$ = this.activeLayoutIdSubject.asObservable();
 
   /**
-   * The last layout id that was *persisted* to localStorage (the saved
-   * baseline). The "active" id may diverge during preview before the user
-   * commits via the toolbar Save button.
+   * The last layout id that was *persisted* for the active dashboard (the
+   * saved baseline). The "active" id may diverge during preview before the
+   * user commits via the toolbar Save button.
    */
-  private savedLayoutId: string | null = null;
+  private savedLayoutIdForActive: string | null = null;
 
   /**
    * True while a previewed layout is live but not yet saved. The toolbar
@@ -52,9 +70,30 @@ export class LayoutService {
   private pendingLayoutSubject = new BehaviorSubject<boolean>(false);
   pendingLayout$ = this.pendingLayoutSubject.asObservable();
 
+  /**
+   * Per-dashboard saved-layout map, hydrated from localStorage. Mutated on
+   * commit/clear, then rewritten back to storage in one shot.
+   */
+  private perDashboardSaved: Record<string, string | null> = {};
+
+  /**
+   * Legacy single-global layout from before per-dashboard scoping. Read once
+   * at boot; falls through as the default for any dashboard whose JSON
+   * doesn't declare its own `layoutId` and that has no per-dashboard entry.
+   */
+  private legacyGlobalLayoutId: string | null = null;
+
+  /**
+   * Key of the dashboard currently in view (e.g. its config filename or
+   * dvmWorkflowAppId). `null` until a dashboard registers via
+   * `setActiveDashboardKey()`. All preview/commit/clear ops are scoped to
+   * this dashboard.
+   */
+  private activeDashboardKey: string | null = null;
+
   constructor(private http: HttpClient) {
-    this.savedLayoutId = this.readSavedLayoutId();
-    this.activeLayoutIdSubject.next(this.savedLayoutId);
+    this.perDashboardSaved = this.readPerDashboardMap();
+    this.legacyGlobalLayoutId = this.readLegacyGlobal();
   }
 
   /** Load the manifest JSON listing all layout presets. */
@@ -92,13 +131,33 @@ export class LayoutService {
   }
 
   /**
+   * Switch the service to a different dashboard. Resolves which layout
+   * applies to it (per-dashboard saved → dashboard JSON default → legacy
+   * global) and emits the resolved id on `activeLayoutId$`.
+   *
+   * Call once per dashboard load — after the config arrives, before
+   * `applyDashboardWithLayout`. Resets any in-flight preview state because
+   * a half-applied preview from another dashboard shouldn't leak across.
+   */
+  setActiveDashboardKey(
+    key: string | null,
+    dashboardDefault: string | null,
+  ): void {
+    this.activeDashboardKey = key;
+    const resolved = this.resolveLayoutIdFor(key, dashboardDefault);
+    this.savedLayoutIdForActive = resolved;
+    this.pendingLayoutSubject.next(false);
+    this.activeLayoutIdSubject.next(resolved);
+  }
+
+  /**
    * Apply a layout selection live (no persistence). Sets the pending flag so
    * the toolbar Save button surfaces; the user commits via commitPendingLayout().
    * Mirrors ThemeService.applyTemplatePreview / applyCustomPresetPreview.
    */
   applyLayoutPreview(id: string | null): void {
     this.activeLayoutIdSubject.next(id);
-    this.pendingLayoutSubject.next(id !== this.savedLayoutId);
+    this.pendingLayoutSubject.next(id !== this.savedLayoutIdForActive);
   }
 
   /**
@@ -106,49 +165,119 @@ export class LayoutService {
    * intents like "Clear Layout" where preview-then-save would be friction.
    */
   setActiveLayoutId(id: string | null): void {
-    this.persistLayoutId(id);
-    this.savedLayoutId = id;
+    this.persistForActiveDashboard(id);
+    this.savedLayoutIdForActive = id;
     this.activeLayoutIdSubject.next(id);
     this.pendingLayoutSubject.next(false);
   }
 
-  /** Persist the currently-previewed layout id to localStorage. Called by
-   *  the toolbar Save button alongside ThemeService.commitPendingPreview. */
+  /** Persist the currently-previewed layout id under the active dashboard's
+   *  key. Called by the toolbar Save button alongside
+   *  ThemeService.commitPendingPreview. */
   commitPendingLayout(): void {
     if (!this.pendingLayoutSubject.value) return;
     const id = this.activeLayoutIdSubject.value;
-    this.persistLayoutId(id);
-    this.savedLayoutId = id;
+    this.persistForActiveDashboard(id);
+    this.savedLayoutIdForActive = id;
     this.pendingLayoutSubject.next(false);
   }
 
   /** Drop any in-flight preview and revert to the last-saved layout. */
   discardPendingLayout(): void {
     if (!this.pendingLayoutSubject.value) return;
-    this.activeLayoutIdSubject.next(this.savedLayoutId);
+    this.activeLayoutIdSubject.next(this.savedLayoutIdForActive);
     this.pendingLayoutSubject.next(false);
   }
 
-  /** Drop layout entirely (saved + any pending). Persists null. */
+  /**
+   * Drop the layout for the *currently-active dashboard*. Persists an
+   * explicit-null entry under that dashboard's key so the choice sticks
+   * across reloads — without this, a JSON `layoutId` default would
+   * silently re-apply on the next visit and undo the user's intent.
+   */
   clearActiveLayout(): void {
-    this.setActiveLayoutId(null);
+    this.persistForActiveDashboard(null);
+    this.savedLayoutIdForActive = null;
+    this.activeLayoutIdSubject.next(null);
+    this.pendingLayoutSubject.next(false);
   }
 
-  private persistLayoutId(id: string | null): void {
+  /**
+   * Wipe every saved layout: per-dashboard entries AND the legacy global
+   * fallback. Used by Theme Options → "Reset to Default" so the user gets
+   * a true clean slate across all dashboards (not just the one they're on).
+   */
+  clearAllSavedLayouts(): void {
+    this.perDashboardSaved = {};
+    this.legacyGlobalLayoutId = null;
     try {
-      if (id) {
-        localStorage.setItem(STORAGE_KEY_ACTIVE_LAYOUT, id);
+      localStorage.removeItem(STORAGE_KEY_PER_DASHBOARD);
+      localStorage.removeItem(STORAGE_KEY_LEGACY_GLOBAL);
+    } catch {
+      /* ignore */
+    }
+    this.savedLayoutIdForActive = null;
+    this.activeLayoutIdSubject.next(null);
+    this.pendingLayoutSubject.next(false);
+  }
+
+  private resolveLayoutIdFor(
+    key: string | null,
+    dashboardDefault: string | null,
+  ): string | null {
+    // Explicit per-dashboard pick (including an explicit null = "no layout
+    // for this dashboard") overrides every other source. The `in` check is
+    // intentional: a stored null means "user cleared this", which must not
+    // fall through to the JSON default or legacy global.
+    if (key && key in this.perDashboardSaved) {
+      return this.perDashboardSaved[key];
+    }
+    if (dashboardDefault) return dashboardDefault;
+    return this.legacyGlobalLayoutId;
+  }
+
+  private persistForActiveDashboard(id: string | null): void {
+    if (!this.activeDashboardKey) return;
+    this.perDashboardSaved[this.activeDashboardKey] = id;
+    this.persistPerDashboardMap();
+  }
+
+  private persistPerDashboardMap(): void {
+    try {
+      const keys = Object.keys(this.perDashboardSaved);
+      if (!keys.length) {
+        localStorage.removeItem(STORAGE_KEY_PER_DASHBOARD);
       } else {
-        localStorage.removeItem(STORAGE_KEY_ACTIVE_LAYOUT);
+        localStorage.setItem(
+          STORAGE_KEY_PER_DASHBOARD,
+          JSON.stringify(this.perDashboardSaved),
+        );
       }
     } catch {
       /* ignore */
     }
   }
 
-  private readSavedLayoutId(): string | null {
+  private readPerDashboardMap(): Record<string, string | null> {
     try {
-      return localStorage.getItem(STORAGE_KEY_ACTIVE_LAYOUT);
+      const raw = localStorage.getItem(STORAGE_KEY_PER_DASHBOARD);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return {};
+      const out: Record<string, string | null> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (v === null) out[k] = null;
+        else if (typeof v === 'string' && v) out[k] = v;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  private readLegacyGlobal(): string | null {
+    try {
+      return localStorage.getItem(STORAGE_KEY_LEGACY_GLOBAL);
     } catch {
       return null;
     }
@@ -228,4 +357,3 @@ export class LayoutService {
     return `col-12 col-md-${span}`;
   }
 }
-

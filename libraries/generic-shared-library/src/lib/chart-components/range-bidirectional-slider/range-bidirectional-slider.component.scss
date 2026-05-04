@@ -29,7 +29,9 @@
 }
 
 .range-slider__label {
-  color: #2f3437;
+  // The slider's title — strongest text in the widget, so use the heading
+  // token. Without this, the hardcoded near-black disappears on dark themes.
+  color: var(--dvm-content-heading-text, #2f3437);
   font-size: calc(0.86rem * var(--dvm-font-scale, 1));
   font-weight: 600;
   line-height: 1.2;
@@ -57,7 +59,9 @@
 }
 
 .range-slider__limits {
-  color: #5f666b;
+  // Min/max range labels — secondary text. Body text token is the right
+  // semantic; falls back to the original muted gray for light themes.
+  color: var(--dvm-content-text, #5f666b);
   display: flex;
   font-size: calc(0.72rem * var(--dvm-font-scale, 1));
   justify-content: space-between;

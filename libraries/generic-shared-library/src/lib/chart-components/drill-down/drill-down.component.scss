@@ -117,7 +117,9 @@
   left: 0;
   height: 100%;
   width: 100%;
-  background: rgba(255, 255, 255, 0.6);
+  // Themed scrim — dark themes opt into a dark translucent value via
+  // `--dvm-overlay-bg`; light themes fall through to the original white.
+  background: var(--dvm-overlay-bg, rgba(255, 255, 255, 0.6));
   display: flex;
   align-items: center;
   justify-content: center;

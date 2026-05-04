@@ -17,6 +17,7 @@ import { ResponsiveLayoutService } from '../../shared-services/responsive-layout
 import { ThemeSelectorComponent } from '../theme-selector/theme-selector.component';
 import { ThemeService } from '../../shared-services/theme.service';
 import { LayoutService } from '../../shared-services/layout.service';
+import { SlideshowService } from '../../shared-services/slideshow.service';
 
 @Component({
   selector: 'app-side-navbar',
@@ -72,13 +73,30 @@ export class SideNavbarComponent implements OnDestroy {
   // Light/Dark theme toggle
   private themeService = inject(ThemeService);
   private layoutService = inject(LayoutService);
+  private slideshowService = inject(SlideshowService);
   private themeSub?: Subscription;
   private pendingPreviewSub?: Subscription;
+  private slideshowStateSub?: Subscription;
+  private slideshowProgressSub?: Subscription;
   isDarkTheme = false;
 
   /** Drives the toolbar "Save Theme" button visibility — true after the user
    * hits Apply & Preview in the Theme Options dialog and not yet committed. */
   hasPendingThemePreview = false;
+
+  /** Mirrored slideshow state — toolbar template binds to these for the
+   *  inline Play/Pause/Apply/Save/Stop controls. Plain fields rather than
+   *  async pipes so multiple template bindings on the same state field
+   *  don't open separate subscriptions. */
+  slideshowActive = false;
+  slideshowPlaying = false;
+  slideshowCurrentName = '';
+  slideshowIndex = 0;
+  slideshowTotal = 0;
+
+  /** 0–1 progress through the current slide cycle. Bound to the progress
+   *  bar's width %; updated each animation frame while playing. */
+  slideshowProgress = 0;
 
   /** Live ref to the Theme Options dialog so re-clicking the toolbar button
    * while the dialog is already open is a no-op instead of stacking dialogs. */
@@ -96,9 +114,47 @@ export class SideNavbarComponent implements OnDestroy {
     this.layoutService.commitPendingLayout();
   }
 
+  // ── Slideshow toolbar actions (delegate to SlideshowService) ─────
+
+  /** Toggle the autoplay timer; the dashboard keeps showing the current
+   *  slide either way. */
+  toggleSlideshowPlayback(): void {
+    if (this.slideshowPlaying) {
+      this.slideshowService.pause();
+    } else {
+      this.slideshowService.play();
+    }
+  }
+
+  slideshowNext(): void {
+    this.slideshowService.next();
+  }
+
+  slideshowPrev(): void {
+    this.slideshowService.prev();
+  }
+
+  /** "Apply & Preview" from the toolbar — keep the current slide as a
+   *  pending preview (Save Theme button picks it up), end the slideshow. */
+  slideshowApply(): void {
+    this.slideshowService.applyAndStop();
+  }
+
+  /** Commit current slide to localStorage immediately + end. */
+  slideshowSave(): void {
+    this.slideshowService.saveAndStop();
+  }
+
+  /** Stop and revert to the theme that was active before Play was hit. */
+  slideshowStop(): void {
+    this.slideshowService.cancelAndStop();
+  }
+
   ngOnDestroy(): void {
     this.themeSub?.unsubscribe();
     this.pendingPreviewSub?.unsubscribe();
+    this.slideshowStateSub?.unsubscribe();
+    this.slideshowProgressSub?.unsubscribe();
     // If the user navigates away mid-drag the window listeners would leak
     // and keep firing on a destroyed component — clean them up here.
     if (this.isResizingSidebar) this.endSidebarResize(false);
@@ -260,6 +316,20 @@ export class SideNavbarComponent implements OnDestroy {
       this.layoutService.pendingLayout$,
     ]).subscribe(([themePending, layoutPending]) => {
       this.hasPendingThemePreview = themePending || layoutPending;
+    });
+    // Mirror the slideshow service state into local fields so the toolbar
+    // template can show controls (play/pause/prev/next/apply/save/stop) and
+    // the progress bar without juggling multiple async pipes — the service
+    // is a singleton, so subscribing once here is enough.
+    this.slideshowStateSub = this.slideshowService.state$.subscribe((s) => {
+      this.slideshowActive = s.active;
+      this.slideshowPlaying = s.playing;
+      this.slideshowIndex = s.index;
+      this.slideshowTotal = s.items.length;
+      this.slideshowCurrentName = s.current?.name || '';
+    });
+    this.slideshowProgressSub = this.slideshowService.progress$.subscribe((p) => {
+      this.slideshowProgress = p;
     });
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
