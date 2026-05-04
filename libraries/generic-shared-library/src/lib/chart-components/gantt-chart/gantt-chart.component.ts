@@ -399,7 +399,6 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         ...tooltipConfig,
-        appendToBody: true,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {
@@ -726,15 +725,40 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveHeight(count: number): string {
+    if (this.isInFullscreenFocus()) {
+      return '100%';
+    }
+
     const configuredHeight = this.data?.height ?? this.data?.chartConfig?.height;
     if (typeof configuredHeight === 'number') return `${configuredHeight}px`;
-    if (typeof configuredHeight === 'string' && configuredHeight.trim()) return configuredHeight;
+    if (typeof configuredHeight === 'string' && configuredHeight.trim()) {
+      const normalized = configuredHeight.trim().toLowerCase();
+      // Grid already applies relative widget height. Using the same relative
+      // units inside chart host can cause overflow or shrink behavior.
+      if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+        return '100%';
+      }
+      return configuredHeight;
+    }
     const rowHeight = this.useWrappedTaskLabels() ? 54 : 46;
     const taskBased = Math.max(320, count * rowHeight + 96);
     // Also respect the responsive CSS variable so on large/TV screens
     // the chart fills more vertical space rather than collapsing to task count.
     const cssVarPx = this.readCssVarPx('--dvm-chart-height-lg');
     return `${Math.max(taskBased, cssVarPx)}px`;
+  }
+
+  private isInFullscreenFocus(): boolean {
+    if (typeof document === 'undefined' || !this.chartHost?.nativeElement) {
+      return false;
+    }
+
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+    if (!fullscreenEl) {
+      return false;
+    }
+
+    return fullscreenEl.contains(this.chartHost.nativeElement);
   }
 
   private readCssVarPx(name: string): number {

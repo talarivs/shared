@@ -5,16 +5,19 @@
 
 :host {
   display: block;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   width: 100%;
 }
 
 .range-slider {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.2rem;
+  height: 100%;
   min-width: 0;
-  width: min(100%, 34rem);
+  width: 100%;
 }
 
 .range-slider__header {
@@ -29,12 +32,12 @@
   // The slider's title — strongest text in the widget, so use the heading
   // token. Without this, the hardcoded near-black disappears on dark themes.
   color: var(--dvm-content-heading-text, #2f3437);
-  font-size: calc(0.95rem * var(--dvm-font-scale, 1));
+  font-size: calc(0.86rem * var(--dvm-font-scale, 1));
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.2;
   min-width: 0;
   overflow-wrap: anywhere;
-  padding-top: 0.45rem;
+  padding-top: 0;
 }
 
 .range-slider__field {
@@ -42,7 +45,15 @@
   width: 100%;
 }
 
+.range-slider__error {
+  color: #b3261e;
+  font-size: calc(0.76rem * var(--dvm-font-scale, 1));
+  line-height: 1.2;
+  min-height: 0;
+}
+
 .range-slider__control {
+  margin: -0.2rem 0 -0.25rem;
   min-width: 0;
   width: 100%;
 }
@@ -52,24 +63,28 @@
   // semantic; falls back to the original muted gray for light themes.
   color: var(--dvm-content-text, #5f666b);
   display: flex;
-  font-size: calc(0.78rem * var(--dvm-font-scale, 1));
+  font-size: calc(0.72rem * var(--dvm-font-scale, 1));
   justify-content: space-between;
   line-height: 1.2;
   min-width: 0;
 }
 
 ::ng-deep .range-slider__field .mat-mdc-form-field-infix {
-  min-height: 2.25rem;
-  padding: 6px 0 !important;
+  min-height: 1.8rem;
+  padding: 2px 0 !important;
 }
 
 ::ng-deep .range-slider__field .mat-mdc-text-field-wrapper {
-  min-height: 2.5rem;
+  min-height: 2rem;
 }
 
 ::ng-deep .range-slider__field input {
   font-size: calc(0.9rem * var(--dvm-font-scale, 1));
   text-align: right;
+}
+
+::ng-deep .range-slider__field .mat-mdc-form-field-subscript-wrapper {
+  display: none;
 }
 
 @media (max-width: 640px) {
@@ -84,7 +99,7 @@
   }
 
   .range-slider__label {
-    padding-top: 0.5rem;
+    padding-top: 0.1rem;
   }
 }
 
