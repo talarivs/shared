@@ -164,6 +164,44 @@ type SuperColumnGroup = {
   children?: SuperColumnGroup[];
   className?: string;
 };
+type SuperCellMergeRange = {
+  rowIndex?: number;
+  startRowIndex?: number;
+  rowId?: string;
+  startRowId?: string;
+  rowKey?: string;
+  rowValue?: any;
+  columnIndex?: number;
+  startColumnIndex?: number;
+  columnKey?: string;
+  startColumnKey?: string;
+  rowSpan?: number;
+  rowspan?: number;
+  rows?: number;
+  colSpan?: number;
+  colspan?: number;
+  columnSpan?: number;
+  className?: string;
+};
+type SuperCellMergeRule = {
+  columns?: string[];
+  columnKey?: string;
+  key?: string;
+  direction?: 'vertical' | 'horizontal';
+  matchBy?: string[];
+  includeEmpty?: boolean;
+  includeGroupRows?: boolean;
+  matchDepth?: boolean;
+  minSpan?: number;
+  className?: string;
+};
+type SuperCellMergeConfig = {
+  enabled?: boolean;
+  ranges?: SuperCellMergeRange[];
+  cells?: SuperCellMergeRange[];
+  merges?: SuperCellMergeRange[];
+  rules?: SuperCellMergeRule[];
+};
 type SuperConfig = {
   widgetId?: string;
   themeOverrides?: DeepPartial<Theme>;
@@ -213,6 +251,12 @@ type SuperConfig = {
   selectionEventName?: string;
   dependsOnFilters?: string[];
   reloadOnAnyFilterChange?: boolean;
+  cellMerges?: SuperCellMergeRange[] | SuperCellMergeConfig;
+  mergeCells?: SuperCellMergeRange[] | SuperCellMergeConfig;
+  bodyMerges?: SuperCellMergeRange[] | SuperCellMergeConfig;
+  cellMergeRanges?: SuperCellMergeRange[];
+  cellMergeRules?: SuperCellMergeRule[];
+  autoMergeCells?: boolean | { columns?: string[]; includeEmpty?: boolean; includeGroupRows?: boolean; matchDepth?: boolean };
   rowGrouping?: {
     enabled?: boolean;
     groupBy?: Array<string | { key: string; label?: string; labelTemplate?: string; sort?: 'asc' | 'desc' }>;
@@ -227,6 +271,7 @@ type RenderColumn = SuperColumn & {
   widthCss: string;
   minWidthCss: string;
   widthPx: number;
+  minWidthPx: number;
   leftOffset: number;
 };
 type HeaderCellModel = {
@@ -259,6 +304,11 @@ type FlatRow = {
   source: any;
   hasChildren: boolean;
   expanded: boolean;
+};
+type BodyCellSpan = {
+  rowSpan: number;
+  colSpan: number;
+  className?: string;
 };
 type PopupState = {
   rowId: string;
@@ -358,13 +408,13 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   private readonly destroy$ = new Subject<void>();
   private initialized = false;
   private filtersSubscribed = false;
-  private themeReady = false;
+  protected resolvedTheme: Theme | null = null;
   private usingDefaultSort = true;
   private _data: SuperConfig | null = null;
 
   @Input() set data(value: SuperConfig | null) {
     this._data = value;
-    if (this.initialized && this.themeReady) {
+    if (this.initialized) {
       this.applyResolvedTheme();
     }
     this.initializeComponent();
@@ -401,10 +451,14 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   tableActionLoading: Record<string, boolean> = {};
   expandedState: Record<string, boolean> = {};
   selectedState: Record<string, boolean> = {};
+  bodyCellSpans = new Map<string, BodyCellSpan>();
+  coveredBodyCells = new Set<string>();
   activePopup: PopupState | null = null;
   currentFilters: any = { queryParams: {}, requestParams: {} };
   private popupRequestSequence = 0;
   private stickyOffsetScheduled = false;
+  private measuredHeaderRowHeights: number[] = [];
+  private measuredFrozenRowHeights: number[] = [];
 
   @ViewChild('tableRoot') tableRef?: ElementRef<HTMLTableElement>;
 
@@ -419,11 +473,9 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
 
   ngOnInit(): void {
     this.initialized = true;
-    this.themeService.theme$.pipe(takeUntil(this.destroy$)).subscribe((theme) => {
-      this.themeReady = !!theme;
-      if (theme) {
-        this.applyResolvedTheme();
-      }
+    this.themeService.theme$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+      this.applyResolvedTheme();
+      this.queueStickyOffsetCalibration();
       this.cdr.markForCheck();
     });
     this.responsiveLayoutService.reflow$.pipe(takeUntil(this.destroy$)).subscribe(() => {
@@ -443,7 +495,18 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   }
 
   get freezeTopRows(): number {
-    return Math.max(0, Number(this.data?.freezePane?.topRows || 0));
+    return Math.max(0, this.freezePaneTopRows);
+  }
+
+  get freezePaneTopRows(): number {
+    const raw = this.data?.freezePane?.topRows;
+    if (raw === undefined || raw === null) return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.floor(parsed) : 0;
+  }
+
+  get freezeHeader(): boolean {
+    return this.freezePaneTopRows >= 0;
   }
 
   get freezeLeftColumns(): number {
@@ -478,6 +541,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   initializeComponent(): void {
     if (!this.initialized || !this.data) return;
 
+    this.applyResolvedTheme();
     this.errorMessage = '';
     this.tableHeight = this.normalizeCssSize(this.data.tableHeight || this.data.height || '58vh');
     this.headerRowHeight = this.toPixels(this.data.headerRowHeight, this.defaultHeaderRowHeight);
@@ -561,9 +625,12 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     this.visibleColumns = this.buildVisibleColumns(this.columns);
     this.headerRows = this.buildHeaderRows(this.visibleColumns);
     this.tableMinWidth = `${Math.max(this.computeMinTableWidth(), this.defaultColumnWidth)}px`;
+    this.measuredHeaderRowHeights = [];
+    this.measuredFrozenRowHeights = [];
 
     const rowsForRender = this.sortRows(this.cloneRows(this.rawRows));
     this.flatRows = this.flattenRows(rowsForRender);
+    this.rebuildBodyCellSpans();
     if (this.activePopup && !this.flatRows.some((r) => r.id === this.activePopup?.rowId)) {
       this.activePopup = null;
     }
@@ -572,14 +639,27 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   }
 
   private applyResolvedTheme(): void {
-    if (!this.data || !this.themeReady) return;
-    const resolvedTheme = this.themeService.resolve(this.data.themeOverrides);
-    if (!this.isResolvedTheme(resolvedTheme)) return;
+    const resolvedTheme = this.themeService.resolve(this.data?.themeOverrides);
+    if (!this.isResolvedTheme(resolvedTheme)) {
+      this.resolvedTheme = null;
+      return;
+    }
+    this.resolvedTheme = resolvedTheme;
     this.themeService.applyThemeTokensTo(resolvedTheme, this.hostElement.nativeElement);
+    this.applySuperTableHeaderTokens(resolvedTheme);
   }
 
   private isResolvedTheme(theme: Theme | null | undefined): theme is Theme {
     return !!theme?.layout && !!theme?.card && !!theme?.table && !!theme?.form && !!theme?.button && !!theme?.dialog;
+  }
+
+  private applySuperTableHeaderTokens(theme: Theme): void {
+    const tableOverrides = this.data?.themeOverrides?.table;
+    const headerBg = tableOverrides?.headerBg || theme.card.headerBg || theme.table.headerBg || '#0f172a';
+    const headerText = tableOverrides?.headerText || theme.card.headerText || theme.table.headerText || '#f8fafc';
+
+    this.hostElement.nativeElement.style.setProperty('--super-table-header-bg', headerBg);
+    this.hostElement.nativeElement.style.setProperty('--super-table-header-text', headerText);
   }
   initializeControlValues(): void {
     const next: Record<string, any> = {};
@@ -1003,6 +1083,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
         widthCss: this.normalizeCssSize(widthPx),
         minWidthCss: this.normalizeCssSize(minWidthPx),
         widthPx,
+        minWidthPx,
         leftOffset: this.snapStickyCoordinate(left),
       };
       if (this.isFrozenColumn(index, column)) left = this.snapStickyCoordinate(left + widthPx);
@@ -1202,7 +1283,11 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
 
   getHeaderStackHeight(): number {
     const rowCount = this.headerRows.length > 0 ? this.headerRows.length : 1;
-    return rowCount * this.headerRowHeight;
+    return this.sumMeasuredHeights(this.measuredHeaderRowHeights, rowCount, this.headerRowHeight);
+  }
+
+  private getHeaderRowTopOffset(rowIndex: number): number {
+    return this.sumMeasuredHeights(this.measuredHeaderRowHeights, rowIndex, this.headerRowHeight);
   }
 
   getHeaderCellSortIndicator(cell: HeaderCellModel): string {
@@ -1328,6 +1413,226 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
 
     const defaultLevel = Math.max(0, Number(this.data?.drillDown?.defaultExpandedLevel ?? 1));
     return depth < defaultLevel;
+  }
+
+  rebuildBodyCellSpans(): void {
+    this.bodyCellSpans.clear();
+    this.coveredBodyCells.clear();
+    if (!this.isBodyCellMergingEnabled()) return;
+
+    this.applyCellConfigSpans();
+    this.applyConfiguredMergeRanges();
+    this.applyAutoMergeRules();
+  }
+
+  private isBodyCellMergingEnabled(): boolean {
+    const configs = [this.data?.cellMerges, this.data?.mergeCells, this.data?.bodyMerges];
+    return !configs.some((config) => !!config && !Array.isArray(config) && config.enabled === false);
+  }
+
+  private applyCellConfigSpans(): void {
+    this.flatRows.forEach((row, rowIndex) => {
+      this.visibleColumns.forEach((column, colIndex) => {
+        const cellConfig = this.getCellConfig(row.source, column.key);
+        const rowSpan = this.resolveSpanCount(cellConfig?.rowSpan ?? cellConfig?.rowspan ?? cellConfig?.rows, 1);
+        const colSpan = this.resolveSpanCount(cellConfig?.colSpan ?? cellConfig?.colspan ?? cellConfig?.columnSpan, 1);
+        if (rowSpan > 1 || colSpan > 1) {
+          this.addBodyCellSpan(rowIndex, colIndex, rowSpan, colSpan, cellConfig?.className);
+        }
+      });
+    });
+  }
+
+  private applyConfiguredMergeRanges(): void {
+    for (const range of this.getConfiguredMergeRanges()) {
+      const rowIndex = this.resolveMergeStartRowIndex(range);
+      const colIndex = this.resolveMergeStartColumnIndex(range);
+      const rowSpan = this.resolveSpanCount(range.rowSpan ?? range.rowspan ?? range.rows, 1);
+      const colSpan = this.resolveSpanCount(range.colSpan ?? range.colspan ?? range.columnSpan, 1);
+      this.addBodyCellSpan(rowIndex, colIndex, rowSpan, colSpan, range.className);
+    }
+  }
+
+  private applyAutoMergeRules(): void {
+    for (const rule of this.getConfiguredMergeRules()) {
+      const direction = rule.direction || 'vertical';
+      if (direction !== 'vertical') continue;
+      const columns = this.resolveMergeRuleColumns(rule);
+      for (const columnKey of columns) {
+        const colIndex = this.visibleColumns.findIndex((column) => column.key === columnKey);
+        if (colIndex < 0) continue;
+        this.applyVerticalMergeRule(rule, colIndex);
+      }
+    }
+  }
+
+  private applyVerticalMergeRule(rule: SuperCellMergeRule, colIndex: number): void {
+    const minSpan = Math.max(2, this.resolveSpanCount(rule.minSpan, 2));
+    let runStart = -1;
+    let runSignature = '';
+
+    const flush = (endIndex: number): void => {
+      if (runStart < 0) return;
+      const length = endIndex - runStart;
+      if (length >= minSpan) {
+        this.addBodyCellSpan(runStart, colIndex, length, 1, rule.className);
+      }
+      runStart = -1;
+      runSignature = '';
+    };
+
+    for (let rowIndex = 0; rowIndex <= this.flatRows.length; rowIndex += 1) {
+      const row = this.flatRows[rowIndex];
+      const signature = row ? this.getMergeRuleSignature(row, this.visibleColumns[colIndex], rule) : '';
+      if (!signature) {
+        flush(rowIndex);
+        continue;
+      }
+      if (runStart < 0 || signature !== runSignature) {
+        flush(rowIndex);
+        runStart = rowIndex;
+        runSignature = signature;
+      }
+    }
+  }
+
+  private getMergeRuleSignature(row: FlatRow, column: RenderColumn, rule: SuperCellMergeRule): string {
+    if (!rule.includeGroupRows && this.isGroupRow(row.source)) return '';
+    const keys = Array.isArray(rule.matchBy) && rule.matchBy.length > 0 ? rule.matchBy : [column.key];
+    const values = keys.map((key) => this.getValueByPath(row.source, key));
+    if (!rule.includeEmpty && values.some((value) => value === undefined || value === null || value === '')) return '';
+    const depthPart = rule.matchDepth === false ? '' : `depth:${row.depth}|`;
+    return `${depthPart}${JSON.stringify(values)}`;
+  }
+
+  private isGroupRow(row: any): boolean {
+    const className = String(this.getRowConfig(row)?.className || '');
+    return className.split(/\s+/).includes('row-group');
+  }
+
+  private getConfiguredMergeRanges(): SuperCellMergeRange[] {
+    const ranges: SuperCellMergeRange[] = [];
+    for (const config of this.getMergeConfigSources()) {
+      if (Array.isArray(config.ranges)) ranges.push(...config.ranges);
+      if (Array.isArray(config.cells)) ranges.push(...config.cells);
+      if (Array.isArray(config.merges)) ranges.push(...config.merges);
+    }
+    if (Array.isArray(this.data?.cellMergeRanges)) ranges.push(...this.data!.cellMergeRanges!);
+    return ranges;
+  }
+
+  private getConfiguredMergeRules(): SuperCellMergeRule[] {
+    const rules: SuperCellMergeRule[] = [];
+    for (const config of this.getMergeConfigSources()) {
+      if (Array.isArray(config.rules)) rules.push(...config.rules);
+    }
+    if (Array.isArray(this.data?.cellMergeRules)) rules.push(...this.data!.cellMergeRules!);
+
+    const autoMerge = this.data?.autoMergeCells;
+    if (autoMerge === true) {
+      rules.push({ columns: this.visibleColumns.map((column) => column.key), direction: 'vertical' });
+    } else if (autoMerge && typeof autoMerge === 'object' && Array.isArray(autoMerge.columns)) {
+      rules.push({
+        columns: autoMerge.columns,
+        direction: 'vertical',
+        includeEmpty: autoMerge.includeEmpty,
+        includeGroupRows: autoMerge.includeGroupRows,
+        matchDepth: autoMerge.matchDepth,
+      });
+    }
+
+    return rules;
+  }
+
+  private getMergeConfigSources(): SuperCellMergeConfig[] {
+    return [this.data?.cellMerges, this.data?.mergeCells, this.data?.bodyMerges]
+      .map((config) => this.normalizeMergeConfig(config))
+      .filter((config): config is SuperCellMergeConfig => !!config);
+  }
+
+  private normalizeMergeConfig(config: SuperConfig['cellMerges']): SuperCellMergeConfig | null {
+    if (!config) return null;
+    if (Array.isArray(config)) return { ranges: config };
+    if (typeof config === 'object') return config;
+    return null;
+  }
+
+  private resolveMergeRuleColumns(rule: SuperCellMergeRule): string[] {
+    const columns = Array.isArray(rule.columns) ? rule.columns : [];
+    const single = rule.columnKey || rule.key;
+    return [...columns, single]
+      .map((key) => String(key || '').trim())
+      .filter((key, index, all) => !!key && all.indexOf(key) === index);
+  }
+
+  private resolveMergeStartRowIndex(range: SuperCellMergeRange): number {
+    const index = Number(range.startRowIndex ?? range.rowIndex);
+    if (Number.isInteger(index) && index >= 0) return index;
+
+    const rowId = String(range.startRowId ?? range.rowId ?? '').trim();
+    if (rowId) return this.flatRows.findIndex((row) => row.id === rowId);
+
+    const rowKey = String(range.rowKey || '').trim();
+    if (rowKey) {
+      return this.flatRows.findIndex((row) => this.areValuesEqual(this.getValueByPath(row.source, rowKey), range.rowValue));
+    }
+
+    return -1;
+  }
+
+  private resolveMergeStartColumnIndex(range: SuperCellMergeRange): number {
+    const index = Number(range.startColumnIndex ?? range.columnIndex);
+    if (Number.isInteger(index) && index >= 0) return index;
+
+    const columnKey = String(range.startColumnKey ?? range.columnKey ?? '').trim();
+    if (columnKey) return this.visibleColumns.findIndex((column) => column.key === columnKey);
+
+    return -1;
+  }
+
+  private resolveSpanCount(value: any, fallback: number): number {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(1, Math.floor(parsed));
+  }
+
+  private addBodyCellSpan(
+    rowIndex: number,
+    colIndex: number,
+    rowSpan: number,
+    colSpan: number,
+    className?: string,
+  ): boolean {
+    if (rowIndex < 0 || colIndex < 0 || rowIndex >= this.flatRows.length || colIndex >= this.visibleColumns.length) {
+      return false;
+    }
+    const effectiveRowSpan = Math.max(1, Math.min(rowSpan, this.flatRows.length - rowIndex));
+    const effectiveColSpan = Math.max(1, Math.min(colSpan, this.visibleColumns.length - colIndex));
+    if (effectiveRowSpan === 1 && effectiveColSpan === 1) return false;
+
+    for (let r = rowIndex; r < rowIndex + effectiveRowSpan; r += 1) {
+      for (let c = colIndex; c < colIndex + effectiveColSpan; c += 1) {
+        const key = this.getBodyCellKey(r, c);
+        if (this.bodyCellSpans.has(key) || this.coveredBodyCells.has(key)) {
+          return false;
+        }
+      }
+    }
+
+    this.bodyCellSpans.set(this.getBodyCellKey(rowIndex, colIndex), {
+      rowSpan: effectiveRowSpan,
+      colSpan: effectiveColSpan,
+      className,
+    });
+
+    for (let r = rowIndex; r < rowIndex + effectiveRowSpan; r += 1) {
+      for (let c = colIndex; c < colIndex + effectiveColSpan; c += 1) {
+        if (r === rowIndex && c === colIndex) continue;
+        this.coveredBodyCells.add(this.getBodyCellKey(r, c));
+      }
+    }
+
+    return true;
   }
 
   isDrillDownEnabled(): boolean {
@@ -1512,10 +1817,19 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
       'min-width': `${cell.minWidthPx || cell.widthPx}px`,
       'text-align': cell.column?.align || 'left',
       height: `${Math.max(this.headerRowHeight, this.headerRowHeight * Math.max(1, cell.rowspan))}px`,
-      top: `${rowIndex * this.headerRowHeight}px`,
-      position: 'sticky',
-      'z-index': cell.frozen ? 620 - rowIndex : 560 - rowIndex,
     };
+
+    if (this.freezeHeader || cell.frozen) {
+      style['position'] = 'sticky';
+      style['z-index'] = this.freezeHeader
+        ? cell.frozen ? 620 - rowIndex : 560 - rowIndex
+        : cell.frozen ? 430 : 40;
+    }
+
+    if (this.freezeHeader) {
+      style['top'] = `${this.getHeaderRowTopOffset(rowIndex)}px`;
+    }
+
     if (cell.frozen) {
       style['left'] = `${cell.leftOffset}px`;
     }
@@ -1526,11 +1840,14 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     const frozenRow = this.isFrozenRow(rowIndex);
     const frozenCol = this.isFrozenColumn(colIndex, column);
     const rowCfg = this.getRowConfig(row.source);
-    const rowHeight = this.getRowHeightForIndex(rowIndex);
+    const span = this.getBodyCellSpan(rowIndex, colIndex);
+    const rowHeight = this.getBodyCellHeight(rowIndex, span.rowSpan);
+    const widthPx = this.getBodyCellWidth(colIndex, span.colSpan);
+    const minWidthPx = this.getBodyCellMinWidth(colIndex, span.colSpan);
 
     const style: Record<string, string | number> = {
-      width: column.widthCss,
-      'min-width': column.minWidthCss,
+      width: `${widthPx}px`,
+      'min-width': `${minWidthPx}px`,
       'text-align': column.align || 'left',
       height: `${rowHeight}px`,
     };
@@ -1539,7 +1856,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
       style['position'] = 'sticky';
       style['z-index'] = frozenRow && frozenCol ? 460 : frozenRow ? 450 : 430;
       style['background'] = rowCfg?.backgroundColor || this.getStickyCellBackground(rowIndex);
-      style['color'] = 'var(--dvm-content-text, #0f172a)';
+      style['color'] = `var(--dvm-content-text, ${this.resolvedTheme?.layout?.content?.text || '#0f172a'})`;
     }
     if (frozenRow) style['top'] = `${this.getHeaderStackHeight() + this.getFrozenBodyRowsHeight(rowIndex)}px`;
     if (frozenCol) style['left'] = `${column.leftOffset}px`;
@@ -1547,12 +1864,17 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   }
 
   private getStickyCellBackground(rowIndex: number): string {
+    const tableTheme = this.resolvedTheme?.table;
     return rowIndex % 2 === 0
-      ? 'var(--dvm-table-row-bg, #ffffff)'
-      : 'var(--dvm-table-alt-row-bg, #f8fafc)';
+      ? `var(--dvm-table-row-bg, ${tableTheme?.rowBg || '#ffffff'})`
+      : `var(--dvm-table-alt-row-bg, ${tableTheme?.altRowBg || '#f8fafc'})`;
   }
 
   getRowHeightForIndex(rowIndex: number): number {
+    const measured = this.measuredFrozenRowHeights[rowIndex];
+    if (rowIndex < this.freezeTopRows && Number.isFinite(measured) && measured > 0) {
+      return measured;
+    }
     if (rowIndex < this.freezeTopRows && this.frozenTopRowHeight > 0) {
       return this.frozenTopRowHeight;
     }
@@ -1562,6 +1884,9 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
   getFrozenBodyRowsHeight(rowIndex: number): number {
     const frozenCount = Math.max(0, Math.min(rowIndex, this.freezeTopRows));
     if (frozenCount === 0) return 0;
+    if (this.measuredFrozenRowHeights.length > 0) {
+      return this.sumMeasuredHeights(this.measuredFrozenRowHeights, frozenCount, this.frozenTopRowHeight || this.rowHeight);
+    }
     if (this.frozenTopRowHeight === this.rowHeight) return frozenCount * this.rowHeight;
     let total = 0;
     for (let i = 0; i < frozenCount; i += 1) {
@@ -1583,17 +1908,72 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
 
   getCellClass(row: FlatRow, rowIndex: number, column: RenderColumn, colIndex: number): string {
     const resolved = this.getResolvedCellConfig(row.source, column);
+    const span = this.getBodyCellSpan(rowIndex, colIndex);
     return [
       column.className || '',
       resolved.className || '',
+      span.className || '',
+      span.rowSpan > 1 || span.colSpan > 1 ? 'merged-cell' : '',
       this.isFrozenColumn(colIndex, column) ? 'frozen-column' : '',
-      this.isLastFrozenColumn(colIndex, column) ? 'frozen-column-edge' : '',
+      this.isLastFrozenColumn(colIndex, column) || this.isMergedCellFrozenEdge(colIndex, span) ? 'frozen-column-edge' : '',
       this.isFrozenRow(rowIndex) ? 'frozen-row-cell' : '',
       this.isCellEditable(row.source, column) ? 'editable-cell' : 'read-only-cell',
       `depth-${Math.min(row.depth, 6)}`,
     ]
       .filter(Boolean)
       .join(' ');
+  }
+
+  shouldRenderBodyCell(rowIndex: number, colIndex: number): boolean {
+    return !this.coveredBodyCells.has(this.getBodyCellKey(rowIndex, colIndex));
+  }
+
+  getBodyCellRowSpan(rowIndex: number, colIndex: number): number | null {
+    const span = this.getBodyCellSpan(rowIndex, colIndex);
+    return span.rowSpan > 1 ? span.rowSpan : null;
+  }
+
+  getBodyCellColSpan(rowIndex: number, colIndex: number): number | null {
+    const span = this.getBodyCellSpan(rowIndex, colIndex);
+    return span.colSpan > 1 ? span.colSpan : null;
+  }
+
+  getBodyCellSpan(rowIndex: number, colIndex: number): BodyCellSpan {
+    return this.bodyCellSpans.get(this.getBodyCellKey(rowIndex, colIndex)) || { rowSpan: 1, colSpan: 1 };
+  }
+
+  private getBodyCellKey(rowIndex: number, colIndex: number): string {
+    return `${rowIndex}:${colIndex}`;
+  }
+
+  private getBodyCellWidth(colIndex: number, colSpan: number): number {
+    const count = Math.max(1, colSpan);
+    const columns = this.visibleColumns.slice(colIndex, colIndex + count);
+    const width = columns.reduce((sum, item) => sum + item.widthPx, 0);
+    return width || this.visibleColumns[colIndex]?.widthPx || this.defaultColumnWidth;
+  }
+
+  private getBodyCellMinWidth(colIndex: number, colSpan: number): number {
+    const count = Math.max(1, colSpan);
+    const columns = this.visibleColumns.slice(colIndex, colIndex + count);
+    const width = columns.reduce((sum, item) => sum + item.minWidthPx, 0);
+    return width || this.visibleColumns[colIndex]?.minWidthPx || this.defaultColumnWidth;
+  }
+
+  private getBodyCellHeight(rowIndex: number, rowSpan: number): number {
+    const count = Math.max(1, rowSpan);
+    let total = 0;
+    for (let i = rowIndex; i < Math.min(this.flatRows.length, rowIndex + count); i += 1) {
+      total += this.getRowHeightForIndex(i);
+    }
+    return total || this.getRowHeightForIndex(rowIndex);
+  }
+
+  private isMergedCellFrozenEdge(colIndex: number, span: BodyCellSpan): boolean {
+    if (span.colSpan <= 1) return false;
+    const endIndex = Math.min(this.visibleColumns.length - 1, colIndex + span.colSpan - 1);
+    const endColumn = this.visibleColumns[endIndex];
+    return !!endColumn && this.isFrozenColumn(endIndex, endColumn);
   }
 
   getIndentPadding(depth: number): string {
@@ -2711,28 +3091,57 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     const table = this.tableRef?.nativeElement;
     if (!table || !this.visibleColumns.length) return;
 
+    const verticalOffsetsChanged = this.calibrateStickyTopOffsetsFromDom(table);
     const referenceCells = this.resolveReferenceCellsForStickyCalibration(table);
-    if (referenceCells.length === 0) return;
+    if (referenceCells.length === 0) {
+      if (verticalOffsetsChanged) {
+        this.cdr.markForCheck();
+      }
+      return;
+    }
 
     let nextLeft = 0;
-    let changed = false;
+    let leftOffsetsChanged = false;
 
     this.visibleColumns.forEach((column, index) => {
       if (!this.isFrozenColumn(index, column)) return;
       const snappedLeft = this.snapStickyCoordinate(nextLeft);
       if (Math.abs(column.leftOffset - snappedLeft) > 0.01) {
         column.leftOffset = snappedLeft;
-        changed = true;
+        leftOffsetsChanged = true;
       }
 
       const measuredWidth = this.getMeasuredElementWidth(referenceCells[index], column.widthPx);
       nextLeft = this.snapStickyCoordinate(nextLeft + measuredWidth);
     });
 
-    if (changed) {
+    if (leftOffsetsChanged) {
       this.headerRows = this.buildHeaderRows(this.visibleColumns);
+    }
+
+    if (leftOffsetsChanged || verticalOffsetsChanged) {
       this.cdr.markForCheck();
     }
+  }
+
+  calibrateStickyTopOffsetsFromDom(table: HTMLTableElement): boolean {
+    const nextHeaderHeights = this.freezeHeader
+      ? this.measureTableRowHeights(Array.from(table.querySelectorAll('thead tr')), this.headerRows.length, this.headerRowHeight)
+      : [];
+    const nextFrozenRowHeights = this.freezeTopRows > 0
+      ? this.measureTableRowHeights(Array.from(table.querySelectorAll('tbody tr')), this.freezeTopRows, this.frozenTopRowHeight || this.rowHeight)
+      : [];
+
+    const changed =
+      !this.areNumberArraysClose(this.measuredHeaderRowHeights, nextHeaderHeights)
+      || !this.areNumberArraysClose(this.measuredFrozenRowHeights, nextFrozenRowHeights);
+
+    if (changed) {
+      this.measuredHeaderRowHeights = nextHeaderHeights;
+      this.measuredFrozenRowHeights = nextFrozenRowHeights;
+    }
+
+    return changed;
   }
 
   resolveReferenceCellsForStickyCalibration(table: HTMLTableElement): HTMLElement[] {
@@ -2758,6 +3167,40 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     }
     const width = cell.offsetWidth;
     return width > 0 ? this.snapStickyCoordinate(width) : fallback;
+  }
+
+  measureTableRowHeights(rows: HTMLElement[], count: number, fallback: number): number[] {
+    const heights: number[] = [];
+    const limit = Math.max(0, count);
+    for (let index = 0; index < limit; index += 1) {
+      heights.push(this.getMeasuredElementHeight(rows[index], fallback));
+    }
+    return heights;
+  }
+
+  getMeasuredElementHeight(row: HTMLElement | undefined, fallback: number): number {
+    if (!row) return fallback;
+    const rectHeight = row.getBoundingClientRect().height;
+    if (Number.isFinite(rectHeight) && rectHeight > 0) {
+      return this.snapStickyCoordinate(rectHeight);
+    }
+    const height = row.offsetHeight;
+    return height > 0 ? this.snapStickyCoordinate(height) : fallback;
+  }
+
+  sumMeasuredHeights(heights: number[], count: number, fallback: number): number {
+    const limit = Math.max(0, count);
+    let total = 0;
+    for (let index = 0; index < limit; index += 1) {
+      const measured = heights[index];
+      total += Number.isFinite(measured) && measured > 0 ? measured : fallback;
+    }
+    return this.snapStickyCoordinate(total);
+  }
+
+  areNumberArraysClose(left: number[], right: number[]): boolean {
+    if (left.length !== right.length) return false;
+    return left.every((value, index) => Math.abs(value - right[index]) <= 0.5);
   }
 
   snapStickyCoordinate(value: number): number {

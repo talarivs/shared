@@ -1,3 +1,8 @@
+:host {
+  --super-table-header-bg: var(--dvm-card-header-bg, var(--dvm-table-header-bg, #0f172a));
+  --super-table-header-text: var(--dvm-card-header-text, var(--dvm-table-header-text, #f8fafc));
+}
+
 .super-table {
   width: 100%;
   position: relative;
@@ -104,6 +109,7 @@
 
 .unified-table th,
 .unified-table td {
+  box-sizing: border-box;
   border-right: 1px solid var(--dvm-table-border-color, #e2e8f0);
   border-bottom: 1px solid var(--dvm-table-border-color, #e2e8f0);
   padding: 0;
@@ -118,11 +124,10 @@
 }
 
 .unified-table th {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 40;
-  background: var(--dvm-table-header-bg, #0f172a);
-  color: var(--dvm-table-header-text, #f8fafc);
+  background: var(--super-table-header-bg);
+  color: var(--super-table-header-text);
   font-size: calc(12px * var(--dvm-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -135,8 +140,8 @@
   text-transform: none;
   letter-spacing: 0.01em;
   font-size: calc(12px * var(--dvm-font-scale, 1));
-  background: var(--dvm-table-header-bg, #0f172a);
-  color: var(--dvm-table-header-text, #f8fafc);
+  background: var(--super-table-header-bg);
+  color: var(--super-table-header-text);
 }
 
 .unified-table th.serial-header-cell {
@@ -145,7 +150,7 @@
 
 .unified-table th.header-placeholder-cell {
   padding: 0;
-  background: var(--dvm-table-header-bg, #0f172a);
+  background: var(--super-table-header-bg);
 }
 
 .unified-table td {
@@ -159,7 +164,7 @@
 
 .sort-indicator {
   margin-left: 8px;
-  color: var(--dvm-table-header-text, #cbd5e1);
+  color: var(--super-table-header-text);
   opacity: 0.72;
 }
 
@@ -169,6 +174,20 @@
   gap: 8px;
   min-height: 44px;
   padding: 8px 10px;
+}
+
+.merged-cell {
+  background: var(--dvm-table-common-bg, var(--dvm-table-row-bg, #ffffff));
+}
+
+.merged-cell .cell-content {
+  height: 100%;
+  min-height: inherit;
+}
+
+.merge-demo-cell {
+  background: var(--dvm-table-common-bg, #e8eef8) !important;
+  font-weight: 700;
 }
 
 .serial-cell {
@@ -463,8 +482,8 @@
 }
 
 .popup-table th {
-  background: var(--dvm-table-header-bg, #0f172a);
-  color: var(--dvm-table-header-text, #f8fafc);
+  background: var(--super-table-header-bg);
+  color: var(--super-table-header-text);
 }
 
 .popup-table td {
