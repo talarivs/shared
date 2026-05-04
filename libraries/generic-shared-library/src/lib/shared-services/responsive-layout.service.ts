@@ -19,6 +19,8 @@ export class ResponsiveLayoutService {
   private observedElements = new WeakSet<Element>();
   private gridAppliedElements = new WeakSet<Element>();
   private gridScanTimer?: ReturnType<typeof setInterval>;
+  private autoResizeRoot?: HTMLElement;
+  private fullscreenScaledElement?: HTMLElement;
 
   // Track font scale applied to each chart element to avoid compounding
   private fontScaleMap = new Map<Element, number>();
@@ -27,6 +29,7 @@ export class ResponsiveLayoutService {
   private lastEffectiveScale = 1;
   private readonly dprZoomEnabled = false;
   private defaultWidgetHeight = '20vh';
+  private readonly focusModeBaselineArea = 1280 * 720;
 
   get screenFloating(): boolean {
     return this._screenFloating;
@@ -407,7 +410,9 @@ export class ResponsiveLayoutService {
     const fontScale = (dprZoom && dprCompensation !== 1 && cssFontScale > 1)
       ? cssFontScale * dprCompensation
       : (dprZoom && dprCompensation !== 1) ? dprCompensation : cssFontScale;
+    root.style.setProperty('--dvm-root-font-scale', fontScale.toString());
     root.style.setProperty('--dvm-font-scale', fontScale.toString());
+    this.applyFocusModeFontScale(fontScale);
 
     // Re-scale ECharts fonts if scale changed (e.g., window moved between monitors)
     this.rescaleAllChartFonts();
@@ -491,6 +496,7 @@ export class ResponsiveLayoutService {
    */
   startChartAutoResize(containerEl?: HTMLElement): void {
     const root = containerEl || document.body;
+    this.autoResizeRoot = root;
 
     this.chartResizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -518,7 +524,7 @@ export class ResponsiveLayoutService {
   }
 
   private observeChartContainers(root: HTMLElement): void {
-    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
+    root.querySelectorAll('div[id]').forEach((el) => {
       if (!this.observedElements.has(el)) {
         this.observedElements.add(el);
         this.chartResizeObserver?.observe(el);
@@ -533,55 +539,39 @@ export class ResponsiveLayoutService {
    * 2. Responsive grid defaults for cartesian charts (one-time)
    */
   private applyResponsiveGridToAll(root: HTMLElement): void {
-    const dprZoomActive = this.isDprZoomActive();
-    const dpr = window.devicePixelRatio || 1;
-    const targetDpr = this.getTargetDpr();
-
-    // Compute effective ECharts font scale once per scan.
-    // rawFS can be < 1 (tablet shrink), 1 (normal), or > 1 (large/TV).
-    const rawFS = this.getFontScale();
-    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-    let effectiveScale: number;
-    if (rawFS < 1) {
-      // Tablet: shrink fonts, DPR factor doesn't apply
-      effectiveScale = rawFS;
-    } else if (dprFactor > 1 && rawFS > 1) {
-      // Both DPR compensation and large screen: multiply
-      effectiveScale = dprFactor * rawFS;
-    } else {
-      // One or neither: take the larger deviation from 1
-      effectiveScale = Math.max(dprFactor, rawFS);
-    }
-
-    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
+    root.querySelectorAll('div[id]').forEach((el) => {
       const chart = echarts.getInstanceByDom(el as HTMLElement);
       if (!chart) return;
 
       const option = chart.getOption() as any;
       if (!option) return;
 
-      // --- Font scaling (re-applied when chart rebuilds) ---
-      // Applies on both large screens (scale > 1) and tablets (scale < 1)
-      if (effectiveScale !== 1) {
-        const currentFingerprint = this.getFontFingerprint(option);
-        const storedFingerprint = this.fontFingerprints.get(el);
+      const effectiveScale = this.getEffectiveChartScaleForElement(el);
+      const previousScale = this.fontScaleMap.get(el) ?? 1;
+      const storedFingerprint = this.fontFingerprints.get(el);
+      const currentFingerprint = this.getFontFingerprint(option);
+      const scaleChanged = Math.abs(effectiveScale - previousScale) >= 0.01;
+      const fingerprintReset = storedFingerprint != null
+        && currentFingerprint > 0
+        && Math.abs(currentFingerprint - storedFingerprint) > Math.max(2, storedFingerprint * 0.25);
 
-        // Apply scaling when:
-        // - chart was never scaled (no fingerprint stored)
-        // - chart was rebuilt and fonts reset to unscaled defaults
-        //   (fingerprint diverged significantly from stored value)
-        const fingerprintChanged = storedFingerprint == null
-          || (effectiveScale > 1 && currentFingerprint < storedFingerprint * 0.8)
-          || (effectiveScale < 1 && currentFingerprint > storedFingerprint * 1.2);
-        if (fingerprintChanged) {
-          this.scaleFontSizes(chart, option, effectiveScale);
-          this.fontScaleMap.set(el, effectiveScale);
-          // Read post-scaling font sizes as the new fingerprint
-          const scaledOption = chart.getOption() as any;
-          this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+      if (scaleChanged) {
+        const correction = effectiveScale / previousScale;
+        if (Math.abs(correction - 1) >= 0.01) {
+          this.scaleChartVisuals(chart, option, correction);
         }
+        const scaledOption = chart.getOption() as any;
+        this.fontScaleMap.set(el, effectiveScale);
+        this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+      } else if (effectiveScale !== 1 && (storedFingerprint == null || fingerprintReset)) {
+        this.scaleChartVisuals(chart, option, effectiveScale);
+        const scaledOption = chart.getOption() as any;
+        this.fontScaleMap.set(el, effectiveScale);
+        this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+      } else if (storedFingerprint == null) {
+        this.fontScaleMap.set(el, effectiveScale);
+        this.fontFingerprints.set(el, currentFingerprint);
       }
-      this.lastEffectiveScale = effectiveScale;
 
       // --- Grid (one-time per element) ---
       if (this.gridAppliedElements.has(el)) return;
@@ -647,6 +637,68 @@ export class ResponsiveLayoutService {
     });
   }
 
+  private getEffectiveChartScaleForElement(el?: Element | null): number {
+    return this.getBaseChartScale() * this.getFocusModeScaleForElement(el);
+  }
+
+  private getBaseChartScale(): number {
+    const dprZoomActive = this.isDprZoomActive();
+    const dpr = window.devicePixelRatio || 1;
+    const targetDpr = this.getTargetDpr();
+    const rawFontScale = this.getFontScale();
+    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
+
+    if (rawFontScale < 1) {
+      return rawFontScale;
+    }
+
+    if (dprFactor > 1 && rawFontScale > 1) {
+      return dprFactor * rawFontScale;
+    }
+
+    return Math.max(dprFactor, rawFontScale);
+  }
+
+  private getFocusModeScaleForElement(el?: Element | null): number {
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+    if (!fullscreenEl || !el || !fullscreenEl.contains(el)) {
+      return 1;
+    }
+
+    const rect = fullscreenEl.getBoundingClientRect();
+    const area = Math.max(1, rect.width * rect.height);
+    const scale = Math.sqrt(area / this.focusModeBaselineArea);
+    return this.clampScale(scale, 1.15, 1.9);
+  }
+
+  private applyFocusModeFontScale(rootFontScale: number): void {
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+
+    if (this.fullscreenScaledElement && this.fullscreenScaledElement !== fullscreenEl) {
+      this.clearFocusModeFontScale(this.fullscreenScaledElement);
+      this.fullscreenScaledElement = undefined;
+    }
+
+    if (!fullscreenEl) {
+      return;
+    }
+
+    const focusScale = this.getFocusModeScaleForElement(fullscreenEl);
+    fullscreenEl.style.setProperty('--dvm-focus-scale', focusScale.toFixed(3));
+    fullscreenEl.style.setProperty('--dvm-font-scale', (rootFontScale * focusScale).toFixed(3));
+    this.fullscreenScaledElement = fullscreenEl;
+  }
+
+  private clearFocusModeFontScale(el?: HTMLElement): void {
+    if (!el) return;
+    el.style.removeProperty('--dvm-focus-scale');
+    el.style.removeProperty('--dvm-font-scale');
+  }
+
+  private clampScale(value: number, min = 0.65, max = 3): number {
+    return Math.min(max, Math.max(min, value));
+  }
+
   /**
    * Get a representative font size from a chart option.
    * Used to detect when a chart's option has been replaced (fonts reset).
@@ -665,66 +717,19 @@ export class ResponsiveLayoutService {
    * Uses a correction factor (newScale / oldScale) to avoid compounding.
    */
   private rescaleAllChartFonts(): void {
-    const dprZoomActive = this.isDprZoomActive();
-    const dpr = window.devicePixelRatio || 1;
-    const targetDpr = this.getTargetDpr();
-    const rawFS = this.getFontScale();
-    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-    let newScale: number;
-    if (rawFS < 1) {
-      newScale = rawFS;
-    } else if (dprFactor > 1 && rawFS > 1) {
-      newScale = dprFactor * rawFS;
-    } else {
-      newScale = Math.max(dprFactor, rawFS);
-    }
-
-    if (Math.abs(newScale - this.lastEffectiveScale) < 0.01) return;
-
-    this.fontScaleMap.forEach((oldScale, el) => {
-      const chart = echarts.getInstanceByDom(el as HTMLElement);
-      if (!chart) {
-        this.fontScaleMap.delete(el);
-        this.fontFingerprints.delete(el);
-        return;
-      }
-      const option = chart.getOption() as any;
-      if (!option) return;
-
-      // Correction factor: undo old scale, apply new scale
-      const correction = newScale / oldScale;
-      this.scaleFontSizes(chart, option, correction);
-      this.fontScaleMap.set(el, newScale);
-      // Update fingerprint after rescaling
-      const scaledOption = chart.getOption() as any;
-      this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
-    });
-
-    // Charts that were never scaled (oldScale=1) also need scaling if newScale !== 1
-    if (newScale !== 1 && this.lastEffectiveScale === 1) {
-      document.querySelectorAll('.card-body > div[id]').forEach((el) => {
-        if (this.fontScaleMap.has(el)) return; // already handled above
-        const chart = echarts.getInstanceByDom(el as HTMLElement);
-        if (!chart) return;
-        const option = chart.getOption() as any;
-        if (!option) return;
-        this.scaleFontSizes(chart, option, newScale);
-        this.fontScaleMap.set(el, newScale);
-      });
-    }
-
-    this.lastEffectiveScale = newScale;
+    if (!this.autoResizeRoot) return;
+    this.applyResponsiveGridToAll(this.autoResizeRoot);
   }
 
   /**
    * Scale all ECharts text font sizes by the given factor.
    */
-  private scaleFontSizes(chart: echarts.ECharts, option: any, dpr: number): void {
+  private scaleChartVisuals(chart: echarts.ECharts, option: any, factor: number): void {
     const ECHARTS_DEFAULT_FONT = 10;
 
     const scale = (size: any, fallback = ECHARTS_DEFAULT_FONT): number => {
       const px = typeof size === 'number' ? size : fallback;
-      return Math.round(px * dpr);
+      return Math.max(1, Math.round(px * factor));
     };
 
     const scaleTextStyle = (obj: any, fallback = ECHARTS_DEFAULT_FONT): any => {
@@ -739,6 +744,68 @@ export class ResponsiveLayoutService {
       return result;
     };
 
+    const scaleValue = (value: any): any => {
+      if (typeof value === 'number') {
+        const scaled = Math.round(value * factor * 100) / 100;
+        return Object.is(scaled, -0) ? 0 : scaled;
+      }
+      if (Array.isArray(value)) {
+        return value.map((item) => (
+          typeof item === 'number'
+            ? (() => {
+                const scaled = Math.round(item * factor * 100) / 100;
+                return Object.is(scaled, -0) ? 0 : scaled;
+              })()
+            : item
+        ));
+      }
+      return value;
+    };
+
+    const scaleLineStyle = (obj: any, fallbackWidth?: number): any => {
+      if (!obj && fallbackWidth == null) return undefined;
+      const result: any = {};
+      const width = obj?.width ?? fallbackWidth;
+      if (width != null) result.width = scaleValue(width);
+      if (obj?.shadowBlur != null) result.shadowBlur = scaleValue(obj.shadowBlur);
+      if (obj?.shadowOffsetX != null) result.shadowOffsetX = scaleValue(obj.shadowOffsetX);
+      if (obj?.shadowOffsetY != null) result.shadowOffsetY = scaleValue(obj.shadowOffsetY);
+      return Object.keys(result).length ? result : undefined;
+    };
+
+    const scaleItemStyle = (obj: any): any => {
+      if (!obj) return undefined;
+      const result: any = {};
+      if (obj.borderWidth != null) result.borderWidth = scaleValue(obj.borderWidth);
+      if (obj.shadowBlur != null) result.shadowBlur = scaleValue(obj.shadowBlur);
+      if (obj.shadowOffsetX != null) result.shadowOffsetX = scaleValue(obj.shadowOffsetX);
+      if (obj.shadowOffsetY != null) result.shadowOffsetY = scaleValue(obj.shadowOffsetY);
+      return Object.keys(result).length ? result : undefined;
+    };
+
+    const scaleAxisTick = (obj: any): any => {
+      if (!obj) return undefined;
+      const result: any = {};
+      if (obj.length != null) result.length = scaleValue(obj.length);
+      if (obj.lineStyle) {
+        const lineStyle = scaleLineStyle(obj.lineStyle);
+        if (lineStyle) result.lineStyle = lineStyle;
+      }
+      return Object.keys(result).length ? result : undefined;
+    };
+
+    const scaleLabelLine = (obj: any): any => {
+      if (!obj) return undefined;
+      const result: any = {};
+      if (obj.length != null) result.length = scaleValue(obj.length);
+      if (obj.length2 != null) result.length2 = scaleValue(obj.length2);
+      if (obj.lineStyle) {
+        const lineStyle = scaleLineStyle(obj.lineStyle);
+        if (lineStyle) result.lineStyle = lineStyle;
+      }
+      return Object.keys(result).length ? result : undefined;
+    };
+
     const patch: any = {};
 
     if (option.title?.length) {
@@ -746,6 +813,7 @@ export class ResponsiveLayoutService {
         const p: any = {};
         p.textStyle = scaleTextStyle(t.textStyle, 18);
         if (t.subtextStyle?.fontSize != null) p.subtextStyle = scaleTextStyle(t.subtextStyle);
+        if (typeof t.top === 'number') p.top = scaleValue(t.top);
         return p;
       });
     }
@@ -753,12 +821,16 @@ export class ResponsiveLayoutService {
     if (option.legend?.length) {
       patch.legend = option.legend.map((l: any) => ({
         textStyle: scaleTextStyle(l.textStyle),
+        ...(l.itemWidth != null ? { itemWidth: scaleValue(l.itemWidth) } : {}),
+        ...(l.itemHeight != null ? { itemHeight: scaleValue(l.itemHeight) } : {}),
+        ...(l.itemGap != null ? { itemGap: scaleValue(l.itemGap) } : {}),
       }));
     }
 
     if (option.tooltip?.length) {
       patch.tooltip = option.tooltip.map((t: any) => ({
         textStyle: scaleTextStyle(t.textStyle, 12),
+        ...(t.padding != null ? { padding: scaleValue(t.padding) } : {}),
       }));
     }
 
@@ -766,6 +838,11 @@ export class ResponsiveLayoutService {
       patch.xAxis = option.xAxis.map((axis: any) => {
         const p: any = { axisLabel: scaleTextStyle(axis.axisLabel) };
         if (axis.nameTextStyle?.fontSize != null) p.nameTextStyle = scaleTextStyle(axis.nameTextStyle);
+        if (axis.nameGap != null) p.nameGap = scaleValue(axis.nameGap);
+        if (axis.axisLine?.lineStyle) p.axisLine = { lineStyle: scaleLineStyle(axis.axisLine.lineStyle) };
+        if (axis.axisTick) p.axisTick = scaleAxisTick(axis.axisTick);
+        if (axis.axisPointer?.label) p.axisPointer = { label: scaleTextStyle(axis.axisPointer.label, 12) };
+        if (axis.splitLine?.lineStyle) p.splitLine = { lineStyle: scaleLineStyle(axis.splitLine.lineStyle) };
         return p;
       });
     }
@@ -774,6 +851,11 @@ export class ResponsiveLayoutService {
       patch.yAxis = option.yAxis.map((axis: any) => {
         const p: any = { axisLabel: scaleTextStyle(axis.axisLabel) };
         if (axis.nameTextStyle?.fontSize != null) p.nameTextStyle = scaleTextStyle(axis.nameTextStyle);
+        if (axis.nameGap != null) p.nameGap = scaleValue(axis.nameGap);
+        if (axis.axisLine?.lineStyle) p.axisLine = { lineStyle: scaleLineStyle(axis.axisLine.lineStyle) };
+        if (axis.axisTick) p.axisTick = scaleAxisTick(axis.axisTick);
+        if (axis.axisPointer?.label) p.axisPointer = { label: scaleTextStyle(axis.axisPointer.label, 12) };
+        if (axis.splitLine?.lineStyle) p.splitLine = { lineStyle: scaleLineStyle(axis.splitLine.lineStyle) };
         return p;
       });
     }
@@ -781,6 +863,53 @@ export class ResponsiveLayoutService {
     if (option.series?.length) {
       patch.series = option.series.map((s: any) => {
         const seriesPatch: any = {};
+        if (s.endLabel) seriesPatch.endLabel = scaleTextStyle(s.endLabel, 12);
+        if (s.blur?.label) {
+          seriesPatch.blur = { label: scaleTextStyle(s.blur.label, 12) };
+        }
+        if (s.select?.label) {
+          seriesPatch.select = { label: scaleTextStyle(s.select.label, 12) };
+        }
+        if (s.lineStyle) {
+          seriesPatch.lineStyle = scaleLineStyle(s.lineStyle, s.type === 'line' ? 2 : undefined);
+        }
+        if (s.itemStyle) {
+          seriesPatch.itemStyle = scaleItemStyle(s.itemStyle);
+        }
+        if (s.emphasis?.itemStyle) {
+          seriesPatch.emphasis = {
+            ...(seriesPatch.emphasis || {}),
+            itemStyle: scaleItemStyle(s.emphasis.itemStyle),
+          };
+        }
+        if (s.symbolSize != null && typeof s.symbolSize !== 'function') {
+          seriesPatch.symbolSize = scaleValue(s.symbolSize);
+        }
+        if (s.barWidth != null) seriesPatch.barWidth = scaleValue(s.barWidth);
+        if (s.barMaxWidth != null) seriesPatch.barMaxWidth = scaleValue(s.barMaxWidth);
+        if (s.barMinWidth != null) seriesPatch.barMinWidth = scaleValue(s.barMinWidth);
+        if (s.labelLine) {
+          seriesPatch.labelLine = scaleLabelLine(s.labelLine);
+        }
+        if (s.markPoint) {
+          seriesPatch.markPoint = {
+            ...(s.markPoint.symbolSize != null && typeof s.markPoint.symbolSize !== 'function'
+              ? { symbolSize: scaleValue(s.markPoint.symbolSize) }
+              : {}),
+            ...(s.markPoint.label ? { label: scaleTextStyle(s.markPoint.label, 12) } : {}),
+          };
+        }
+        if (s.markLine) {
+          seriesPatch.markLine = {
+            ...(s.markLine.label ? { label: scaleTextStyle(s.markLine.label, 12) } : {}),
+            ...(s.markLine.lineStyle ? { lineStyle: scaleLineStyle(s.markLine.lineStyle) } : {}),
+          };
+        }
+        if (s.markArea) {
+          seriesPatch.markArea = {
+            ...(s.markArea.label ? { label: scaleTextStyle(s.markArea.label, 12) } : {}),
+          };
+        }
 
         // Always scale series label (pie/donut/bar/line all have labels)
         // ECharts default label fontSize is 12
@@ -788,7 +917,10 @@ export class ResponsiveLayoutService {
 
         // Emphasis label (shown on hover — important for pie/donut)
         if (s.emphasis?.label) {
-          seriesPatch.emphasis = { label: scaleTextStyle(s.emphasis.label, 12) };
+          seriesPatch.emphasis = {
+            ...(seriesPatch.emphasis || {}),
+            label: scaleTextStyle(s.emphasis.label, 12),
+          };
         }
 
         // Treemap-specific
@@ -817,6 +949,7 @@ export class ResponsiveLayoutService {
     this.chartMutationObserver?.disconnect();
     this.chartResizeObserver = undefined;
     this.chartMutationObserver = undefined;
+    this.autoResizeRoot = undefined;
   }
 
   destroy(): void {
@@ -827,6 +960,8 @@ export class ResponsiveLayoutService {
     this.lastEffectiveScale = 1;
     this.compactLayoutFitOverride = null;
     document.documentElement.classList.remove('dvm-no-scroll');
+    this.clearFocusModeFontScale(this.fullscreenScaledElement);
+    this.fullscreenScaledElement = undefined;
     this._screenFloating = true;
     this.initialized = false;
   }

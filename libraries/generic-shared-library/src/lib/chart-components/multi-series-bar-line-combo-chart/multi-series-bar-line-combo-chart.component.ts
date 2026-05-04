@@ -5,6 +5,8 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
+import type { Theme } from '../../shared-services/theme.types';
 import {
   buildConfigurableAxisLabel,
   formatTooltipValue,
@@ -178,9 +180,14 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
 
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
   private selectedLegends: string[] = [];
+  private lastRawPayload: any;
+  private currentTheme?: Theme;
   private readonly handleResize = () => this.myChart?.resize();
+  private readonly fallbackPalette = ['#2563eb', '#0f766e', '#94a3b8', '#f97316', '#7c3aed', '#dc2626', '#0ea5e9', '#475569'];
 
   ngAfterViewInit(): void {
     if (this.data && this.data.enableLegendClick === undefined) {
@@ -203,11 +210,29 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       this.myChart?.resize();
     });
 
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.myChart) {
+        return;
+      }
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) {
+        return;
+      }
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      if (this.lastRawPayload !== undefined) {
+        this.renderChart(this.lastRawPayload);
+        return;
+      }
+      this.showNoDataMessage();
+    });
+
     window.addEventListener('resize', this.handleResize);
   }
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.wrapper.detach();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
@@ -233,7 +258,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     chartDom.style.height = String(chartHeight);
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -244,6 +269,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     }
 
     if (!this.data?.apiUrl) {
+      this.lastRawPayload = undefined;
       this.showNoDataMessage();
       return;
     }
@@ -253,11 +279,16 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         this.applyRemoteWidgetOverrides(response);
         this.renderChart(response);
       },
-      error: () => this.showNoDataMessage(),
+      error: () => {
+        this.lastRawPayload = undefined;
+        this.showNoDataMessage();
+      },
     });
   }
 
   private renderChart(rawPayload: any): void {
+    this.lastRawPayload = rawPayload;
+    this.currentTheme = this.themeService.resolve(this.data?.themeOverrides);
     const normalized = this.normalizeChartData(rawPayload);
     this.metaInfo = normalized.metaInfo;
 
@@ -272,7 +303,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     const palette: string[] =
       chartConfig.colors ||
       this.data?.colors ||
-      ['#2563eb', '#0f766e', '#94a3b8', '#f97316', '#7c3aed', '#dc2626', '#0ea5e9', '#475569'];
+      this.getDefaultPalette();
 
     const seriesConfigs = this.resolveSeriesConfigs(chartConfig, palette);
     if (!seriesConfigs.length) {
@@ -356,7 +387,11 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         selected: legendSelected,
         textStyle: {
           fontSize: sc(Number(chartConfig.legendFontSize ?? 11)),
-          color: chartConfig.legendTextColor ?? '#334155',
+          color: this.resolveThemeManagedColor(
+            chartConfig.legendTextColor,
+            this.currentTheme?.chart?.legendTextColor ?? this.currentTheme?.chart?.textColor,
+            ['#334155', '#475569', '#64748b', '#0f172a', '#0a0a0a', '#000', '#000000'],
+          ) ?? '#334155',
           fontWeight: chartConfig.legendFontWeight,
         },
         itemWidth: sc(Number(chartConfig.legendItemWidth ?? 14)),
@@ -366,7 +401,11 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         pageButtonGap: sc(Number(chartConfig.legendPageButtonGap ?? 6)),
         pageIconSize: sc(Number(chartConfig.legendPageIconSize ?? 11)),
         pageTextStyle: {
-          color: chartConfig.legendPageTextColor ?? '#64748b',
+          color: this.resolveThemeManagedColor(
+            chartConfig.legendPageTextColor,
+            this.currentTheme?.chart?.axisLabelColor,
+            ['#334155', '#475569', '#64748b', '#0f172a', '#0a0a0a', '#000', '#000000'],
+          ) ?? '#64748b',
           fontSize: sc(Number(chartConfig.legendPageFontSize ?? 10)),
         },
       },
@@ -374,15 +413,30 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         trigger: 'axis',
         axisPointer: { type: tooltipAxisPointer },
         confine: chartConfig?.tooltip?.confine ?? true,
-        backgroundColor: chartConfig?.tooltip?.backgroundColor ?? 'rgba(255, 255, 255, 0.96)',
-        borderColor: chartConfig?.tooltip?.borderColor ?? '#e2e8f0',
+        backgroundColor:
+          this.resolveThemeManagedColor(
+            chartConfig?.tooltip?.backgroundColor,
+            this.currentTheme?.tooltip?.bg,
+            ['rgba(255,255,255,0.96)', 'rgba(255,255,255,0.97)', '#ffffff', '#fff', 'white'],
+          ) ?? 'rgba(255, 255, 255, 0.96)',
+        borderColor:
+          this.resolveThemeManagedColor(
+            chartConfig?.tooltip?.borderColor,
+            this.currentTheme?.tooltip?.borderColor,
+            ['#e2e8f0', '#cbd5e1', 'rgba(0,0,0,0.2)'],
+          ) ?? '#e2e8f0',
         borderWidth: Number(chartConfig?.tooltip?.borderWidth ?? 1),
         extraCssText:
           chartConfig?.tooltip?.extraCssText ??
-          'box-shadow:0 12px 30px rgba(15,23,42,0.14);border-radius:8px;',
+          `box-shadow:${this.currentTheme?.card?.hoverShadow || this.currentTheme?.card?.shadow || '0 12px 30px rgba(15,23,42,0.14)'};border-radius:8px;`,
         textStyle: {
-          fontSize: sc(Number(chartConfig?.tooltip?.fontSize ?? 12)),
-          color: chartConfig?.tooltip?.textColor ?? '#0f172a',
+          fontSize: sc(Number(chartConfig?.tooltip?.fontSize ?? this.currentTheme?.tooltip?.fontSize ?? 12)),
+          color:
+            this.resolveThemeManagedColor(
+              chartConfig?.tooltip?.textColor,
+              this.currentTheme?.tooltip?.textColor,
+              ['#334155', '#475569', '#64748b', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+            ) ?? '#0f172a',
         },
         formatter: (params: any) =>
           this.buildTooltipContent(params, normalized, tooltipMetaBySeries, tooltipExtraFields),
@@ -409,10 +463,10 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
               bottom: sc(Number(chartConfig.dataZoomBottom ?? 10)),
               start: Number(chartConfig.dataZoomStart ?? 0),
               end: Number(chartConfig.dataZoomEnd ?? 100),
-              borderColor: chartConfig.dataZoomBorderColor ?? '#cbd5e1',
+              borderColor: chartConfig.dataZoomBorderColor ?? this.currentTheme?.chart?.axisLineColor ?? '#cbd5e1',
               fillerColor: chartConfig.dataZoomFillerColor ?? 'rgba(37, 99, 235, 0.14)',
               handleStyle: {
-                color: chartConfig.dataZoomHandleColor ?? '#2563eb',
+                color: chartConfig.dataZoomHandleColor ?? palette[0] ?? '#2563eb',
               },
             },
           ]
@@ -492,7 +546,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         ? palette
         : (this.getChartConfig().colors ||
             this.data?.colors ||
-            ['#2563eb', '#0f766e', '#94a3b8', '#f97316', '#7c3aed', '#dc2626', '#0ea5e9', '#475569']);
+            this.getDefaultPalette());
     const rootSeries = Array.isArray(this.data?.series) ? this.data.series : [];
     const explicitSeries = Array.isArray(chartConfig.series) && chartConfig.series.length
       ? chartConfig.series
@@ -812,13 +866,23 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         nameGap: sc(Number(axisConfig.nameGap ?? chartConfig.yAxisNameGap ?? 32)),
         nameTextStyle: {
           fontSize: sc(Number(axisConfig.nameFontSize ?? chartConfig.yAxisNameFontSize ?? 11)),
-          color: axisConfig.nameColor ?? chartConfig.yAxisNameColor ?? '#334155',
+          color:
+            this.resolveThemeManagedColor(
+              axisConfig.nameColor ?? chartConfig.yAxisNameColor,
+              this.currentTheme?.chart?.textColor ?? this.currentTheme?.chart?.axisLabelColor,
+              ['#334155', '#475569', '#64748b', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+            ) ?? '#334155',
           fontWeight: chartConfig.yAxisNameFontWeight,
         },
         splitLine: {
           show: axisConfig.splitLine ?? axisIndex === 0,
           lineStyle: {
-            color: axisConfig.splitLineColor ?? chartConfig.yAxisSplitLineColor ?? '#e2e8f0',
+            color:
+              this.resolveThemeManagedColor(
+                axisConfig.splitLineColor ?? chartConfig.yAxisSplitLineColor,
+                this.currentTheme?.chart?.splitLineColor,
+                ['#e2e8f0', '#cbd5e1', '#f3f4f6', 'rgba(0,0,0,0.2)'],
+              ) ?? '#e2e8f0',
             type: axisConfig.splitLineType ?? chartConfig.yAxisSplitLineType ?? 'dashed',
             width: Number(chartConfig.yAxisSplitLineWidth ?? 1),
           },
@@ -826,7 +890,12 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         axisLabel: {
           show: axisConfig.show !== false,
           fontSize: sc(Number(axisConfig.labelFontSize ?? chartConfig.yAxisLabelFontSize ?? 11)),
-          color: axisConfig.labelColor ?? chartConfig.yAxisLabelColor ?? '#475569',
+          color:
+            this.resolveThemeManagedColor(
+              axisConfig.labelColor ?? chartConfig.yAxisLabelColor,
+              this.currentTheme?.chart?.axisLabelColor,
+              ['#334155', '#475569', '#64748b', '#505050', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+            ) ?? '#475569',
           hideOverlap: chartConfig.yAxisLabelHideOverlap ?? true,
           formatter:
             configurableLabel?.formatter ||
@@ -924,9 +993,19 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
                 distance: sc(Number(seriesConfig.labelDistance ?? chartConfig.barLabelDistance ?? chartConfig.labelDistance ?? 4)),
                 offset: this.scaleLabelOffset(seriesConfig.labelOffset ?? chartConfig.barLabelOffset ?? chartConfig.labelOffset, sc),
                 fontSize: sc(Number(seriesConfig.labelFontSize ?? chartConfig.barLabelFontSize ?? chartConfig.labelFontSize ?? 10)),
-                color: seriesConfig.labelColor ?? chartConfig.barLabelColor ?? chartConfig.labelColor ?? '#475569',
+                color:
+                  this.resolveThemeManagedColor(
+                    seriesConfig.labelColor ?? chartConfig.barLabelColor ?? chartConfig.labelColor,
+                    this.currentTheme?.chart?.axisLabelColor,
+                    ['#334155', '#475569', '#64748b', '#505050', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+                  ) ?? '#475569',
                 fontWeight: seriesConfig.labelFontWeight ?? chartConfig.barLabelFontWeight ?? chartConfig.labelFontWeight ?? 600,
-                textBorderColor: chartConfig.labelTextBorderColor ?? '#ffffff',
+                textBorderColor:
+                  this.resolveThemeManagedColor(
+                    chartConfig.labelTextBorderColor,
+                    this.currentTheme?.card?.bodyBg ?? this.currentTheme?.layout?.content?.bg,
+                    ['#ffffff', '#fff', 'white'],
+                  ) ?? '#ffffff',
                 textBorderWidth: Number(chartConfig.labelTextBorderWidth ?? 2),
                 formatter: (params: any) =>
                   this.formatDisplayValue(
@@ -975,9 +1054,19 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
               distance: sc(Number(seriesConfig.labelDistance ?? chartConfig.lineLabelDistance ?? chartConfig.labelDistance ?? 8)),
               offset: this.scaleLabelOffset(seriesConfig.labelOffset ?? chartConfig.lineLabelOffset ?? chartConfig.labelOffset, sc),
               fontSize: sc(Number(seriesConfig.labelFontSize ?? chartConfig.lineLabelFontSize ?? chartConfig.labelFontSize ?? 10)),
-              color: seriesConfig.labelColor ?? chartConfig.lineLabelColor ?? chartConfig.labelColor ?? color,
+              color:
+                this.resolveThemeManagedColor(
+                  seriesConfig.labelColor ?? chartConfig.lineLabelColor ?? chartConfig.labelColor,
+                  this.currentTheme?.chart?.dataLabelOutside ?? color,
+                  ['#334155', '#475569', '#64748b', '#505050', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+                ) ?? color,
               fontWeight: seriesConfig.labelFontWeight ?? chartConfig.lineLabelFontWeight ?? chartConfig.labelFontWeight ?? 600,
-              textBorderColor: chartConfig.labelTextBorderColor ?? '#ffffff',
+              textBorderColor:
+                this.resolveThemeManagedColor(
+                  chartConfig.labelTextBorderColor,
+                  this.currentTheme?.card?.bodyBg ?? this.currentTheme?.layout?.content?.bg,
+                  ['#ffffff', '#fff', 'white'],
+                ) ?? '#ffffff',
               textBorderWidth: Number(chartConfig.labelTextBorderWidth ?? 2),
               formatter: (params: any) =>
                 this.formatDisplayValue(
@@ -1013,7 +1102,13 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       interval: labelConfig.interval ?? interval,
       rotate,
       fontSize: sc(Number(labelConfig.fontSize ?? chartConfig.xAxisLabelFontSize ?? 11)),
-      color: labelConfig.color ?? (yearAxis ? chartConfig.yearAxisLabelColor ?? '#334155' : chartConfig.xAxisLabelColor ?? '#475569'),
+      color:
+        this.resolveThemeManagedColor(
+          labelConfig.color ?? (yearAxis ? chartConfig.yearAxisLabelColor : chartConfig.xAxisLabelColor),
+          yearAxis ? this.currentTheme?.chart?.textColor : this.currentTheme?.chart?.axisLabelColor,
+          ['#334155', '#475569', '#64748b', '#505050', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+        ) ??
+        (yearAxis ? '#334155' : '#475569'),
       fontWeight: labelConfig.fontWeight ?? (yearAxis ? chartConfig.yearAxisFontWeight ?? 600 : chartConfig.xAxisLabelFontWeight),
       hideOverlap: labelConfig.hideOverlap ?? chartConfig.xAxisLabelHideOverlap ?? true,
       margin: sc(Number(labelConfig.margin ?? chartConfig.xAxisLabelMargin ?? (yearAxis ? 14 : 10))),
@@ -1147,7 +1242,12 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
           },
           label: {
             show: Boolean(region.label || region.name),
-            color: chartConfig.annotationLabelColor || '#475569',
+            color:
+              this.resolveThemeManagedColor(
+                chartConfig.annotationLabelColor,
+                this.currentTheme?.chart?.axisLabelColor,
+                ['#334155', '#475569', '#64748b', '#505050', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+              ) ?? '#475569',
           },
         },
         {
@@ -1166,7 +1266,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       const targetSeries = seriesConfigs[targetIndex];
       const axis = line.axis || 'y';
       const lineStyle = {
-        color: line.color || chartConfig.annotationLineColor || '#15803d',
+        color: line.color || chartConfig.annotationLineColor || this.getDefaultPalette()[1] || '#15803d',
         type: line.style || chartConfig.annotationLineType || 'dashed',
         width: Number(line.width ?? chartConfig.annotationLineWidth ?? 2),
       };
@@ -1234,7 +1334,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
         symbol: point.symbol || chartConfig.annotationPointSymbol || 'pin',
         symbolSize: sc(Number(point.size ?? chartConfig.annotationPointSize ?? 26)),
         itemStyle: {
-          color: point.color || chartConfig.annotationPointColor || '#1d4ed8',
+          color: point.color || chartConfig.annotationPointColor || this.getDefaultPalette()[0] || '#1d4ed8',
         },
         label: {
           show: Boolean(point.label || point.name),
@@ -1587,6 +1687,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     }
 
     const chartConfig = this.getChartConfig();
+    const theme = this.currentTheme || this.themeService.resolve(this.data?.themeOverrides);
     const noDataText = String(
       this.data?.noDataText || chartConfig.noDataText || 'No data is available. Please try changing filters.',
     );
@@ -1606,7 +1707,12 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
           silent: true,
           style: {
             text: noDataText,
-            fill: chartConfig.noDataTextColor || '#64748b',
+            fill:
+              this.resolveThemeManagedColor(
+                chartConfig.noDataTextColor,
+                theme?.chart?.axisLabelColor || theme?.layout?.content?.text,
+                ['#334155', '#475569', '#64748b', '#505050', '#0f172a', '#0a0a0a', '#333', '#000', '#000000'],
+              ) ?? '#64748b',
             fontSize: Number(chartConfig.noDataFontSize ?? 14),
             fontWeight: chartConfig.noDataFontWeight || 500,
             textAlign: 'center',
@@ -1617,6 +1723,31 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       true,
     );
     this.myChart.hideLoading();
+  }
+
+  private getDefaultPalette(): string[] {
+    const themePalette = this.currentTheme?.chart?.palette;
+    return Array.isArray(themePalette) && themePalette.length > 0 ? themePalette : this.fallbackPalette;
+  }
+
+  private resolveThemeManagedColor(
+    configuredColor: unknown,
+    themeColor: string | undefined,
+    legacyDefaults: string[],
+  ): string | undefined {
+    if (typeof configuredColor !== 'string' || !configuredColor.trim()) {
+      return themeColor;
+    }
+    if (!themeColor) {
+      return configuredColor;
+    }
+    const normalizedConfigured = this.normalizeColorToken(configuredColor);
+    const normalizedLegacyDefaults = legacyDefaults.map((value) => this.normalizeColorToken(value));
+    return normalizedLegacyDefaults.includes(normalizedConfigured) ? themeColor : configuredColor;
+  }
+
+  private normalizeColorToken(value: string): string {
+    return value.replace(/\s+/g, '').toLowerCase();
   }
 
   private findSeriesRow(rows: any[], seriesConfig: ComboSeriesConfig): any | null {
