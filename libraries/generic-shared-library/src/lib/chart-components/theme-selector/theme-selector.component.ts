@@ -179,6 +179,13 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     buttonColor: '#1F4E79',
     widgetSpacing: 'comfortable' as SpacingChoice['value'],
     cardPadding: 'comfortable' as SpacingChoice['value'],
+    /**
+     * Layout id paired with this custom preset. Empty string `''` means
+     * "no layout pairing" (preset stays layout-agnostic — current layout
+     * is left untouched on apply). The dropdown's first option binds to ''.
+     * On preset upsert, '' becomes `undefined` on the saved CustomPreset.
+     */
+    layoutId: '' as string,
   };
 
   /** Soft warning shown when an uploaded image is large enough to risk
@@ -334,6 +341,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       buttonColor: '#1F4E79',
       widgetSpacing: 'comfortable',
       cardPadding: 'comfortable',
+      layoutId: '',
     };
     this.bgImageWarning = '';
   }
@@ -384,6 +392,14 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const savedCardPad = o.card?.padding as string | undefined;
     const matchedPad = CARD_PADDING_CHOICES.find((c) => c.px === savedCardPad);
     this.custom.cardPadding = matchedPad ? matchedPad.value : 'comfortable';
+
+    // Restore the layout pairing from the preset itself (it lives outside
+    // `overrides` — the layoutId is a sibling of overrides on CustomPreset).
+    // Empty string represents "no pairing"; the dropdown's first option uses
+    // that value so {{ select }} can bind to it. Treat null the same as
+    // undefined for the dropdown — both render as "No layout pairing"; the
+    // null-vs-undefined distinction only matters at apply time.
+    this.custom.layoutId = preset.layoutId || '';
   }
 
   private nextCustomName(): string {
@@ -489,9 +505,12 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   /**
    * Unified list of every theme the slideshow can cycle through — built-in
-   * manifest themes followed by the user's saved custom presets. Built on
-   * the fly so it always reflects the latest themes/customPresets state
-   * (e.g. a preset deleted via the Templates tab disappears from cycling).
+   * manifest themes followed by the user's saved custom presets. Each slide
+   * is also paired with a layout id from `this.layouts`, cycling by index
+   * so a 7-themes × 7-layouts manifest pairs them 1:1 and longer theme
+   * lists wrap around the layout list (slide N → layouts[N % layouts.length]).
+   * Built on the fly so it always reflects the latest themes/customPresets
+   * state (e.g. a preset deleted via the Templates tab disappears).
    */
   get slideshowItems(): SlideItem[] {
     const builtins: SlideItem[] = this.themes.map((t) => ({
@@ -508,7 +527,13 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       swatches: this.presetSwatches(p),
       type: 'custom',
     }));
-    return [...builtins, ...customs];
+    const all = [...builtins, ...customs];
+    const layoutCount = this.layouts.length;
+    if (layoutCount === 0) return all;
+    return all.map((slide, i) => ({
+      ...slide,
+      layoutId: this.layouts[i % layoutCount].id,
+    }));
   }
 
   /** Sync read of the service's current cursor — drives the stage card. */
@@ -724,6 +749,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const overrides = this.buildCustomOverrides();
     const baseTemplate =
       this.activeId || this.themeService.currentThemeName || 'default';
+    // Empty string from the dropdown ⇒ undefined on the saved preset, which
+    // ThemeService.applyCustomPresetPreview reads as "leave layout alone".
+    // A picked layout id passes through as-is; the user explicitly opted in.
+    const layoutId: string | undefined =
+      this.custom.layoutId ? this.custom.layoutId : undefined;
     let preset: CustomPreset;
     if (this.editingPresetId) {
       const existing = this.customPresets.find(
@@ -734,6 +764,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         name: existing?.name || this.nextCustomName(),
         baseTemplate: existing?.baseTemplate || baseTemplate,
         overrides,
+        layoutId,
       };
     } else {
       preset = {
@@ -741,6 +772,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         name: this.nextCustomName(),
         baseTemplate,
         overrides,
+        layoutId,
       };
     }
     this.themeService.pendingCustomPreset = preset;

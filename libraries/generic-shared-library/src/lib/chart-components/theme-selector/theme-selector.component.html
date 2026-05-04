@@ -243,6 +243,20 @@
             </mat-select>
           </mat-form-field>
         </div>
+
+        <div class="ts-custom-row">
+          <label>Custom layout</label>
+          <mat-form-field appearance="outline" class="ts-font-select">
+            <mat-select [(ngModel)]="custom.layoutId">
+              <!-- Empty value = "no pairing" — preset stays layout-agnostic
+                   so the active layout isn't disturbed when the preset is
+                   applied. See upsertEditingPreset for the '' → undefined
+                   conversion. -->
+              <mat-option [value]="''">No layout pairing</mat-option>
+              <mat-option *ngFor="let l of layouts" [value]="l.id">{{ l.name }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
       </div>
     </mat-tab>
 
@@ -429,7 +443,7 @@
     <ng-container *ngIf="activeTabIndex === 3">
       <button mat-stroked-button (click)="cancelSlideshow()">Cancel</button>
       <span class="ts-spacer"></span>
-      <button
+      <!-- <button
         mat-flat-button
         color="primary"
         [disabled]="!currentSlide"
@@ -442,7 +456,7 @@
         [disabled]="!currentSlide"
         (click)="saveSlideshowTheme()">
         Save
-      </button>
+      </button> -->
     </ng-container>
   </div>
 </div>

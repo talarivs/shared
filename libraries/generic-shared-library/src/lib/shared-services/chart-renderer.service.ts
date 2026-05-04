@@ -53,6 +53,8 @@ import { RangeBidirectionalSliderComponent } from '@shared-lib/chart-components/
 import { MultiSeriesBarLineComboChartComponent } from '@shared-lib/chart-components/multi-series-bar-line-combo-chart/multi-series-bar-line-combo-chart.component';
 import { ConfigDrivenSuperTableComponent } from '@shared-lib/chart-components/config-driven-super-table/config-driven-super-table.component';
 import { MineAssessmentDrilldownDashboardComponent } from '../chart-components/mine-assessment-drilldown-dashboard/mine-assessment-drilldown-dashboard.component';
+import { ButtonComponent } from '../global-components/button/button.component';
+import { LandingModuleCardComponent } from '../global-components/landing-module-card/landing-module-card.component';
 
 
 @Injectable({
@@ -243,6 +245,12 @@ export class ChartRendererService {
                 break;
             case 'horizontal-bar-chart-segment':
                 component = HorizontalBarChartSegmentComponent;
+                break;
+            case 'button':
+                component = ButtonComponent;
+                break;
+            case 'landing-module-card':
+                component = LandingModuleCardComponent;
                 break;
 
             default:
