@@ -57,7 +57,7 @@
                 aria-label="Previous theme">
           <mat-icon>skip_previous</mat-icon>
         </button>
-        <button mat-icon-button class="slideshow-btn"
+        <button mat-icon-button class="slideshow-btn is-play"
                 (click)="toggleSlideshowPlayback()"
                 [attr.aria-label]="slideshowPlaying ? 'Pause slideshow' : 'Play slideshow'">
           <mat-icon>{{ slideshowPlaying ? 'pause' : 'play_arrow' }}</mat-icon>
@@ -70,17 +70,17 @@
         <span class="slideshow-counter" *ngIf="slideshowTotal">
           {{ slideshowIndex + 1 }} / {{ slideshowTotal }}
         </span>
-        <button mat-stroked-button class="slideshow-action"
+        <button mat-stroked-button class="slideshow-action is-apply"
                 (click)="slideshowApply()"
                 aria-label="Apply current theme">
           Apply
         </button>
-        <button mat-stroked-button class="slideshow-action"
+        <button mat-stroked-button class="slideshow-action is-save"
                 (click)="slideshowSave()"
                 aria-label="Save current theme">
           Save
         </button>
-        <button mat-icon-button class="slideshow-btn"
+        <button mat-icon-button class="slideshow-btn is-stop"
                 (click)="slideshowStop()"
                 matTooltip="Stop slideshow"
                 matTooltipPosition="below"

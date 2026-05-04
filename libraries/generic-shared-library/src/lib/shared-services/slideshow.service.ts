@@ -1,13 +1,14 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { LayoutService } from './layout.service';
 import { ThemeService } from './theme.service';
 import { CustomPreset } from './theme.types';
 
 /**
  * One step in the theme slideshow — a built-in template or a saved custom
- * preset. The shape mirrors what the Theme Options dialog already builds, so
- * the dialog can hand its enriched list straight to {@link SlideshowService}
- * without remapping.
+ * preset, optionally paired with a custom layout id. The shape mirrors what
+ * the Theme Options dialog already builds, so the dialog can hand its
+ * enriched list straight to {@link SlideshowService} without remapping.
  */
 export interface SlideItem {
   /** Either a manifest theme id (built-in) or a custom preset id. */
@@ -19,6 +20,14 @@ export interface SlideItem {
    *  the toolbar tile. Pass through unchanged. */
   swatches: string[];
   type: string;
+  /**
+   * Optional custom layout to apply alongside the theme. The dialog assigns
+   * each slide a layout from its manifest (cycling by index modulo the
+   * layout count) so the slideshow showcases both theme + layout variants
+   * simultaneously. `null` means "leave the layout alone"; absent means
+   * the same.
+   */
+  layoutId?: string | null;
 }
 
 export interface SlideshowState {
@@ -66,6 +75,7 @@ const INITIAL_STATE: SlideshowState = {
 @Injectable({ providedIn: 'root' })
 export class SlideshowService {
   private themeService = inject(ThemeService);
+  private layoutService = inject(LayoutService);
   private zone = inject(NgZone);
 
   private stateSubject = new BehaviorSubject<SlideshowState>(INITIAL_STATE);
@@ -93,6 +103,11 @@ export class SlideshowService {
    */
   private originalId: string | null = null;
   private originalIsCustom = false;
+  /** Layout active when Play was first hit — restored on Cancel for the
+   *  same reason as `originalId`. Captured even if the slides don't carry
+   *  a `layoutId`; the slideshow may rotate layouts and we still need to
+   *  revert. */
+  private originalLayoutId: string | null = null;
   /** True once `applyCurrentSlide` has fired at least once — i.e. the live
    *  theme has been mutated. Drives whether cancelAndStop needs to revert. */
   private dirty = false;
@@ -187,7 +202,10 @@ export class SlideshowService {
     this.stop(true);
   }
 
-  /** Commit current slide to localStorage as the saved theme + tear down. */
+  /** Commit current slide to localStorage as the saved theme + tear down.
+   *  Also commits the pending layout (if any) so the layout the user saw
+   *  alongside the chosen theme persists across reloads — otherwise saving
+   *  the theme but losing its paired layout would feel like a half-save. */
   saveAndStop(): void {
     const slide = this.state.current;
     if (!slide) {
@@ -207,6 +225,10 @@ export class SlideshowService {
       this.themeService.clearCustomOverrides();
       this.themeService.saveTheme(slide.id);
     }
+    // Persist the slideshow's current layout pick. commitPendingLayout is a
+    // no-op if no layout pending state is active, so this is safe even when
+    // the slides didn't carry layout ids.
+    this.layoutService.commitPendingLayout();
     this.stop(true);
   }
 
@@ -247,12 +269,19 @@ export class SlideshowService {
     if (slide.isCustom) {
       const preset = this.findCustomPreset(slide.id);
       if (preset) this.themeService.applyCustomPresetPreview(preset);
-      return;
+    } else {
+      // applyTemplatePreview sets the pending flag so the toolbar Save Theme
+      // button shows even if the user closes the slideshow without applying —
+      // they can still commit the theme they were looking at via that button.
+      this.themeService.applyTemplatePreview(slide.id);
     }
-    // applyTemplatePreview sets the pending flag so the toolbar Save Theme
-    // button shows even if the user closes the slideshow without applying —
-    // they can still commit the theme they were looking at via that button.
-    this.themeService.applyTemplatePreview(slide.id);
+    // Layout side: only touch the LayoutService when the slide explicitly
+    // names one. `undefined` means "leave the layout alone" (e.g. caller
+    // didn't pair layouts with slides), `null` is "explicitly clear", any
+    // string is a layout id from the manifest.
+    if (slide.layoutId !== undefined) {
+      this.layoutService.applyLayoutPreview(slide.layoutId);
+    }
   }
 
   private captureOriginalIfNeeded(): void {
@@ -261,19 +290,28 @@ export class SlideshowService {
       this.themeService.activePresetId || this.themeService.currentThemeName;
     this.originalId = orig;
     this.originalIsCustom = !!this.findCustomPreset(orig);
+    // Snapshot the active layout id too — even if it's null (no layout
+    // applied). The cancel path needs to know to call applyLayoutPreview(null)
+    // so a slideshow-applied layout is removed on revert, not left behind.
+    this.originalLayoutId = this.layoutService.getActiveLayoutId();
   }
 
   private restoreOriginal(): void {
     const orig = this.originalId;
-    if (!orig) return;
-    if (this.originalIsCustom) {
-      const preset = this.findCustomPreset(orig);
-      if (preset) this.themeService.applyCustomPresetPreview(preset);
-    } else {
-      // previewTheme (no pending flag) so cancel doesn't leave a Save prompt
-      // hanging — the user explicitly opted out.
-      this.themeService.previewTheme(orig);
+    if (orig) {
+      if (this.originalIsCustom) {
+        const preset = this.findCustomPreset(orig);
+        if (preset) this.themeService.applyCustomPresetPreview(preset);
+      } else {
+        // previewTheme (no pending flag) so cancel doesn't leave a Save
+        // prompt hanging — the user explicitly opted out.
+        this.themeService.previewTheme(orig);
+      }
     }
+    // Restore layout. applyLayoutPreview re-derives the pending flag from
+    // (id !== savedLayoutId), so reverting to the original id automatically
+    // clears the pending flag if the original matches what's persisted.
+    this.layoutService.applyLayoutPreview(this.originalLayoutId);
     this.dirty = false;
   }
 
@@ -294,6 +332,7 @@ export class SlideshowService {
     if (resetCapture) {
       this.originalId = null;
       this.originalIsCustom = false;
+      this.originalLayoutId = null;
       this.dirty = false;
     }
   }
