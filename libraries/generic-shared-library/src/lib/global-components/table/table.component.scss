@@ -37,7 +37,11 @@
   height: 100%;
   width: 100%;
   margin: auto;
-  background: var(--dvm-table-row-bg, rgba(255, 255, 255, 0.6));
+  // Themed scrim — dark themes opt into a dark translucent value via
+  // `--dvm-overlay-bg`; light themes fall through to the original white.
+  // Previous fallback (--dvm-table-row-bg) was opaque, hiding rendered
+  // content beneath the spinner — overlay-bg is the right semantic.
+  background: var(--dvm-overlay-bg, rgba(255, 255, 255, 0.6));
   display: flex;
   align-items: center;
   justify-content: center;

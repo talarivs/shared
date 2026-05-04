@@ -94,6 +94,45 @@ export interface TableTheme {
   nonCommonBg: string;
   frozenBg: string;
   frozenBorderColor: string;
+  /**
+   * Optional bg for a clicked/selected cell or column-header. Drives
+   * `--dvm-table-selected-bg`. Light themes can omit it — the SCSS fallback
+   * (`#5a7a9a`) preserves today's slate-blue selection look. Dark themes
+   * should set their own so selections don't blast a light-blue tile onto
+   * the dark surface.
+   */
+  selectedBg?: string;
+  /** Text color paired with `selectedBg`. CSS fallback: `#ffffff`. */
+  selectedText?: string;
+  /** Hover bg for a header that is *clickable but not yet selected*; usually
+   *  a translucent variant of `selectedBg`. Drives
+   *  `--dvm-table-selected-hover-bg`. */
+  selectedHoverBg?: string;
+  /** Hover bg for a generic body cell (lighter than `selectedHoverBg`).
+   *  Drives `--dvm-table-cell-hover-bg`. */
+  cellHoverBg?: string;
+  /**
+   * Resize-handle hover background — sits on top of the table header, so
+   * needs to contrast the *header* color, not the page bg. Drives
+   * `--dvm-table-resize-handle-bg`. Light themes default to a faint dark
+   * tint via SCSS fallback; dark themes typically set a faint white.
+   */
+  resizeHandleBg?: string;
+  /** The thin vertical line inside the resize handle (idle state). Drives
+   *  `--dvm-table-resize-handle-line`. */
+  resizeHandleLine?: string;
+  /** The thin vertical line inside the resize handle (hover state) — usually
+   *  the brightest variant. Drives `--dvm-table-resize-handle-line-hover`. */
+  resizeHandleLineHover?: string;
+  /**
+   * Background for a *collapsed* column header / cell / group. Defaults
+   * (light-theme appropriate) live in the SCSS fallback. Drives
+   * `--dvm-table-collapsed-bg`.
+   */
+  collapsedBg?: string;
+  /** Hover bg for collapsed column header/group. Drives
+   *  `--dvm-table-collapsed-hover-bg`. */
+  collapsedHoverBg?: string;
 }
 
 export interface FilterTheme {
@@ -101,6 +140,12 @@ export interface FilterTheme {
   borderColor: string;
   text: string;
   iconColor: string;
+  /** Optional override for dropdown option hover/selected background. */
+  optionHoverBg?: string;
+  /** Optional override for dropdown option hover/selected text color.
+   *  High-contrast themes need this because the bright hover bg leaves
+   *  the default light text unreadable. */
+  optionHoverText?: string;
 }
 
 export interface StatCardTheme {
@@ -182,6 +227,15 @@ export interface Theme {
    * the dashboard's own default.
    */
   widgetGap?: string;
+  /**
+   * Optional translucent scrim used by per-card loading overlays
+   * (`.loading-overlay`, `.table-spinner-overlay`). Drives `--dvm-overlay-bg`.
+   * If omitted, the SCSS fallback `rgba(255, 255, 255, 0.8)` preserves the
+   * existing light-theme look. Dark themes should set this to a dark
+   * translucent value so the loader doesn't flash a white wash on top of
+   * the card before the data arrives.
+   */
+  overlayBg?: string;
   layout: LayoutTheme;
   card: CardTheme;
   chart: ChartTheme;

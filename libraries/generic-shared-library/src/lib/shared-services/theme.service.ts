@@ -731,6 +731,16 @@ export class ThemeService {
     // `gap: var(--dvm-widget-gap, <jsonGap>px)` so this wins when set.
     if (theme.widgetGap) set('--dvm-widget-gap', theme.widgetGap);
 
+    // Optional loading-overlay scrim (per-card spinners). Conditional emit so
+    // light themes that don't opt in fall through to the SCSS rgba(255,...,0.8)
+    // fallback — preserves today's look. Explicit removeProperty on switch
+    // back so a previous dark theme's value doesn't linger.
+    if (theme.overlayBg) {
+      set('--dvm-overlay-bg', theme.overlayBg);
+    } else {
+      target.style.removeProperty('--dvm-overlay-bg');
+    }
+
     // Layout — Sidebar
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);
     set('--dvm-sidebar-text', theme.layout.sidebar.text);
@@ -777,12 +787,49 @@ export class ThemeService {
     set('--dvm-table-non-common-bg', theme.table.nonCommonBg);
     set('--dvm-table-frozen-bg', theme.table.frozenBg);
     set('--dvm-table-frozen-border-color', theme.table.frozenBorderColor);
+    // Optional cell/header selection + hover + resize-handle + collapsed-col
+    // tokens — emit-or-clear so a previous theme's values don't linger after
+    // a switch. Light themes that don't opt in fall through to the SCSS
+    // fallbacks (the original hardcoded slate-blue / white-line look).
+    const optionalTableTokens: Array<[keyof TableTheme, string]> = [
+      ['selectedBg', '--dvm-table-selected-bg'],
+      ['selectedText', '--dvm-table-selected-text'],
+      ['selectedHoverBg', '--dvm-table-selected-hover-bg'],
+      ['cellHoverBg', '--dvm-table-cell-hover-bg'],
+      ['resizeHandleBg', '--dvm-table-resize-handle-bg'],
+      ['resizeHandleLine', '--dvm-table-resize-handle-line'],
+      ['resizeHandleLineHover', '--dvm-table-resize-handle-line-hover'],
+      ['collapsedBg', '--dvm-table-collapsed-bg'],
+      ['collapsedHoverBg', '--dvm-table-collapsed-hover-bg'],
+    ];
+    for (const [key, cssVar] of optionalTableTokens) {
+      const value = theme.table[key];
+      if (typeof value === 'string' && value) {
+        set(cssVar, value);
+      } else {
+        target.style.removeProperty(cssVar);
+      }
+    }
 
     // Filter
     set('--dvm-filter-bg', theme.filter.bg);
     set('--dvm-filter-border-color', theme.filter.borderColor);
     set('--dvm-filter-text', theme.filter.text);
     set('--dvm-filter-icon-color', theme.filter.iconColor);
+    // Optional dropdown-option hover/selected overrides — only emit when
+    // the theme provides them, so non-opting themes keep Material defaults.
+    // Explicitly remove on theme switch so a previous theme's value doesn't
+    // linger after switching back to a non-opting one.
+    if (theme.filter.optionHoverBg) {
+      set('--dvm-filter-option-hover-bg', theme.filter.optionHoverBg);
+    } else {
+      target.style.removeProperty('--dvm-filter-option-hover-bg');
+    }
+    if (theme.filter.optionHoverText) {
+      set('--dvm-filter-option-hover-text', theme.filter.optionHoverText);
+    } else {
+      target.style.removeProperty('--dvm-filter-option-hover-text');
+    }
 
     // Stat Card
     set('--dvm-stat-card-bg', theme.statCard.bg);
