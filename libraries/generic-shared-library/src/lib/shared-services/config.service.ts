@@ -298,7 +298,7 @@ export class ConfigService {
         ? this.http.post<any>(url, payload, { params: queryParams, headers: requestHeaders })
         : this.http.get<any>(url, { params: queryParams, headers: requestHeaders })
     ).pipe(
-      map((res) => this.unwrapResponse(res)),
+      map((res) => this.unwrapResponse(res, isTable)),
       shareReplay({ bufferSize: 1, refCount: true }),
       finalize(() => this.inProgressRequests.delete(dedupKey)),
     );
@@ -492,10 +492,13 @@ export class ConfigService {
     return req$;
   }
 
-  protected unwrapResponse(response: any): any {
+  protected unwrapResponse(response: any, isTable = false): any {
     if (response?.responseList?.length > 0) {
       const firstItem = response.responseList[0];
       if (firstItem?.data?.length > 0) {
+        if (isTable) {
+          return firstItem.data;
+        }
         return firstItem.data[0];
       }
     }
