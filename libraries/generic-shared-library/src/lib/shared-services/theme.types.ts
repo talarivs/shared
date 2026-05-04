@@ -299,4 +299,17 @@ export interface CustomPreset {
   baseTemplate: string;
   /** The user's overrides — same shape `ThemeService.customOverrides` uses. */
   overrides: DeepPartial<Theme>;
+  /**
+   * Optional custom-layout id (from `LayoutService` manifest) to apply
+   * alongside the theme overrides when this preset is selected. Three-state
+   * field with deliberately distinct semantics:
+   *   - `string`     — apply that layout
+   *   - `null`       — explicitly clear the active layout
+   *   - `undefined`  — preset is layout-agnostic; whatever layout is already
+   *                    applied stays put. This is the default for presets
+   *                    saved before the field existed (backwards compat) and
+   *                    for users who pick "No layout pairing" in the Custom
+   *                    tab dropdown.
+   */
+  layoutId?: string | null;
 }

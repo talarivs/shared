@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import * as echarts from 'echarts';
+import { LayoutService } from './layout.service';
 import {
   Theme,
   DeepPartial,
@@ -199,6 +200,15 @@ export class ThemeService {
 
   /** localStorage key used to persist the user's light/dark preference. */
   private static readonly STORAGE_KEY = 'dvm.theme';
+
+  /**
+   * LayoutService is injected via the field-init form (not the ctor) so the
+   * existing `constructor(private http)` signature stays untouched — adding
+   * a second positional dep here would have rippled through every test
+   * harness that news-up ThemeService manually. Coupling direction is fine:
+   * LayoutService doesn't import ThemeService, so no cycle.
+   */
+  private layoutService = inject(LayoutService);
 
   constructor(private http: HttpClient) {}
 
@@ -501,12 +511,22 @@ export class ThemeService {
   /**
    * Apply a saved custom preset live: load its base template and layer the
    * preset's overrides on top, then flag a pending preview so the toolbar
-   * Save button shows.
+   * Save button shows. If the preset bundles a `layoutId`, the layout is
+   * applied (or cleared) alongside the theme — this is what lets a custom
+   * template carry both a color/typography palette AND a row pattern.
+   *
+   * `layoutId === undefined` means the preset is layout-agnostic: don't
+   * touch the active layout. Distinguishing undefined from null is what
+   * makes legacy presets (saved before this field existed) keep whatever
+   * layout the user already had on screen.
    */
   applyCustomPresetPreview(preset: CustomPreset): void {
     this.customOverrides = preset.overrides;
     this.activePresetId = preset.id;
     this.init(preset.baseTemplate); // applyGlobalTheme runs inside init
+    if (preset.layoutId !== undefined) {
+      this.layoutService.applyLayoutPreview(preset.layoutId);
+    }
     this.pendingPreviewSubject.next(true);
   }
 
