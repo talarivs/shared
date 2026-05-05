@@ -78,6 +78,9 @@ export interface ConfigurableMultiSeriesScatterChartConfig {
   };
   yAxis2?: {
     name?: string;
+    min?: number;
+    max?: number;
+    interval?: number;
   };
   xAxis?: {
     showVerticalLines?: boolean;
@@ -276,8 +279,17 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
 
   private ensureChartContainerSize(chartDom: HTMLElement): void {
     const configuredBlockSize = this.data?.chartConfig?.blockSize || this.data?.blockSize;
+    const configuredHeight = this.data?.height;
+
     if (configuredBlockSize) {
       chartDom.style.blockSize = configuredBlockSize;
+      // also set inline height so global CSS !important rules don't override widget size
+      chartDom.style.setProperty('height', String(configuredBlockSize), 'important');
+    }
+
+    if (configuredHeight) {
+      // prefer explicit `height` key when provided in widget JSON
+      chartDom.style.setProperty('height', String(configuredHeight), 'important');
     }
   }
 
@@ -307,7 +319,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
       type: 'value',
       min: axisCfg.min,
       max: axisCfg.max,
-      interval: axisCfg.interval,
+      interval: axisCfg.interval ?? 5,
       name: axisCfg.name,
       nameLocation: 'center',
       nameGap: 42,
@@ -326,12 +338,14 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     bands: OemBenchmarkBand[],
   ): any {
     const axisCfg = config.yAxis2 ?? {};
+    const scale = this.resolveBenchmarkAxisScale(config, bands);
 
     return {
       type: 'value',
       position: 'right',
-      min: config.yAxis?.min,
-      max: config.yAxis?.max,
+      min: scale.min,
+      max: scale.max,
+      interval: scale.interval,
       name: axisCfg.name,
       nameLocation: 'center',
       nameGap: 34,
@@ -344,6 +358,39 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
       axisTick: { show: false },
       splitLine: { show: false },
       triggerEvent: true,
+    };
+  }
+
+  private resolveBenchmarkAxisScale(
+    config: ConfigurableMultiSeriesScatterChartConfig,
+    bands: OemBenchmarkBand[],
+  ): { min: number | undefined; max: number | undefined; interval: number | undefined } {
+    const configuredMin = config.yAxis2?.min ?? config.yAxis?.min;
+    const configuredMax = config.yAxis2?.max ?? config.yAxis?.max;
+    const configuredInterval = config.yAxis2?.interval ?? config.yAxis?.interval;
+
+    if (!bands.length) {
+      return {
+        min: configuredMin,
+        max: configuredMax,
+        interval: configuredInterval,
+      };
+    }
+
+    const bandStarts = bands.map((band) => Number(band.from)).filter(Number.isFinite);
+    const bandEnds = bands.map((band) => Number(band.to)).filter(Number.isFinite);
+    const spans = bands
+      .map((band) => Number(band.to) - Number(band.from))
+      .filter((span) => Number.isFinite(span) && span > 0);
+
+    const inferredMin = bandStarts.length ? Math.min(...bandStarts) : configuredMin;
+    const inferredMax = bandEnds.length ? Math.max(...bandEnds) : configuredMax;
+    const inferredInterval = spans.length ? Math.min(...spans) : configuredInterval;
+
+    return {
+      min: configuredMin ?? inferredMin,
+      max: configuredMax ?? inferredMax,
+      interval: configuredInterval ?? inferredInterval,
     };
   }
 
@@ -433,9 +480,10 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
   }
 
   private resolveBandLabel(value: number, bands: OemBenchmarkBand[]): string {
-    const matchingBand = bands.find((band) => value >= band.from && value <= band.to);
+    const matchingBand = bands.find((band) => nearlyEqual(value, band.from));
     if (matchingBand) {
-      return matchingBand.label || matchingBand.name;
+      const name = matchingBand.label || matchingBand.name;
+      return name || '';
     }
     return '';
   }
@@ -566,4 +614,8 @@ export function resolveTooltipFieldValue(point: any, params: any, key: string): 
   if (key === '_oem') return point.oem;
   if (key === '_customer') return point.customer;
   return point[key];
+}
+
+function nearlyEqual(a: number, b: number, epsilon = 0.0001): boolean {
+  return Math.abs(Number(a) - Number(b)) <= epsilon;
 }
