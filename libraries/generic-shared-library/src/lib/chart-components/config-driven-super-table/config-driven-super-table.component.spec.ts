@@ -1,22 +1,121 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { ConfigDrivenSuperTableComponent } from './config-driven-super-table.component';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartRendererService } from '../../shared-services/chart-renderer.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 
 describe('ConfigDrivenSuperTableComponent', () => {
   let component: ConfigDrivenSuperTableComponent;
   let fixture: ComponentFixture<ConfigDrivenSuperTableComponent>;
   let filterSubject: Subject<any>;
+  let themeSubject: BehaviorSubject<any>;
   let configServiceSpy: jasmine.SpyObj<ConfigService>;
   let chartRendererSpy: jasmine.SpyObj<ChartRendererService>;
   let responsiveLayoutServiceMock: any;
   let globalFilterServiceMock: any;
+  let themeServiceMock: any;
 
   beforeEach(async () => {
     filterSubject = new Subject<any>();
+    themeSubject = new BehaviorSubject<any>({
+      name: 'default',
+      layout: {
+        sidebar: { bg: '#000', text: '#fff', hoverBg: '#111', activeBg: '#222', borderColor: '#333' },
+        toolbar: { bg: '#fff', text: '#111', shadow: 'none' },
+        content: { bg: '#f8fafc', text: '#0f172a', headingText: '#020617' },
+      },
+      card: {
+        bg: '#ffffff',
+        headerBg: '#0f172a',
+        headerText: '#ffffff',
+        bodyBg: '#ffffff',
+        borderColor: '#d7dee7',
+        shadow: '0 12px 30px rgba(15, 23, 42, 0.08)',
+        hoverShadow: '0 16px 40px rgba(15, 23, 42, 0.12)',
+      },
+      chart: {
+        palette: ['#043D63'],
+        bg: '#ffffff',
+        textColor: '#0f172a',
+        axisLineColor: '#cbd5e1',
+        axisLabelColor: '#475569',
+        splitLineColor: '#e2e8f0',
+        legendTextColor: '#0f172a',
+        emphasisShadowColor: 'rgba(15, 23, 42, 0.12)',
+        dataLabelInside: '#ffffff',
+        dataLabelOutside: '#0f172a',
+      },
+      tooltip: {
+        bg: '#ffffff',
+        borderColor: '#d7dee7',
+        textColor: '#0f172a',
+        fontSize: 12,
+      },
+      table: {
+        headerBg: '#043D63',
+        headerText: '#ffffff',
+        rowBg: '#ffffff',
+        altRowBg: '#f8fafc',
+        hoverBg: '#f1f5f9',
+        borderColor: '#d7dee7',
+        commonBg: '#e8eef8',
+        nonCommonBg: '#fbfdff',
+        frozenBg: '#ffffff',
+        frozenBorderColor: '#cbd5e1',
+      },
+      filter: { bg: '#ffffff', borderColor: '#cbd5e1', text: '#0f172a', iconColor: '#0369a1' },
+      statCard: {
+        bg: '#ffffff',
+        titleColor: '#475569',
+        valueColor: '#0f172a',
+        borderColor: '#d7dee7',
+        shadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+      },
+      legend: {
+        textColor: '#0f172a',
+        borderColor: '#d7dee7',
+        hoverBg: '#f8fafc',
+        activeBg: '#e2e8f0',
+        arrowColor: '#0f172a',
+      },
+      dialog: {
+        bg: '#ffffff',
+        headerBg: '#f1f5f9',
+        headerText: '#0f172a',
+        bodyText: '#1e293b',
+        borderColor: '#d7dee7',
+        confirmBtnBg: '#043D63',
+        confirmBtnText: '#ffffff',
+        cancelBtnBg: '#ffffff',
+        cancelBtnText: '#0f172a',
+      },
+      form: {
+        bg: '#ffffff',
+        labelColor: '#334155',
+        inputBg: '#ffffff',
+        inputBorder: '#cbd5e1',
+        inputText: '#0f172a',
+        focusBorder: '#0e7490',
+        errorColor: '#b91c1c',
+        placeholderColor: '#94a3b8',
+      },
+      button: {
+        primaryBg: '#043D63',
+        primaryText: '#ffffff',
+        primaryHoverBg: '#032d4a',
+        secondaryBg: '#ffffff',
+        secondaryText: '#0f172a',
+        disabledBg: '#cbd5e1',
+      },
+      scrollbar: {
+        trackBg: '#f1f5f9',
+        thumbBg: '#94a3b8',
+        borderColor: '#cbd5e1',
+      },
+    });
     configServiceSpy = jasmine.createSpyObj<ConfigService>('ConfigService', ['getConfig']);
     configServiceSpy.getConfig.and.returnValue(of([]));
     chartRendererSpy = jasmine.createSpyObj<ChartRendererService>('ChartRendererService', ['renderChart']);
@@ -29,6 +128,11 @@ describe('ConfigDrivenSuperTableComponent', () => {
       getCurrentFilters: () => ({ queryParams: {}, requestParams: {} }),
       updateFilterSelection: jasmine.createSpy('updateFilterSelection'),
     };
+    themeServiceMock = {
+      theme$: themeSubject.asObservable(),
+      resolve: jasmine.createSpy('resolve').and.callFake(() => themeSubject.value),
+      applyThemeTokensTo: jasmine.createSpy('applyThemeTokensTo'),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ConfigDrivenSuperTableComponent],
@@ -37,6 +141,7 @@ describe('ConfigDrivenSuperTableComponent', () => {
         { provide: ChartRendererService, useValue: chartRendererSpy },
         { provide: ResponsiveLayoutService, useValue: responsiveLayoutServiceMock },
         { provide: GlobalFilterService, useValue: globalFilterServiceMock },
+        { provide: ThemeService, useValue: themeServiceMock },
       ],
     }).compileComponents();
 
@@ -232,6 +337,42 @@ describe('ConfigDrivenSuperTableComponent', () => {
 
     const chart = component.resolveChartConfig(component.flatRows[0].source, component.visibleColumns[0]);
     expect(component.isInlineMiniChart(chart)).toBeFalse();
+  });
+
+  it('applies scoped theme tokens from the shared theme service', () => {
+    fixture.componentRef.setInput('data', {
+      themeOverrides: {
+        table: {
+          headerBg: '#123456',
+        },
+      },
+      columns: [{ key: 'name' }],
+      rows: [{ name: 'Alpha' }],
+    });
+
+    fixture.detectChanges();
+
+    expect(themeServiceMock.resolve).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        table: jasmine.objectContaining({ headerBg: '#123456' }),
+      }),
+    );
+    expect(themeServiceMock.applyThemeTokensTo).toHaveBeenCalledWith(themeSubject.value, fixture.nativeElement);
+  });
+
+  it('uses theme CSS variables for sticky cell backgrounds in dark mode too', () => {
+    fixture.componentRef.setInput('data', {
+      freezePane: { topRows: 1, leftColumns: 1 },
+      columns: [{ key: 'name', width: 140 }],
+      rows: [{ name: 'Alpha' }],
+    });
+
+    fixture.detectChanges();
+
+    const style = component.getBodyCellStyle(component.flatRows[0], 0, component.visibleColumns[0], 0);
+
+    expect(style['background']).toBe('var(--dvm-table-row-bg, #ffffff)');
+    expect(style['color']).toBe('var(--dvm-content-text, #0f172a)');
   });
 
   it('normalizes nested table chart aliases to the new component type', () => {

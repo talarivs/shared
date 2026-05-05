@@ -399,7 +399,6 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         ...tooltipConfig,
-        appendToBody: true,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {
@@ -422,14 +421,27 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
           lineHeight: Math.round(taskLabelFontSize * 1.25),
           formatter: (value: string) => this.formatTaskAxisLabel(value, left - 24, taskLabelFontSize),
         },
-        splitArea: { show: true, areaStyle: { color: ['rgba(148,163,184,0.08)', '#ffffff'] } },
+        // Alternating row stripes — pull from the table tokens so dark themes
+        // don't flash a bright white band between rows. Both bands derive
+        // from theme tokens; the previous translucent slate first band
+        // looked nearly white on dark themes whose card body is light-ish
+        // (executive-dark, etc.), defeating the dark-mode goal.
+        splitArea: {
+          show: true,
+          areaStyle: {
+            color: [
+              theme.table?.rowBg || theme.card?.bodyBg || 'rgba(148,163,184,0.08)',
+              theme.table?.altRowBg || theme.card?.bodyBg || '#ffffff',
+            ],
+          },
+        },
       },
       series: [
         {
           name: this.data?.seriesName || this.data?.title || 'Roadmap',
           type: 'custom',
           renderItem: (params: any, api: any) =>
-            this.renderBar(params, api, showProgressLabel, useProgressTrack),
+            this.renderBar(params, api, showProgressLabel, useProgressTrack, theme),
           encode: { x: [1, 2], y: 0 },
           data: tasks.map((task, index) => ({
             name: task.selectionKey,
@@ -459,6 +471,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     api: any,
     showProgressLabel: boolean,
     useProgressTrack: boolean,
+    theme: any,
   ): echarts.CustomSeriesRenderItemReturn {
     const index = Number(api.value(0));
     const start = api.coord([api.value(1), index]);
@@ -469,6 +482,15 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     const opacity = Number(seriesStyle?.['opacity'] ?? params?.data?.itemStyle?.opacity ?? 1);
     const barHeight = Math.max(18, Number(this.data?.chartConfig?.barHeight || 24));
     const progressLabelFontSize = this.resolveProgressLabelFontSize();
+    // Bar outline that separates a filled segment from its surroundings —
+    // keep it the surface color so it reads as a gap on every theme. The
+    // previous '#ffffff' literal carved a bright halo around bars on dark
+    // themes. Body bg fallback because the bar sits on the card body.
+    const barStroke = String(theme?.card?.bodyBg || '#ffffff');
+    // Low-progress text needs to be readable against the *unfilled* track,
+    // which is the card body. Use the chart text color so dark themes get
+    // a light label instead of the previous #0f172a (near-black on dark).
+    const lowProgressTextColor = String(theme?.chart?.textColor || '#0f172a');
     const rect = echarts.graphic.clipRectByRect(
       {
         x: start[0],
@@ -511,7 +533,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
           },
           style: {
             fill: baseColor,
-            stroke: '#ffffff',
+            stroke: barStroke,
             lineWidth: 1,
             opacity,
           },
@@ -521,7 +543,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
       const solidBarStyle = {
         ...seriesStyle,
         fill: baseColor,
-        stroke: '#ffffff',
+        stroke: barStroke,
         lineWidth: 1,
         opacity,
       };
@@ -539,7 +561,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         : rect.x + 8;
       const labelWidth = Math.max(20, rect.width - (labelX - rect.x) - 8);
       const textColor = useProgressTrack && progress !== null && progress < 45
-        ? '#0f172a'
+        ? lowProgressTextColor
         : getContrastingTextColor(baseColor);
       children.push({
         type: 'text',
@@ -557,7 +579,7 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
         },
       });
     } else if (showProgressLabel && progress !== null && rect.width > 72) {
-      const textColor = progress >= 45 ? getContrastingTextColor(baseColor) : '#0f172a';
+      const textColor = progress >= 45 ? getContrastingTextColor(baseColor) : lowProgressTextColor;
       children.push({
         type: 'text',
         style: {
@@ -703,15 +725,40 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveHeight(count: number): string {
+    if (this.isInFullscreenFocus()) {
+      return '100%';
+    }
+
     const configuredHeight = this.data?.height ?? this.data?.chartConfig?.height;
     if (typeof configuredHeight === 'number') return `${configuredHeight}px`;
-    if (typeof configuredHeight === 'string' && configuredHeight.trim()) return configuredHeight;
+    if (typeof configuredHeight === 'string' && configuredHeight.trim()) {
+      const normalized = configuredHeight.trim().toLowerCase();
+      // Grid already applies relative widget height. Using the same relative
+      // units inside chart host can cause overflow or shrink behavior.
+      if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+        return '100%';
+      }
+      return configuredHeight;
+    }
     const rowHeight = this.useWrappedTaskLabels() ? 54 : 46;
     const taskBased = Math.max(320, count * rowHeight + 96);
     // Also respect the responsive CSS variable so on large/TV screens
     // the chart fills more vertical space rather than collapsing to task count.
     const cssVarPx = this.readCssVarPx('--dvm-chart-height-lg');
     return `${Math.max(taskBased, cssVarPx)}px`;
+  }
+
+  private isInFullscreenFocus(): boolean {
+    if (typeof document === 'undefined' || !this.chartHost?.nativeElement) {
+      return false;
+    }
+
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+    if (!fullscreenEl) {
+      return false;
+    }
+
+    return fullscreenEl.contains(this.chartHost.nativeElement);
   }
 
   private readCssVarPx(name: string): number {

@@ -916,7 +916,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       animationDuration: donutCfg.animationDuration ?? 500,
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
+        
         formatter: (params: any) => this.formatTooltip(params, total),
       },
       legend: {

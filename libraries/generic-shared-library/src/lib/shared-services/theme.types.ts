@@ -55,6 +55,12 @@ export interface CardTheme {
    * Surfaced to CSS as `--dvm-card-border-radius`. Defaults to 8px in styles.scss.
    */
   borderRadius?: string;
+  /**
+   * Optional CSS length for card body horizontal padding (e.g. "8px", "20px").
+   * Surfaced as `--dvm-card-body-padding`. Drives the "Card padding" density
+   * choice in the Custom Theme tab (compact / comfortable / spacious).
+   */
+  padding?: string;
 }
 
 export interface ChartTheme {
@@ -88,6 +94,45 @@ export interface TableTheme {
   nonCommonBg: string;
   frozenBg: string;
   frozenBorderColor: string;
+  /**
+   * Optional bg for a clicked/selected cell or column-header. Drives
+   * `--dvm-table-selected-bg`. Light themes can omit it — the SCSS fallback
+   * (`#5a7a9a`) preserves today's slate-blue selection look. Dark themes
+   * should set their own so selections don't blast a light-blue tile onto
+   * the dark surface.
+   */
+  selectedBg?: string;
+  /** Text color paired with `selectedBg`. CSS fallback: `#ffffff`. */
+  selectedText?: string;
+  /** Hover bg for a header that is *clickable but not yet selected*; usually
+   *  a translucent variant of `selectedBg`. Drives
+   *  `--dvm-table-selected-hover-bg`. */
+  selectedHoverBg?: string;
+  /** Hover bg for a generic body cell (lighter than `selectedHoverBg`).
+   *  Drives `--dvm-table-cell-hover-bg`. */
+  cellHoverBg?: string;
+  /**
+   * Resize-handle hover background — sits on top of the table header, so
+   * needs to contrast the *header* color, not the page bg. Drives
+   * `--dvm-table-resize-handle-bg`. Light themes default to a faint dark
+   * tint via SCSS fallback; dark themes typically set a faint white.
+   */
+  resizeHandleBg?: string;
+  /** The thin vertical line inside the resize handle (idle state). Drives
+   *  `--dvm-table-resize-handle-line`. */
+  resizeHandleLine?: string;
+  /** The thin vertical line inside the resize handle (hover state) — usually
+   *  the brightest variant. Drives `--dvm-table-resize-handle-line-hover`. */
+  resizeHandleLineHover?: string;
+  /**
+   * Background for a *collapsed* column header / cell / group. Defaults
+   * (light-theme appropriate) live in the SCSS fallback. Drives
+   * `--dvm-table-collapsed-bg`.
+   */
+  collapsedBg?: string;
+  /** Hover bg for collapsed column header/group. Drives
+   *  `--dvm-table-collapsed-hover-bg`. */
+  collapsedHoverBg?: string;
 }
 
 export interface FilterTheme {
@@ -95,6 +140,12 @@ export interface FilterTheme {
   borderColor: string;
   text: string;
   iconColor: string;
+  /** Optional override for dropdown option hover/selected background. */
+  optionHoverBg?: string;
+  /** Optional override for dropdown option hover/selected text color.
+   *  High-contrast themes need this because the bright hover bg leaves
+   *  the default light text unreadable. */
+  optionHoverText?: string;
 }
 
 export interface StatCardTheme {
@@ -143,6 +194,13 @@ export interface ButtonTheme {
   secondaryBg: string;
   secondaryText: string;
   disabledBg: string;
+  /**
+   * Optional CSS length for primary/filter button corner radius. Surfaced as
+   * `--dvm-btn-border-radius` AND `--dvm-filter-radius` so the chosen shape
+   * (Square / Rounded / Pill) applies to action buttons + filter buttons in
+   * lockstep.
+   */
+  borderRadius?: string;
 }
 
 export interface ScrollbarTheme {
@@ -161,6 +219,23 @@ export interface Theme {
    * app default by omitting it.
    */
   fontFamily?: string;
+  /**
+   * Optional CSS length controlling the gap between dashboard widgets.
+   * Surfaced as `--dvm-widget-gap`; consumed by `DashboardComponent.gridStyle`
+   * as a fallback over the JSON-configured gap so the Custom Theme tab's
+   * "Widget spacing" choice (Compact / Comfortable / Spacious) overrides
+   * the dashboard's own default.
+   */
+  widgetGap?: string;
+  /**
+   * Optional translucent scrim used by per-card loading overlays
+   * (`.loading-overlay`, `.table-spinner-overlay`). Drives `--dvm-overlay-bg`.
+   * If omitted, the SCSS fallback `rgba(255, 255, 255, 0.8)` preserves the
+   * existing light-theme look. Dark themes should set this to a dark
+   * translucent value so the loader doesn't flash a white wash on top of
+   * the card before the data arrives.
+   */
+  overlayBg?: string;
   layout: LayoutTheme;
   card: CardTheme;
   chart: ChartTheme;
@@ -224,4 +299,17 @@ export interface CustomPreset {
   baseTemplate: string;
   /** The user's overrides — same shape `ThemeService.customOverrides` uses. */
   overrides: DeepPartial<Theme>;
+  /**
+   * Optional custom-layout id (from `LayoutService` manifest) to apply
+   * alongside the theme overrides when this preset is selected. Three-state
+   * field with deliberately distinct semantics:
+   *   - `string`     — apply that layout
+   *   - `null`       — explicitly clear the active layout
+   *   - `undefined`  — preset is layout-agnostic; whatever layout is already
+   *                    applied stays put. This is the default for presets
+   *                    saved before the field existed (backwards compat) and
+   *                    for users who pick "No layout pairing" in the Custom
+   *                    tab dropdown.
+   */
+  layoutId?: string | null;
 }

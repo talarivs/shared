@@ -468,7 +468,7 @@ export class ConfigService {
     return request$;
   }
 
-  getDropdownOptions(url: string, payload: any): Observable<any> {
+  getDropdownOptions(url: string, payload: any, method: string = 'post'): Observable<any> {
     const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
     if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
@@ -477,12 +477,17 @@ export class ConfigService {
       const path = url.startsWith('/') ? url : `/${url}`;
       url = `${baseUrl}${path}`;
     }
-    const dedupKey = `DROPDOWN|${url}|${JSON.stringify(payload)}`;
+    const normalizedMethod = (method || 'post').toLowerCase();
+    const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}`;
     if (this.inProgressRequests.has(dedupKey)) {
       return this.inProgressRequests.get(dedupKey)!;
     }
 
-    const req$ = this.http.post<any>(url, payload).pipe(
+    const req$ = (
+      normalizedMethod === 'get'
+        ? this.http.get<any>(url)
+        : this.http.post<any>(url, payload)
+    ).pipe(
       map((res) => this.unwrapResponse(res)),
       shareReplay({ bufferSize: 1, refCount: true }),
       finalize(() => this.inProgressRequests.delete(dedupKey)),

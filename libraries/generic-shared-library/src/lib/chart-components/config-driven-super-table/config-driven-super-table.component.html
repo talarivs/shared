@@ -80,101 +80,105 @@
         <tbody>
           <tr *ngFor="let row of flatRows; let rowIndex = index; trackBy: trackByRow"
             [ngClass]="getRowClass(row, rowIndex)">
-            <td *ngFor="let column of visibleColumns; let columnIndex = index; trackBy: trackByColumn"
-              [ngStyle]="getBodyCellStyle(row, rowIndex, column, columnIndex)"
-              [ngClass]="getCellClass(row, rowIndex, column, columnIndex)"
-              [attr.title]="getTooltipText(row.source, column) || null" (click)="handleCellClick(row, column)">
-              <div class="cell-content"
-                [style.padding-left]="showToggleInColumn(column, columnIndex) ? getIndentPadding(row.depth) : ''">
-                <button *ngIf="showToggleInColumn(column, columnIndex) && row.hasChildren" class="toggle-btn"
-                  type="button" (click)="toggleRow(row, $event)">
-                  {{ row.expanded ? '-' : '+' }}
-                </button>
+            <ng-container *ngFor="let column of visibleColumns; let columnIndex = index; trackBy: trackByColumn">
+              <td *ngIf="shouldRenderBodyCell(rowIndex, columnIndex)"
+                [attr.rowspan]="getBodyCellRowSpan(rowIndex, columnIndex)"
+                [attr.colspan]="getBodyCellColSpan(rowIndex, columnIndex)"
+                [ngStyle]="getBodyCellStyle(row, rowIndex, column, columnIndex)"
+                [ngClass]="getCellClass(row, rowIndex, column, columnIndex)"
+                [attr.title]="getTooltipText(row.source, column) || null" (click)="handleCellClick(row, column)">
+                <div class="cell-content"
+                  [style.padding-left]="showToggleInColumn(column, columnIndex) ? getIndentPadding(row.depth) : ''">
+                  <button *ngIf="showToggleInColumn(column, columnIndex) && row.hasChildren" class="toggle-btn"
+                    type="button" (click)="toggleRow(row, $event)">
+                    {{ row.expanded ? '-' : '+' }}
+                  </button>
 
-                <ng-container [ngSwitch]="resolveCellType(row.source, column)">
-                  <div *ngSwitchCase="'serial'" class="serial-cell" (click)="$event.stopPropagation()">
-                    <input class="serial-checkbox" type="checkbox" [checked]="isRowSelected(row, column)"
-                      (click)="$event.stopPropagation()" (change)="onSerialSelectionChange(row, column, $event)" />
-                    <span class="serial-index">{{ getRowSerial(rowIndex) }}</span>
-                  </div>
+                  <ng-container [ngSwitch]="resolveCellType(row.source, column)">
+                    <div *ngSwitchCase="'serial'" class="serial-cell" (click)="$event.stopPropagation()">
+                      <input class="serial-checkbox" type="checkbox" [checked]="isRowSelected(row, column)"
+                        (click)="$event.stopPropagation()" (change)="onSerialSelectionChange(row, column, $event)" />
+                      <span class="serial-index">{{ getRowSerial(rowIndex) }}</span>
+                    </div>
 
-                  <textarea *ngSwitchCase="'textarea'" class="cell-input cell-textarea"
-                    [value]="getCellValue(row.source, column) ?? ''" [placeholder]="getPlaceholder(row.source, column)"
-                    [disabled]="!isCellEditable(row.source, column)" (click)="$event.stopPropagation()"
-                    (input)="onTextInput(row, column, $event)"></textarea>
+                    <textarea *ngSwitchCase="'textarea'" class="cell-input cell-textarea"
+                      [value]="getCellValue(row.source, column) ?? ''" [placeholder]="getPlaceholder(row.source, column)"
+                      [disabled]="!isCellEditable(row.source, column)" (click)="$event.stopPropagation()"
+                      (input)="onTextInput(row, column, $event)"></textarea>
 
-                  <select *ngSwitchCase="'select'" class="cell-input" [value]="getCellValue(row.source, column)"
-                    [disabled]="!isCellEditable(row.source, column)" (click)="$event.stopPropagation()"
-                    (change)="onSelectChange(row, column, $event)">
-                    <option *ngFor="let option of resolveOptions(row.source, column)" [value]="option.value">
-                      {{ option.label }}
-                    </option>
-                  </select>
+                    <select *ngSwitchCase="'select'" class="cell-input" [value]="getCellValue(row.source, column)"
+                      [disabled]="!isCellEditable(row.source, column)" (click)="$event.stopPropagation()"
+                      (change)="onSelectChange(row, column, $event)">
+                      <option *ngFor="let option of resolveOptions(row.source, column)" [value]="option.value">
+                        {{ option.label }}
+                      </option>
+                    </select>
 
-                  <label *ngSwitchCase="'checkbox'" class="checkbox-editor" (click)="$event.stopPropagation()">
-                    <input type="checkbox" [checked]="!!getCellValue(row.source, column)"
-                      [disabled]="!isCellEditable(row.source, column)"
-                      (change)="onCheckboxChange(row, column, $event)" />
-                    <span>{{ getDisplayValue(row.source, column) }}</span>
-                  </label>
+                    <label *ngSwitchCase="'checkbox'" class="checkbox-editor" (click)="$event.stopPropagation()">
+                      <input type="checkbox" [checked]="!!getCellValue(row.source, column)"
+                        [disabled]="!isCellEditable(row.source, column)"
+                        (change)="onCheckboxChange(row, column, $event)" />
+                      <span>{{ getDisplayValue(row.source, column) }}</span>
+                    </label>
 
-                  <div *ngSwitchCase="'action'" class="action-group" (click)="$event.stopPropagation()">
-                    <button *ngFor="let action of getCellActions(row.source, column)" type="button" class="action-btn"
-                      [ngClass]="action.className" [disabled]="isActionDisabled(action, row.source)"
-                      [hidden]="!isActionVisible(action, row.source)"
-                      (click)="onCellAction(action, row, column, $event)">
-                      {{ action.label }}
-                    </button>
-                  </div>
+                    <div *ngSwitchCase="'action'" class="action-group" (click)="$event.stopPropagation()">
+                      <button *ngFor="let action of getCellActions(row.source, column)" type="button" class="action-btn"
+                        [ngClass]="action.className" [disabled]="isActionDisabled(action, row.source)"
+                        [hidden]="!isActionVisible(action, row.source)"
+                        (click)="onCellAction(action, row, column, $event)">
+                        {{ action.label }}
+                      </button>
+                    </div>
 
-                  <a *ngSwitchCase="'link'" href="#" class="cell-link" (click)="onCellNavigate(row, column, $event)">
-                    {{ getDisplayValue(row.source, column) }}
-                  </a>
-
-                  <div *ngSwitchCase="'image'" class="cell-image-wrap" (click)="$event.stopPropagation()">
-                    <img *ngIf="resolveImageSource(getCellValue(row.source, column)) as imageSrc; else noImage"
-                      class="cell-image" [src]="imageSrc" [alt]="column.label || column.key" loading="lazy" />
-                    <ng-template #noImage>
-                      <span class="cell-value">—</span>
-                    </ng-template>
-                  </div>
-
-                  <div *ngSwitchCase="'chart'" class="chart-cell" (click)="$event.stopPropagation()">
-                    <ng-container *ngIf="resolveChartConfig(row.source, column) as chart">
-                      <ng-container *ngIf="isInlineMiniChart(chart); else dynamicCellChart">
-                        <div *ngIf="getChartType(chart) === 'progress'" class="mini-progress">
-                          <span class="mini-progress-fill" [style.width.%]="getProgressPercent(chart)"
-                            [style.background]="getProgressColor(chart)"></span>
-                        </div>
-                      </ng-container>
-
-                      <ng-template #dynamicCellChart>
-                        <div class="dynamic-widget-host">
-                          <app-super-dynamic-chart-host
-                            [target]="getCellDynamicChartTarget(row, column, chart)"></app-super-dynamic-chart-host>
-                        </div>
-                      </ng-template>
-                    </ng-container>
-                  </div>
-
-                  <ng-container *ngSwitchDefault>
-                    <input *ngIf="isCellEditable(row.source, column)" class="cell-input"
-                      [type]="getInputType(row.source, column)" [value]="getCellValue(row.source, column) ?? ''"
-                      [placeholder]="getPlaceholder(row.source, column)" (click)="$event.stopPropagation()"
-                      (input)="onTextInput(row, column, $event)" />
-
-                    <span *ngIf="!isCellEditable(row.source, column)" class="cell-value">
+                    <a *ngSwitchCase="'link'" href="#" class="cell-link" (click)="onCellNavigate(row, column, $event)">
                       {{ getDisplayValue(row.source, column) }}
-                    </span>
-                  </ng-container>
-                </ng-container>
+                    </a>
 
-                <button *ngIf="hasPopup(row.source, column)" class="popup-trigger" type="button"
-                  (click)="togglePopup(row, column, $event)">
-                  i
-                </button>
-              </div>
-            </td>
+                    <div *ngSwitchCase="'image'" class="cell-image-wrap" (click)="$event.stopPropagation()">
+                      <img *ngIf="resolveImageSource(getCellValue(row.source, column)) as imageSrc; else noImage"
+                        class="cell-image" [src]="imageSrc" [alt]="column.label || column.key" loading="lazy" />
+                      <ng-template #noImage>
+                        <span class="cell-value">—</span>
+                      </ng-template>
+                    </div>
+
+                    <div *ngSwitchCase="'chart'" class="chart-cell" (click)="$event.stopPropagation()">
+                      <ng-container *ngIf="resolveChartConfig(row.source, column) as chart">
+                        <ng-container *ngIf="isInlineMiniChart(chart); else dynamicCellChart">
+                          <div *ngIf="getChartType(chart) === 'progress'" class="mini-progress">
+                            <span class="mini-progress-fill" [style.width.%]="getProgressPercent(chart)"
+                              [style.background]="getProgressColor(chart)"></span>
+                          </div>
+                        </ng-container>
+
+                        <ng-template #dynamicCellChart>
+                          <div class="dynamic-widget-host">
+                            <app-super-dynamic-chart-host
+                              [target]="getCellDynamicChartTarget(row, column, chart)"></app-super-dynamic-chart-host>
+                          </div>
+                        </ng-template>
+                      </ng-container>
+                    </div>
+
+                    <ng-container *ngSwitchDefault>
+                      <input *ngIf="isCellEditable(row.source, column)" class="cell-input"
+                        [type]="getInputType(row.source, column)" [value]="getCellValue(row.source, column) ?? ''"
+                        [placeholder]="getPlaceholder(row.source, column)" (click)="$event.stopPropagation()"
+                        (input)="onTextInput(row, column, $event)" />
+
+                      <span *ngIf="!isCellEditable(row.source, column)" class="cell-value">
+                        {{ getDisplayValue(row.source, column) }}
+                      </span>
+                    </ng-container>
+                  </ng-container>
+
+                  <button *ngIf="hasPopup(row.source, column)" class="popup-trigger" type="button"
+                    (click)="togglePopup(row, column, $event)">
+                    i
+                  </button>
+                </div>
+              </td>
+            </ng-container>
           </tr>
         </tbody>
       </table>

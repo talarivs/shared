@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import * as echarts from 'echarts';
+import { LayoutService } from './layout.service';
 import {
   Theme,
   DeepPartial,
@@ -188,8 +189,26 @@ export class ThemeService {
    */
   activePresetId: string | null = null;
 
+  /**
+   * In-memory custom preset that has been previewed but not yet committed to
+   * localStorage. Set by the Theme Selector's "Apply & Preview" path so the
+   * preset isn't persisted until the user clicks the toolbar Save Theme
+   * button. `commitPendingPreview()` writes it to the saved presets list and
+   * clears this field; discard/reset paths also clear it.
+   */
+  pendingCustomPreset: CustomPreset | null = null;
+
   /** localStorage key used to persist the user's light/dark preference. */
   private static readonly STORAGE_KEY = 'dvm.theme';
+
+  /**
+   * LayoutService is injected via the field-init form (not the ctor) so the
+   * existing `constructor(private http)` signature stays untouched — adding
+   * a second positional dep here would have rippled through every test
+   * harness that news-up ThemeService manually. Coupling direction is fine:
+   * LayoutService doesn't import ThemeService, so no cycle.
+   */
+  private layoutService = inject(LayoutService);
 
   constructor(private http: HttpClient) {}
 
@@ -432,8 +451,8 @@ export class ThemeService {
 
   // ── Custom Presets (multiple named user-created templates) ──────
 
-  /** Read the saved list of custom presets (Custom 1, Custom 2 …). */
-  getCustomPresets(): CustomPreset[] {
+  /** Raw read of persisted presets — used by mutators (upsert/delete). */
+  private readSavedPresetsFromStorage(): CustomPreset[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_PRESETS);
       return raw ? (JSON.parse(raw) as CustomPreset[]) : [];
@@ -442,9 +461,21 @@ export class ThemeService {
     }
   }
 
+  /**
+   * Read the user's custom presets (Custom 1, Custom 2 …) from localStorage.
+   * Returns ONLY committed presets — the in-memory `pendingCustomPreset`
+   * (staged via Apply & Preview) is intentionally excluded so the dialog's
+   * Custom Templates list does not show an entry for unsaved work. The
+   * pending preset becomes a real card only after the toolbar Save Theme
+   * triggers `commitPendingPreview()`.
+   */
+  getCustomPresets(): CustomPreset[] {
+    return this.readSavedPresetsFromStorage();
+  }
+
   /** Add a new preset or update an existing one (matched by id). */
   upsertCustomPreset(preset: CustomPreset): void {
-    const presets = this.getCustomPresets();
+    const presets = this.readSavedPresetsFromStorage();
     const idx = presets.findIndex((p) => p.id === preset.id);
     if (idx >= 0) {
       presets[idx] = preset;
@@ -460,12 +491,13 @@ export class ThemeService {
 
   /** Remove a custom preset by id. */
   deleteCustomPreset(id: string): void {
-    const presets = this.getCustomPresets().filter((p) => p.id !== id);
+    const presets = this.readSavedPresetsFromStorage().filter((p) => p.id !== id);
     try {
       localStorage.setItem(STORAGE_KEY_CUSTOM_PRESETS, JSON.stringify(presets));
     } catch {
       /* ignore */
     }
+    if (this.pendingCustomPreset?.id === id) this.pendingCustomPreset = null;
     if (this.activePresetId === id) {
       this.activePresetId = null;
       try {
@@ -479,12 +511,22 @@ export class ThemeService {
   /**
    * Apply a saved custom preset live: load its base template and layer the
    * preset's overrides on top, then flag a pending preview so the toolbar
-   * Save button shows.
+   * Save button shows. If the preset bundles a `layoutId`, the layout is
+   * applied (or cleared) alongside the theme — this is what lets a custom
+   * template carry both a color/typography palette AND a row pattern.
+   *
+   * `layoutId === undefined` means the preset is layout-agnostic: don't
+   * touch the active layout. Distinguishing undefined from null is what
+   * makes legacy presets (saved before this field existed) keep whatever
+   * layout the user already had on screen.
    */
   applyCustomPresetPreview(preset: CustomPreset): void {
     this.customOverrides = preset.overrides;
     this.activePresetId = preset.id;
     this.init(preset.baseTemplate); // applyGlobalTheme runs inside init
+    if (preset.layoutId !== undefined) {
+      this.layoutService.applyLayoutPreview(preset.layoutId);
+    }
     this.pendingPreviewSubject.next(true);
   }
 
@@ -500,9 +542,15 @@ export class ThemeService {
   /**
    * Persist the currently-applied template + customOverrides to localStorage
    * and clear the pending-preview flag. Called from the toolbar Save button.
+   * Also flushes any in-memory `pendingCustomPreset` to the saved presets list
+   * so the user's Apply & Preview work is only persisted at this point.
    */
   commitPendingPreview(): void {
     try {
+      if (this.pendingCustomPreset) {
+        this.upsertCustomPreset(this.pendingCustomPreset);
+        this.pendingCustomPreset = null;
+      }
       localStorage.setItem(STORAGE_KEY_ACTIVE_THEME, this.currentThemeName);
       if (this.customOverrides) {
         localStorage.setItem(
@@ -528,6 +576,7 @@ export class ThemeService {
    */
   discardPendingPreview(): void {
     if (!this.pendingPreviewSubject.value) return;
+    this.pendingCustomPreset = null;
     this.customOverrides = this.getSavedCustomOverrides();
     this.activePresetId = this.getSavedActivePresetId();
     const savedName = this.getSavedThemeName() || 'default';
@@ -549,6 +598,7 @@ export class ThemeService {
   clearCustomOverrides(): void {
     this.customOverrides = null;
     this.activePresetId = null;
+    this.pendingCustomPreset = null;
     try {
       localStorage.removeItem(STORAGE_KEY_CUSTOM_OVERRIDES);
       localStorage.removeItem(STORAGE_KEY_ACTIVE_PRESET_ID);
@@ -563,6 +613,7 @@ export class ThemeService {
    * Useful when the user closes the selector without hitting Save.
    */
   cancelPreview(fallbackName = 'default'): void {
+    this.pendingCustomPreset = null;
     const savedCustom = this.getSavedCustomOverrides();
     this.customOverrides = savedCustom;
     this.activePresetId = this.getSavedActivePresetId();
@@ -584,6 +635,7 @@ export class ThemeService {
     }
     this.customOverrides = null;
     this.activePresetId = null;
+    this.pendingCustomPreset = null;
     const defaultName = this.manifestCache?.defaultTheme || 'default';
     this.init(defaultName);
   }
@@ -695,6 +747,20 @@ export class ThemeService {
     // Typography — optional global font family (Custom Theme tab)
     if (theme.fontFamily) set('--dvm-font-family', theme.fontFamily);
 
+    // Optional widget gap — consumed by DashboardComponent.gridStyle as
+    // `gap: var(--dvm-widget-gap, <jsonGap>px)` so this wins when set.
+    if (theme.widgetGap) set('--dvm-widget-gap', theme.widgetGap);
+
+    // Optional loading-overlay scrim (per-card spinners). Conditional emit so
+    // light themes that don't opt in fall through to the SCSS rgba(255,...,0.8)
+    // fallback — preserves today's look. Explicit removeProperty on switch
+    // back so a previous dark theme's value doesn't linger.
+    if (theme.overlayBg) {
+      set('--dvm-overlay-bg', theme.overlayBg);
+    } else {
+      target.style.removeProperty('--dvm-overlay-bg');
+    }
+
     // Layout — Sidebar
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);
     set('--dvm-sidebar-text', theme.layout.sidebar.text);
@@ -727,6 +793,8 @@ export class ThemeService {
     // Optional card corner radius (Custom Theme tab). Falls back to the
     // default 8px in styles.scss if unset.
     if (theme.card.borderRadius) set('--dvm-card-border-radius', theme.card.borderRadius);
+    // Optional card body horizontal padding ("Card padding" density choice).
+    if (theme.card.padding) set('--dvm-card-body-padding', theme.card.padding);
 
     // Table
     set('--dvm-table-header-bg', theme.table.headerBg);
@@ -739,12 +807,49 @@ export class ThemeService {
     set('--dvm-table-non-common-bg', theme.table.nonCommonBg);
     set('--dvm-table-frozen-bg', theme.table.frozenBg);
     set('--dvm-table-frozen-border-color', theme.table.frozenBorderColor);
+    // Optional cell/header selection + hover + resize-handle + collapsed-col
+    // tokens — emit-or-clear so a previous theme's values don't linger after
+    // a switch. Light themes that don't opt in fall through to the SCSS
+    // fallbacks (the original hardcoded slate-blue / white-line look).
+    const optionalTableTokens: Array<[keyof TableTheme, string]> = [
+      ['selectedBg', '--dvm-table-selected-bg'],
+      ['selectedText', '--dvm-table-selected-text'],
+      ['selectedHoverBg', '--dvm-table-selected-hover-bg'],
+      ['cellHoverBg', '--dvm-table-cell-hover-bg'],
+      ['resizeHandleBg', '--dvm-table-resize-handle-bg'],
+      ['resizeHandleLine', '--dvm-table-resize-handle-line'],
+      ['resizeHandleLineHover', '--dvm-table-resize-handle-line-hover'],
+      ['collapsedBg', '--dvm-table-collapsed-bg'],
+      ['collapsedHoverBg', '--dvm-table-collapsed-hover-bg'],
+    ];
+    for (const [key, cssVar] of optionalTableTokens) {
+      const value = theme.table[key];
+      if (typeof value === 'string' && value) {
+        set(cssVar, value);
+      } else {
+        target.style.removeProperty(cssVar);
+      }
+    }
 
     // Filter
     set('--dvm-filter-bg', theme.filter.bg);
     set('--dvm-filter-border-color', theme.filter.borderColor);
     set('--dvm-filter-text', theme.filter.text);
     set('--dvm-filter-icon-color', theme.filter.iconColor);
+    // Optional dropdown-option hover/selected overrides — only emit when
+    // the theme provides them, so non-opting themes keep Material defaults.
+    // Explicitly remove on theme switch so a previous theme's value doesn't
+    // linger after switching back to a non-opting one.
+    if (theme.filter.optionHoverBg) {
+      set('--dvm-filter-option-hover-bg', theme.filter.optionHoverBg);
+    } else {
+      target.style.removeProperty('--dvm-filter-option-hover-bg');
+    }
+    if (theme.filter.optionHoverText) {
+      set('--dvm-filter-option-hover-text', theme.filter.optionHoverText);
+    } else {
+      target.style.removeProperty('--dvm-filter-option-hover-text');
+    }
 
     // Stat Card
     set('--dvm-stat-card-bg', theme.statCard.bg);
@@ -788,6 +893,13 @@ export class ThemeService {
     set('--dvm-btn-secondary-bg', theme.button.secondaryBg);
     set('--dvm-btn-secondary-text', theme.button.secondaryText);
     set('--dvm-btn-disabled-bg', theme.button.disabledBg);
+    // Optional button corner radius — drives both the action-button radius
+    // (--dvm-btn-border-radius) and the filter-button radius
+    // (--dvm-filter-radius) so the chosen shape is consistent.
+    if (theme.button.borderRadius) {
+      set('--dvm-btn-border-radius', theme.button.borderRadius);
+      set('--dvm-filter-radius', theme.button.borderRadius);
+    }
 
     // Scrollbar
     set('--dvm-scrollbar-track-bg', theme.scrollbar.trackBg);

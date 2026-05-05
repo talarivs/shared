@@ -1,9 +1,10 @@
 .table-wrapper {
-  height: auto;
+  height: 100%;
   width: 100%;
-  margin-bottom: 5rem;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .tableheader {
@@ -40,7 +41,11 @@
   height: 100%;
   width: 100%;
   margin: auto;
-  background: var(--dvm-table-row-bg, rgba(255, 255, 255, 0.6));
+  // Dark themes opt into a dark scrim via --dvm-overlay-bg; light themes
+  // fall through to the original semi-transparent white. The previous
+  // fallback (--dvm-table-row-bg) was opaque, hiding rendered content
+  // beneath the spinner — overlay-bg is the right semantic.
+  background: var(--dvm-overlay-bg, rgba(255, 255, 255, 0.6));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -148,7 +153,10 @@
 
   &:hover,
   &:active {
-    background: rgba(255, 255, 255, 0.4);
+    // Sits over the dark default header — fallback keeps the legacy white
+    // tint for themes that don't opt in. Light themes whose header is light
+    // override via --dvm-table-resize-handle-bg so the hover is visible.
+    background: var(--dvm-table-resize-handle-bg, rgba(255, 255, 255, 0.4));
   }
 
   // Visible line indicator
@@ -161,11 +169,11 @@
     bottom: 20%;
     width: 2px;
     border-radius: 1px;
-    background: rgba(255, 255, 255, 0.35);
+    background: var(--dvm-table-resize-handle-line, rgba(255, 255, 255, 0.35));
   }
 
   &:hover::after {
-    background: rgba(255, 255, 255, 0.85);
+    background: var(--dvm-table-resize-handle-line-hover, rgba(255, 255, 255, 0.85));
   }
 }
 
@@ -252,14 +260,14 @@
   transition: background-color 0.15s ease;
 
   &:hover {
-    background-color: rgba(90, 122, 154, 0.3);
+    background-color: var(--dvm-table-selected-hover-bg, rgba(90, 122, 154, 0.3));
   }
 }
 
 // Selected header styling
 .selected-header {
-  background-color: #5a7a9a !important;
-  color: white !important;
+  background-color: var(--dvm-table-selected-bg, #5a7a9a) !important;
+  color: var(--dvm-table-selected-text, #ffffff) !important;
 }
 
 // Alternating row colors
@@ -273,14 +281,14 @@
 
 // Cell selection styling
 .selected-cell {
-  background-color: #5a7a9a !important;
-  color: white !important;
+  background-color: var(--dvm-table-selected-bg, #5a7a9a) !important;
+  color: var(--dvm-table-selected-text, #ffffff) !important;
   cursor: pointer;
 }
 
 // Column highlighting when header is selected
 .highlighted-column {
-  background-color: rgba(90, 122, 154, 0.25) !important;
+  background-color: var(--dvm-table-selected-hover-bg, rgba(90, 122, 154, 0.25)) !important;
 }
 
 // Make cells clickable
@@ -289,7 +297,7 @@
   transition: background-color 0.15s ease;
 
   &:hover {
-    background-color: rgba(90, 122, 154, 0.15);
+    background-color: var(--dvm-table-cell-hover-bg, rgba(90, 122, 154, 0.15));
   }
 }
 
@@ -305,7 +313,7 @@
     border-bottom: 1px solid var(--dvm-table-border-color, #e0e0e0);
 
     &:hover {
-      background-color: rgba(0, 0, 0, 0.04);
+      background-color: var(--dvm-table-hover-bg, rgba(0, 0, 0, 0.04));
     }
   }
 }
@@ -341,10 +349,10 @@
   cursor: pointer !important;
   padding: 2px 0 !important;
   overflow: hidden;
-  background: #1a1a1a !important;
+  background: var(--dvm-table-collapsed-bg, #1a1a1a) !important;
 
   &:hover {
-    background: #333 !important;
+    background: var(--dvm-table-collapsed-hover-bg, #333) !important;
   }
 }
 
@@ -364,8 +372,11 @@
 }
 
 .collapsed-col-cell {
-  background: #fafafa !important;
-  border-right: 1px dashed #ddd;
+  // Light themes keep the original near-white tint via the fallback; dark
+  // themes redirect to a near-black via --dvm-table-collapsed-bg so the
+  // collapsed strip doesn't punch a white gap into the dark grid.
+  background: var(--dvm-table-collapsed-bg, #fafafa) !important;
+  border-right: 1px dashed var(--dvm-table-border-color, #ddd);
 }
 
 .collapse-group-toggle {
@@ -390,7 +401,7 @@
 
 .collapsed-group {
   cursor: pointer !important;
-  background: #1a1a1a !important;
+  background: var(--dvm-table-collapsed-bg, #1a1a1a) !important;
 
   .group-label-text {
     font-size: 10px;
@@ -401,7 +412,7 @@
   }
 
   &:hover {
-    background: #333 !important;
+    background: var(--dvm-table-collapsed-hover-bg, #333) !important;
   }
 }
 
@@ -436,11 +447,11 @@
 
 // Selection / highlight overrides frozen background
 ::ng-deep .mat-mdc-cell.frozen-col.selected-cell {
-  background-color: #5a7a9a !important;
+  background-color: var(--dvm-table-selected-bg, #5a7a9a) !important;
 }
 
 ::ng-deep .mat-mdc-cell.frozen-col.highlighted-column {
-  background-color: rgba(90, 122, 154, 0.25) !important;
+  background-color: var(--dvm-table-selected-hover-bg, rgba(90, 122, 154, 0.25)) !important;
 }
 
 // Frozen header cells (intersection of frozen row + frozen column) — highest z-index

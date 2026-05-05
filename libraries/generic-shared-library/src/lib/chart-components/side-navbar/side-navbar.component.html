@@ -1,5 +1,5 @@
 
-<div class="nav-bar" style="--top-toolbar-height: calc((40px * var(--dvm-font-scale, 1)) + 16px); height: var(--dvh, 100vh); overflow: hidden;">
+<div class="nav-bar" style="--top-toolbar-height: calc((40px * var(--dvm-font-scale, 1)) + 16px); height: var(--dvh, 100vh); min-height: var(--dvh, 100vh); overflow: hidden;">
 
   <!-- TOP TOOLBAR -->
       <mat-toolbar
@@ -45,6 +45,50 @@
            class="secondary-logo">
       <div style="font-weight: 500; color: var(--dvm-toolbar-text, inherit);">Welcome {{ username }}</div>
 
+      <!-- Slideshow toolbar controls — visible only while a slideshow is
+           running (started from the Theme Options dialog's Slideshow tab).
+           Closes the dialog on Play, so users see and steer the cycling
+           themes from the dashboard chrome itself. -->
+      <div *ngIf="slideshowActive" class="slideshow-toolbar"
+           [matTooltip]="slideshowCurrentName"
+           matTooltipPosition="below">
+        <button mat-icon-button class="slideshow-btn"
+                (click)="slideshowPrev()"
+                aria-label="Previous theme">
+          <mat-icon>skip_previous</mat-icon>
+        </button>
+        <button mat-icon-button class="slideshow-btn is-play"
+                (click)="toggleSlideshowPlayback()"
+                [attr.aria-label]="slideshowPlaying ? 'Pause slideshow' : 'Play slideshow'">
+          <mat-icon>{{ slideshowPlaying ? 'pause' : 'play_arrow' }}</mat-icon>
+        </button>
+        <button mat-icon-button class="slideshow-btn"
+                (click)="slideshowNext()"
+                aria-label="Next theme">
+          <mat-icon>skip_next</mat-icon>
+        </button>
+        <span class="slideshow-counter" *ngIf="slideshowTotal">
+          {{ slideshowIndex + 1 }} / {{ slideshowTotal }}
+        </span>
+        <button mat-stroked-button class="slideshow-action is-apply"
+                (click)="slideshowApply()"
+                aria-label="Apply current theme">
+          Apply
+        </button>
+        <button mat-stroked-button class="slideshow-action is-save"
+                (click)="slideshowSave()"
+                aria-label="Save current theme">
+          Save
+        </button>
+        <button mat-icon-button class="slideshow-btn is-stop"
+                (click)="slideshowStop()"
+                matTooltip="Stop slideshow"
+                matTooltipPosition="below"
+                aria-label="Stop slideshow">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
       <button mat-icon-button (click)="openThemeSelector()"
               matTooltip="Theme Options" matTooltipPosition="below"
               matTooltipClass="dvm-theme-tooltip"
@@ -83,6 +127,24 @@
     </div>
   </mat-toolbar>
 
+  <!-- Slideshow progress bar — fills 0%→100% over each slide cycle and
+       resets on every advance. Fixed-positioned directly under the top
+       toolbar so it doesn't push content down (and so it stays visible
+       while the user scrolls the dashboard). Hidden when no slideshow
+       is running. -->
+  <div *ngIf="slideshowActive"
+       class="slideshow-progress-bar"
+       [style.top]="'var(--top-toolbar-height)'"
+       role="progressbar"
+       [attr.aria-valuenow]="(slideshowProgress * 100) | number:'1.0-0'"
+       aria-valuemin="0"
+       aria-valuemax="100"
+       aria-label="Slideshow progress">
+    <div class="slideshow-progress-fill"
+         [style.width.%]="slideshowProgress * 100"
+         [class.paused]="!slideshowPlaying"></div>
+  </div>
+
   <!-- MAIN LAYOUT -->
   <mat-sidenav-container class="flex-1 h-full" [autosize]="true">
 
@@ -91,6 +153,7 @@
                       [mode]="isMobileLayout ? 'over' : 'side'"
                       [opened]="isMobileLayout ? isMobileDrawerOpen : true"
                       class="sidenav transition-all duration-300 ease-in-out"
+                      [class.is-resizing]="isResizingSidebar"
                       [style.overflow]="'hidden'"
                       style="top: var(--top-toolbar-height);
                         height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));
@@ -98,7 +161,8 @@
                         z-index: 1000;
                         background-color: var(--dvm-sidebar-bg, #97c6f9);
                         color: var(--dvm-sidebar-text, #000);"
-                      [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : 'clamp(220px, 16vw, 320px)')">
+                      [style.width]="isMobileLayout ? '84vw' : (isCollapsed ? '72px' : sidebarExpandedWidth + 'px')"
+                      [style.transition]="isResizingSidebar ? 'none' : null">
 
       <div class="flex items-center justify-between px-3" style="padding-top: 24px; padding-bottom: 8px;">
         <button mat-icon-button (click)="toggleSidebar()"
@@ -255,6 +319,17 @@
         </div>
       </div>
 
+      <!-- Resize handle — drag to set sidebar width. Hidden on mobile and
+           when collapsed. Persists to localStorage on release. -->
+      <div *ngIf="!isMobileLayout && !isCollapsed"
+           class="sidebar-resize-handle"
+           [class.dragging]="isResizingSidebar"
+           role="separator"
+           aria-label="Resize sidebar"
+           aria-orientation="vertical"
+           (pointerdown)="startSidebarResize($event)">
+      </div>
+
     </mat-sidenav>
 
     <!-- CONTENT -->
@@ -262,7 +337,10 @@
       class="bg-gray-100 transition-all duration-300 ease-in-out overflow-auto"
       style="margin-top: var(--top-toolbar-height); height: calc(var(--dvh, 100vh) - var(--top-toolbar-height));">
 
-      <div [style.margin]="isChatRoute ? '0' : '1.5rem'" style="height:100%;">
+      <div
+        [style.margin]="isChatRoute ? '0' : '1.5rem'"
+        [style.height]="isChatRoute ? '100%' : null"
+        [style.min-height]="isChatRoute ? '0' : null">
         <router-outlet></router-outlet>
       </div>
     </mat-sidenav-content>

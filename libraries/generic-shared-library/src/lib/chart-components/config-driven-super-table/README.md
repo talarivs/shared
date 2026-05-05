@@ -375,6 +375,101 @@ Use `columnGroups` to create multi-row headers. Columns not listed in a group st
 }
 ```
 
+## Cell Merging
+
+Use `mergeCells` to merge body cells like Excel. The table applies native `rowspan` and `colspan`, hides the covered cells, and keeps normal cell rendering for the top-left cell of the merged area.
+
+Manual horizontal merge:
+
+```json
+{
+  "mergeCells": {
+    "enabled": true,
+    "ranges": [
+      {
+        "rowIndex": 0,
+        "columnKey": "account",
+        "colSpan": 3,
+        "className": "merge-demo-cell"
+      }
+    ]
+  }
+}
+```
+
+Manual merge by row data is safer when sorting, filtering, grouping, or drill-down can change row order:
+
+```json
+{
+  "mergeCells": {
+    "enabled": true,
+    "ranges": [
+      {
+        "rowKey": "id",
+        "rowValue": "root-na",
+        "columnKey": "q1Revenue",
+        "colSpan": 4,
+        "className": "merge-demo-cell"
+      }
+    ]
+  }
+}
+```
+
+Vertical auto-merge for repeated values:
+
+```json
+{
+  "mergeCells": {
+    "enabled": true,
+    "rules": [
+      {
+        "columns": ["region"],
+        "direction": "vertical",
+        "matchBy": ["region"],
+        "includeGroupRows": false,
+        "matchDepth": false,
+        "minSpan": 2,
+        "className": "merge-demo-cell"
+      }
+    ]
+  }
+}
+```
+
+Per-row cell config can also define a merge:
+
+```json
+{
+  "id": "root-na",
+  "_cellConfig": {
+    "account": {
+      "rowSpan": 2,
+      "colSpan": 1,
+      "className": "merge-demo-cell"
+    }
+  }
+}
+```
+
+Supported range keys:
+
+| Key | Meaning |
+| --- | --- |
+| `rowIndex`, `columnIndex` | Zero-based rendered row/column index. |
+| `rowKey`, `rowValue` | Find the first rendered row where `row[rowKey]` equals `rowValue`. |
+| `rowId` | Find a rendered row by generated row id. |
+| `columnKey` | Start column key. |
+| `rowSpan`, `colSpan` | Number of rows/columns to merge. |
+| `className` | Optional CSS class applied to the merged top-left cell. |
+
+Notes:
+
+- Cell merging is applied after sorting, row grouping, and drill-down flattening.
+- Use `rowKey`/`rowValue` instead of `rowIndex` when row order can change.
+- Overlapping merge ranges are ignored after the first matching merge claims those cells.
+- Header merging is handled separately through `columnGroups`; `mergeCells` is for body cells.
+
 ## Drill-Down Rows
 
 Tree rows are enabled with `drillDown`. Add child rows under the configured `childKey`.

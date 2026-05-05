@@ -19,6 +19,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { Subscription } from 'rxjs';
 
 import { ThemeService } from '../../shared-services/theme.service';
+import { LayoutPreset, LayoutService } from '../../shared-services/layout.service';
+import { SlideItem, SlideshowService } from '../../shared-services/slideshow.service';
 import {
   CustomPreset,
   DeepPartial,
@@ -87,6 +89,44 @@ const CARD_STYLE_CHOICES: CardStyleChoice[] = [
   },
 ];
 
+/** Button shape — drives --dvm-btn-border-radius + --dvm-filter-radius. */
+type ButtonShape = 'square' | 'rounded' | 'pill';
+
+interface ButtonShapeChoice {
+  label: string;
+  value: ButtonShape;
+  borderRadius: string;
+}
+
+const BUTTON_SHAPE_CHOICES: ButtonShapeChoice[] = [
+  { label: 'Square', value: 'square', borderRadius: '0px' },
+  { label: 'Rounded — Default', value: 'rounded', borderRadius: '8px' },
+  { label: 'Pill', value: 'pill', borderRadius: '999px' },
+];
+
+/**
+ * Generic spacing semantic — used for both widget gap and card padding.
+ * Each choice carries a concrete CSS length so the saved preset is
+ * round-trippable (we reverse-map the px back to the dropdown value).
+ */
+interface SpacingChoice {
+  label: string;
+  value: 'compact' | 'comfortable' | 'spacious';
+  px: string;
+}
+
+const WIDGET_SPACING_CHOICES: SpacingChoice[] = [
+  { label: 'Compact (8px)', value: 'compact', px: '8px' },
+  { label: 'Comfortable (16px) — Default', value: 'comfortable', px: '16px' },
+  { label: 'Spacious (24px)', value: 'spacious', px: '24px' },
+];
+
+const CARD_PADDING_CHOICES: SpacingChoice[] = [
+  { label: 'Compact (8px)', value: 'compact', px: '8px' },
+  { label: 'Comfortable (12px) — Default', value: 'comfortable', px: '12px' },
+  { label: 'Spacious (20px)', value: 'spacious', px: '20px' },
+];
+
 @Component({
   selector: 'app-theme-selector',
   standalone: true,
@@ -106,6 +146,8 @@ const CARD_STYLE_CHOICES: CardStyleChoice[] = [
 })
 export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy {
   private themeService = inject(ThemeService);
+  private layoutService = inject(LayoutService);
+  private slideshowService = inject(SlideshowService);
   private dialogRef = inject(MatDialogRef<ThemeSelectorComponent>);
 
   @ViewChild('previewPane') previewPane!: ElementRef<HTMLElement>;
@@ -119,6 +161,9 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   fontChoices = FONT_CHOICES;
   radiusChoices = RADIUS_CHOICES;
   cardStyleChoices = CARD_STYLE_CHOICES;
+  buttonShapeChoices = BUTTON_SHAPE_CHOICES;
+  widgetSpacingChoices = WIDGET_SPACING_CHOICES;
+  cardPaddingChoices = CARD_PADDING_CHOICES;
   custom = {
     sidebarBg: '#1F4E79',
     toolbarBg: '#1F4E79',
@@ -130,11 +175,35 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     fontFamily: FONT_CHOICES[0].stack,
     cardBorderRadius: RADIUS_CHOICES[2].value, // 8px (default)
     cardStyle: 'elevated' as CardStyle,
+    buttonShape: 'rounded' as ButtonShape,
+    buttonColor: '#1F4E79',
+    widgetSpacing: 'comfortable' as SpacingChoice['value'],
+    cardPadding: 'comfortable' as SpacingChoice['value'],
+    /**
+     * Layout id paired with this custom preset. Empty string `''` means
+     * "no layout pairing" (preset stays layout-agnostic — current layout
+     * is left untouched on apply). The dropdown's first option binds to ''.
+     * On preset upsert, '' becomes `undefined` on the saved CustomPreset.
+     */
+    layoutId: '' as string,
   };
 
   /** Soft warning shown when an uploaded image is large enough to risk
    * exceeding the localStorage quota when persisted. */
   bgImageWarning = '';
+
+  // ── Custom Layout Templates tab ──
+  layouts: LayoutPreset[] = [];
+  selectedLayoutId: string | null = null;
+  activeLayoutId: string | null = null;
+
+  // ── Slideshow tab ──
+  // All slideshow state lives in SlideshowService so the dashboard toolbar
+  // can keep playing after the dialog closes. The component just mirrors
+  // the service state into local fields via a subscription, plus reads
+  // service.state for the few synchronous getters the template binds.
+  slideshowIntervalMs = 3000;
+  private slideshowSub?: Subscription;
 
   // ── Shared preview / tab tracking ──
   activeTabIndex = 0;
@@ -160,6 +229,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   private suppressNextCustomReset = false;
 
   private sub?: Subscription;
+  private layoutSub?: Subscription;
 
   ngOnInit(): void {
     // Highlight whichever preset is in effect: a custom preset (if one was
@@ -178,11 +248,37 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         this.themes = m.themes;
       });
     }
+
+    // Layout tab: hydrate active id from the LayoutService and pre-select it
+    // so the matching card is highlighted when the user lands on the tab.
+    this.activeLayoutId = this.layoutService.getActiveLayoutId();
+    this.selectedLayoutId = this.activeLayoutId;
+    const cachedLayouts = this.layoutService.getManifest();
+    if (cachedLayouts) {
+      this.layouts = cachedLayouts.layouts;
+    } else {
+      this.layoutSub = this.layoutService.loadManifest().subscribe((m) => {
+        this.layouts = m.layouts;
+      });
+    }
+
+    // If a slideshow is already running (the user opened the dialog while it
+    // was playing in the toolbar), pre-select the Slideshow tab and pull the
+    // current speed so the dropdown reflects reality. Otherwise the dropdown
+    // shows the default 3s — fine for the first run.
+    this.slideshowSub = this.slideshowService.state$.subscribe((state) => {
+      this.slideshowIntervalMs = state.intervalMs;
+      if (state.active && this.activeTabIndex === 0) {
+        this.activeTabIndex = 3;
+      }
+    });
   }
 
   /** Mat-tab-group `(selectedTabChange)` handler — when the user lands on
    * the Custom tab via the tab label (not via Edit), reset inputs so they
-   * can build a brand-new custom from a clean white/black baseline. */
+   * can build a brand-new custom from a clean white/black baseline. The
+   * slideshow keeps running (if active) regardless of the active tab; the
+   * toolbar surfaces controls so users don't need to stay on this tab. */
   onTabChange(event: { index: number }): void {
     if (event.index !== 1) return;
     if (this.suppressNextCustomReset) {
@@ -241,6 +337,11 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       fontFamily: FONT_CHOICES[0].stack,
       cardBorderRadius: RADIUS_CHOICES[2].value,
       cardStyle: 'elevated',
+      buttonShape: 'rounded',
+      buttonColor: '#1F4E79',
+      widgetSpacing: 'comfortable',
+      cardPadding: 'comfortable',
+      layoutId: '',
     };
     this.bgImageWarning = '';
   }
@@ -272,6 +373,33 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
       this.custom.contentBgImageDataUrl = '';
     }
     this.bgImageWarning = '';
+
+    // Reverse-map the saved button-radius / spacing tokens back to the
+    // semantic dropdown values so the Edit dialog reflects what the user
+    // originally picked. Falls back to the defaults if the saved value
+    // doesn't match any choice (e.g. preset migrated from an older shape).
+    const savedBtnRadius = o.button?.borderRadius as string | undefined;
+    const matchedBtnShape = BUTTON_SHAPE_CHOICES.find(
+      (c) => c.borderRadius === savedBtnRadius,
+    );
+    this.custom.buttonShape = matchedBtnShape ? matchedBtnShape.value : 'rounded';
+    this.custom.buttonColor = (o.button?.primaryBg as string) || '#1F4E79';
+
+    const savedWidgetGap = o.widgetGap as string | undefined;
+    const matchedGap = WIDGET_SPACING_CHOICES.find((c) => c.px === savedWidgetGap);
+    this.custom.widgetSpacing = matchedGap ? matchedGap.value : 'comfortable';
+
+    const savedCardPad = o.card?.padding as string | undefined;
+    const matchedPad = CARD_PADDING_CHOICES.find((c) => c.px === savedCardPad);
+    this.custom.cardPadding = matchedPad ? matchedPad.value : 'comfortable';
+
+    // Restore the layout pairing from the preset itself (it lives outside
+    // `overrides` — the layoutId is a sibling of overrides on CustomPreset).
+    // Empty string represents "no pairing"; the dropdown's first option uses
+    // that value so {{ select }} can bind to it. Treat null the same as
+    // undefined for the dropdown — both render as "No layout pairing"; the
+    // null-vs-undefined distinction only matters at apply time.
+    this.custom.layoutId = preset.layoutId || '';
   }
 
   private nextCustomName(): string {
@@ -289,6 +417,12 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+    this.layoutSub?.unsubscribe();
+    this.slideshowSub?.unsubscribe();
+    // Note: closing the dialog no longer cancels the slideshow. The whole
+    // point of moving state into SlideshowService was to let the toolbar
+    // keep cycling themes after the user dismisses the dialog with X / ESC.
+    // Apply / Save / Cancel must be triggered explicitly (toolbar or footer).
   }
 
   // ── Templates tab actions ──
@@ -328,6 +462,165 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   resetAll(): void {
     this.themeService.resetToDefault();
+    // "Reset to Default" should also drop *all* saved layouts — not just the
+    // active dashboard's. Otherwise other dashboards would keep their
+    // per-dashboard picks (and the legacy global) after a "factory reset",
+    // which feels inconsistent with the user's intent.
+    this.layoutService.clearAllSavedLayouts();
+    this.activeLayoutId = null;
+    this.selectedLayoutId = null;
+    this.close();
+  }
+
+  // ── Custom Layout Templates tab actions ──
+
+  selectLayout(id: string): void {
+    this.selectedLayoutId = id;
+  }
+
+  applyLayoutPreview(): void {
+    if (!this.selectedLayoutId) return;
+    // Live-apply without persisting — the toolbar Save Theme button (driven
+    // by LayoutService.pendingLayout$) commits this when the user is happy.
+    this.layoutService.applyLayoutPreview(this.selectedLayoutId);
+    this.activeLayoutId = this.selectedLayoutId;
+    this.close();
+  }
+
+  /** Drop any active layout — dashboards revert to their own pageContent. */
+  clearLayout(): void {
+    this.layoutService.clearActiveLayout();
+    this.activeLayoutId = null;
+    this.selectedLayoutId = null;
+    this.close();
+  }
+
+  /** Template-side helper: turn a row count into a fixed-length array so
+   * `*ngFor` can render that many wireframe cells in the layout preview. */
+  countToArray(count: number): unknown[] {
+    return new Array(Math.max(0, count));
+  }
+
+  // ── Slideshow tab actions (delegate to SlideshowService) ──
+
+  /**
+   * Unified list of every theme the slideshow can cycle through — built-in
+   * manifest themes followed by the user's saved custom presets. Each slide
+   * is also paired with a layout id from `this.layouts`, cycling by index
+   * so a 7-themes × 7-layouts manifest pairs them 1:1 and longer theme
+   * lists wrap around the layout list (slide N → layouts[N % layouts.length]).
+   * Built on the fly so it always reflects the latest themes/customPresets
+   * state (e.g. a preset deleted via the Templates tab disappears).
+   */
+  get slideshowItems(): SlideItem[] {
+    const builtins: SlideItem[] = this.themes.map((t) => ({
+      id: t.id,
+      name: t.name,
+      isCustom: false,
+      swatches: [t.preview.primary, t.preview.surface, t.preview.accent],
+      type: t.type,
+    }));
+    const customs: SlideItem[] = this.customPresets.map((p) => ({
+      id: p.id,
+      name: p.name,
+      isCustom: true,
+      swatches: this.presetSwatches(p),
+      type: 'custom',
+    }));
+    const all = [...builtins, ...customs];
+    const layoutCount = this.layouts.length;
+    if (layoutCount === 0) return all;
+    return all.map((slide, i) => ({
+      ...slide,
+      layoutId: this.layouts[i % layoutCount].id,
+    }));
+  }
+
+  /** Sync read of the service's current cursor — drives the stage card. */
+  get slideshowIndex(): number {
+    const s = this.slideshowService.state;
+    return s.active ? s.index : 0;
+  }
+
+  /** Sync read of `playing` — drives the play/pause toggle icon. */
+  get slideshowPlaying(): boolean {
+    return this.slideshowService.state.playing;
+  }
+
+  /** The slide currently on stage. When the slideshow hasn't been started
+   *  yet, fall back to the first item so the dialog has something to show
+   *  before the user clicks Play. */
+  get currentSlide(): SlideItem | null {
+    const s = this.slideshowService.state;
+    if (s.active && s.current) return s.current;
+    return this.slideshowItems[0] || null;
+  }
+
+  /** User clicked Play. Hand the items list to the service so it survives
+   *  dialog close, then close the dialog so the slideshow plays "in the
+   *  dashboard" with toolbar controls — that's the whole UX point. If the
+   *  service is already active, just resume (e.g. user re-opened dialog
+   *  while paused, hit play again). */
+  playSlideshow(): void {
+    const items = this.slideshowItems;
+    if (items.length === 0) return;
+    if (this.slideshowService.isActive) {
+      this.slideshowService.play();
+    } else {
+      const startIndex = this.slideshowIndex;
+      this.slideshowService.start(items, startIndex, this.slideshowIntervalMs, true);
+    }
+    this.close();
+  }
+
+  pauseSlideshow(): void {
+    this.slideshowService.pause();
+  }
+
+  nextSlide(): void {
+    if (this.slideshowService.isActive) {
+      this.slideshowService.next();
+      return;
+    }
+    // Pre-start preview from the dialog: bootstrap the service with items
+    // (paused) so prev/next can step through without auto-advancing.
+    const items = this.slideshowItems;
+    if (!items.length) return;
+    const next = (this.slideshowIndex + 1) % items.length;
+    this.slideshowService.start(items, next, this.slideshowIntervalMs, false);
+  }
+
+  prevSlide(): void {
+    if (this.slideshowService.isActive) {
+      this.slideshowService.prev();
+      return;
+    }
+    const items = this.slideshowItems;
+    if (!items.length) return;
+    const prev = (this.slideshowIndex - 1 + items.length) % items.length;
+    this.slideshowService.start(items, prev, this.slideshowIntervalMs, false);
+  }
+
+  /** Speed dropdown change handler — push to the service. */
+  onSlideshowSpeedChange(): void {
+    this.slideshowService.setIntervalMs(this.slideshowIntervalMs);
+  }
+
+  /** Footer Apply & Preview — delegate to service then close the dialog. */
+  applySlideshowTheme(): void {
+    this.slideshowService.applyAndStop();
+    this.close();
+  }
+
+  /** Footer Save — delegate to service then close the dialog. */
+  saveSlideshowTheme(): void {
+    this.slideshowService.saveAndStop();
+    this.close();
+  }
+
+  /** Footer Cancel — revert to the theme active before slideshow started. */
+  cancelSlideshow(): void {
+    this.slideshowService.cancelAndStop();
     this.close();
   }
 
@@ -360,8 +653,23 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     const style =
       CARD_STYLE_CHOICES.find((c) => c.value === this.custom.cardStyle) ||
       CARD_STYLE_CHOICES[1]; // elevated default
+    const btnShape =
+      BUTTON_SHAPE_CHOICES.find((c) => c.value === this.custom.buttonShape) ||
+      BUTTON_SHAPE_CHOICES[1];
+    const widgetGap =
+      WIDGET_SPACING_CHOICES.find((c) => c.value === this.custom.widgetSpacing) ||
+      WIDGET_SPACING_CHOICES[1];
+    const cardPad =
+      CARD_PADDING_CHOICES.find((c) => c.value === this.custom.cardPadding) ||
+      CARD_PADDING_CHOICES[1];
+    // Hover bg auto-darkens the chosen primary so users get a visible hover
+    // state without exposing yet another picker. Text auto-derived for
+    // contrast on the chosen primary.
+    const btnHover = ThemeSelectorComponent.darkenHex(this.custom.buttonColor);
+    const btnText = ThemeSelectorComponent.contrastingText(this.custom.buttonColor);
     return {
       fontFamily: this.custom.fontFamily,
+      widgetGap: widgetGap.px,
       layout: {
         sidebar: { bg: this.custom.sidebarBg, text },
         toolbar: { bg: this.custom.toolbarBg, text },
@@ -384,8 +692,32 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         borderRadius: this.custom.cardBorderRadius,
         shadow: style.shadow,
         borderColor: style.borderColor,
+        padding: cardPad.px,
+      },
+      button: {
+        primaryBg: this.custom.buttonColor,
+        primaryText: btnText,
+        primaryHoverBg: btnHover,
+        borderRadius: btnShape.borderRadius,
       },
     };
+  }
+
+  /**
+   * Darken a hex color by the given fraction (0–1). Used to auto-derive a
+   * button-hover bg from the user's chosen primary so they don't have to pick
+   * one explicitly. Returns the input unchanged for non-hex strings (e.g.
+   * named CSS colors, rgba(...)) so we never silently corrupt valid input.
+   */
+  private static darkenHex(hex: string, amount = 0.12): string {
+    const m = (hex || '').replace('#', '').slice(0, 6);
+    if (m.length !== 6 || !/^[0-9a-f]{6}$/i.test(m)) return hex;
+    const f = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+    const r = f(parseInt(m.slice(0, 2), 16) * (1 - amount));
+    const g = f(parseInt(m.slice(2, 4), 16) * (1 - amount));
+    const b = f(parseInt(m.slice(4, 6), 16) * (1 - amount));
+    const toHex = (n: number) => n.toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   }
 
   applyCustomPreview(): void {
@@ -407,13 +739,21 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   /**
-   * Build a CustomPreset from the current Custom-tab inputs, save it (insert
-   * if `editingPresetId` is null, update otherwise), and return it.
+   * Build a CustomPreset from the current Custom-tab inputs and stage it as
+   * the in-memory pending preset. NOT persisted to localStorage here — the
+   * toolbar Save Theme button (`commitPendingPreview`) is what writes it to
+   * the saved presets list. This makes Apply & Preview a true preview that
+   * the user can walk away from without leaving a saved Custom 1, Custom 2…
    */
   private upsertEditingPreset(): CustomPreset {
     const overrides = this.buildCustomOverrides();
     const baseTemplate =
       this.activeId || this.themeService.currentThemeName || 'default';
+    // Empty string from the dropdown ⇒ undefined on the saved preset, which
+    // ThemeService.applyCustomPresetPreview reads as "leave layout alone".
+    // A picked layout id passes through as-is; the user explicitly opted in.
+    const layoutId: string | undefined =
+      this.custom.layoutId ? this.custom.layoutId : undefined;
     let preset: CustomPreset;
     if (this.editingPresetId) {
       const existing = this.customPresets.find(
@@ -424,6 +764,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         name: existing?.name || this.nextCustomName(),
         baseTemplate: existing?.baseTemplate || baseTemplate,
         overrides,
+        layoutId,
       };
     } else {
       preset = {
@@ -431,9 +772,10 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
         name: this.nextCustomName(),
         baseTemplate,
         overrides,
+        layoutId,
       };
     }
-    this.themeService.upsertCustomPreset(preset);
+    this.themeService.pendingCustomPreset = preset;
     this.customPresets = this.themeService.getCustomPresets();
     this.editingPresetId = preset.id;
     return preset;

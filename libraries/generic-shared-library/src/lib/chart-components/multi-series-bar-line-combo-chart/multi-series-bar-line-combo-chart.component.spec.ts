@@ -1,14 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import * as echarts from 'echarts';
-import { NEVER } from 'rxjs';
+import { BehaviorSubject, NEVER } from 'rxjs';
 import { MultiSeriesBarLineComboChartComponent } from './multi-series-bar-line-combo-chart.component';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 
 describe('MultiSeriesBarLineComboChartComponent', () => {
   let component: MultiSeriesBarLineComboChartComponent;
   let fixture: ComponentFixture<MultiSeriesBarLineComboChartComponent>;
+  let themeSubject: BehaviorSubject<any>;
 
   const chartMock = {
     showLoading: jasmine.createSpy('showLoading'),
@@ -30,7 +32,106 @@ describe('MultiSeriesBarLineComboChartComponent', () => {
     applyColorConsistency: jasmine.createSpy('applyColorConsistency').and.callFake((_name: string, color: string) => color),
   };
 
+  const baseTheme = {
+    name: 'dark',
+    layout: {
+      sidebar: { bg: '#043D63', text: '#ffffff', hoverBg: '#0b3554', activeBg: '#12476f', borderColor: 'transparent' },
+      toolbar: { bg: '#043D63', text: '#ffffff', shadow: '0 4px 6px rgba(0,0,0,0.45)' },
+      content: { bg: '#0b1220', text: '#e5e7eb', headingText: '#f9fafb' },
+    },
+    card: {
+      bg: '#1f2937',
+      headerBg: '#111827',
+      headerText: '#f9fafb',
+      bodyBg: '#1f2937',
+      borderColor: '#374151',
+      shadow: '0 2px 6px rgba(0,0,0,0.45)',
+      hoverShadow: '0 6px 16px rgba(0,0,0,0.55)',
+    },
+    chart: {
+      palette: ['#60a5fa', '#34d399', '#fbbf24'],
+      bg: 'transparent',
+      textColor: '#e5e7eb',
+      axisLineColor: '#6b7280',
+      axisLabelColor: '#d1d5db',
+      splitLineColor: '#374151',
+      legendTextColor: '#e5e7eb',
+      emphasisShadowColor: 'rgba(0,0,0,0.85)',
+      dataLabelInside: '#ffffff',
+      dataLabelOutside: '#e5e7eb',
+    },
+    tooltip: {
+      bg: '#111827',
+      borderColor: '#374151',
+      textColor: '#f9fafb',
+      fontSize: 13,
+    },
+    table: {
+      headerBg: '#0f172a',
+      headerText: '#f9fafb',
+      rowBg: '#1f2937',
+      altRowBg: '#111827',
+      hoverBg: '#273449',
+      borderColor: '#374151',
+      commonBg: '#1f3a5f',
+      nonCommonBg: '#0b1220',
+      frozenBg: '#1f2937',
+      frozenBorderColor: '#4b5563',
+    },
+    filter: { bg: '#1f2937', borderColor: '#4b5563', text: '#e5e7eb', iconColor: '#9ca3af' },
+    statCard: {
+      bg: '#1f2937',
+      titleColor: '#d1d5db',
+      valueColor: '#ffffff',
+      borderColor: '#4b5563',
+      shadow: '0 2px 6px rgba(0,0,0,0.45)',
+    },
+    legend: {
+      textColor: '#e5e7eb',
+      borderColor: '#4b5563',
+      hoverBg: '#374151',
+      activeBg: 'rgba(96,165,250,0.25)',
+      arrowColor: '#d1d5db',
+    },
+    dialog: {
+      bg: '#1f2937',
+      headerBg: '#111827',
+      headerText: '#f9fafb',
+      bodyText: '#e5e7eb',
+      borderColor: '#374151',
+      confirmBtnBg: '#2563eb',
+      confirmBtnText: '#ffffff',
+      cancelBtnBg: 'transparent',
+      cancelBtnText: '#d1d5db',
+    },
+    form: {
+      bg: '#1f2937',
+      labelColor: '#e5e7eb',
+      inputBg: '#111827',
+      inputBorder: '#4b5563',
+      inputText: '#f9fafb',
+      focusBorder: '#60a5fa',
+      errorColor: '#f87171',
+      placeholderColor: '#9ca3af',
+    },
+    button: {
+      primaryBg: '#b4061b',
+      primaryText: '#ffffff',
+      primaryHoverBg: '#dc2626',
+      secondaryBg: '#374151',
+      secondaryText: '#f9fafb',
+      disabledBg: '#4b5563',
+    },
+    scrollbar: {
+      trackBg: '#111827',
+      thumbBg: '#4b5563',
+      borderColor: '#374151',
+    },
+  };
+
   beforeEach(async () => {
+    themeSubject = new BehaviorSubject<any>(baseTheme);
+
     await TestBed.configureTestingModule({
       imports: [MultiSeriesBarLineComboChartComponent],
       providers: [
@@ -51,6 +152,13 @@ describe('MultiSeriesBarLineComboChartComponent', () => {
           useValue: {
             reflow$: NEVER,
             getFontScale: () => 1,
+          },
+        },
+        {
+          provide: ThemeService,
+          useValue: {
+            theme$: themeSubject.asObservable(),
+            resolve: jasmine.createSpy('resolve').and.callFake(() => themeSubject.value),
           },
         },
       ],
@@ -120,10 +228,11 @@ describe('MultiSeriesBarLineComboChartComponent', () => {
 
   it('should create and render grouped bars with labeled line points', () => {
     expect(component).toBeTruthy();
-    expect(echarts.init).toHaveBeenCalled();
+    expect(echarts.init).toHaveBeenCalledWith(jasmine.any(HTMLDivElement), 'dvm');
     expect(chartMock.setOption).toHaveBeenCalled();
 
     const option = chartMock.setOption.calls.mostRecent().args[0] as any;
+    expect(option.color).toEqual(baseTheme.chart.palette);
     expect(option.series.length).toBe(2);
     expect(option.series[0].type).toBe('bar');
     expect(option.series[1].type).toBe('line');
@@ -131,10 +240,71 @@ describe('MultiSeriesBarLineComboChartComponent', () => {
     expect(option.series[1].labelLayout.hideOverlap).toBeTrue();
     expect(option.series[1].data[0].rawValue).toBe(18.4);
     expect(option.tooltip.trigger).toBe('axis');
+    expect(option.tooltip.backgroundColor).toBe(baseTheme.tooltip.bg);
+    expect(option.tooltip.textStyle.color).toBe(baseTheme.tooltip.textColor);
+    expect(option.legend.textStyle.color).toBe(baseTheme.chart.legendTextColor);
     expect(option.legend.data).toEqual(['Current Price', 'Current Margin']);
     expect(option.series[0].markArea.data.length).toBe(1);
     expect(option.series[1].markLine.data.length).toBe(1);
     expect(option.series[1].markPoint.data.length).toBe(1);
     expect(wrapperInstanceMock.afterRender).toHaveBeenCalled();
+  });
+
+  it('re-renders with fresh theme tokens when the active theme changes', () => {
+    chartMock.dispose.calls.reset();
+
+    themeSubject.next({
+      ...baseTheme,
+      tooltip: {
+        ...baseTheme.tooltip,
+        bg: '#020617',
+      },
+      chart: {
+        ...baseTheme.chart,
+        legendTextColor: '#cbd5e1',
+      },
+    });
+
+    expect(chartMock.dispose).toHaveBeenCalled();
+
+    const option = chartMock.setOption.calls.mostRecent().args[0] as any;
+    expect(option.tooltip.backgroundColor).toBe('#020617');
+    expect(option.legend.textStyle.color).toBe('#cbd5e1');
+  });
+
+  it('replaces legacy light-mode text colors from chart config with active theme colors', () => {
+    component.data = {
+      ...component.data,
+      chartConfig: {
+        ...component.data.chartConfig,
+        legendTextColor: '#334155',
+        yearAxisLabelColor: '#334155',
+        tooltip: {
+          ...component.data.chartConfig.tooltip,
+          textColor: '#0f172a',
+          backgroundColor: 'rgba(255, 255, 255, 0.97)',
+          borderColor: '#e2e8f0',
+        },
+        yAxes: [
+          {
+            ...component.data.chartConfig.yAxes[0],
+            labelColor: '#475569',
+          },
+          {
+            ...component.data.chartConfig.yAxes[1],
+            labelColor: '#475569',
+          },
+        ],
+      },
+    };
+
+    (component as any).renderChart(component.data.data);
+
+    const option = chartMock.setOption.calls.mostRecent().args[0] as any;
+    expect(option.legend.textStyle.color).toBe(baseTheme.chart.legendTextColor);
+    expect(option.tooltip.textStyle.color).toBe(baseTheme.tooltip.textColor);
+    expect(option.tooltip.backgroundColor).toBe(baseTheme.tooltip.bg);
+    expect(option.yAxis[0].axisLabel.color).toBe(baseTheme.chart.axisLabelColor);
+    expect(option.xAxis[1].axisLabel.color).toBe(baseTheme.chart.textColor);
   });
 });

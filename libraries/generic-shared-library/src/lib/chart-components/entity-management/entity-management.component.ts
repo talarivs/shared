@@ -39,6 +39,21 @@ export class EntityManagementComponent implements OnInit, OnDestroy {
   @Input() data: any;
   @Output() recordSelected = new EventEmitter<any>();
 
+    get containerHeight(): string {
+      const configured = this.data?.height || this.data?.chartConfig?.height;
+      if (typeof configured === 'number') {
+        return `${configured}px`;
+      }
+      if (typeof configured === 'string' && configured.trim()) {
+        const normalized = configured.trim().toLowerCase();
+        if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+          return '100%';
+        }
+        return configured;
+      }
+      return '100%';
+    }
+
     records: any[] = [];
     selectedRecord: any = null;
     loading = true;

@@ -183,7 +183,9 @@ export class GlobalFilterComponent {
       this.syncDependentFilters();
       const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
       if (apiUrl) {
-        this.configService.getDropdownOptions(apiUrl, payload).subscribe((res) => {
+        this.configService
+          .getDropdownOptions(apiUrl, payload, this.config?.method)
+          .subscribe((res) => {
           let hasAutoSelection = false;
 
           this.filters = this.filters.map((filter: any) => {
@@ -459,7 +461,9 @@ export class GlobalFilterComponent {
     //  API call again to refresh dropdowns list ui on reset
     const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
 
-    this.configService.getDropdownOptions(this.config.apiUrl, payload).subscribe((res) => {
+    this.configService
+      .getDropdownOptions(this.config.apiUrl, payload, this.config?.method)
+      .subscribe((res) => {
       this.filters = this.filters.map((filter: any) => {
         if (res.hasOwnProperty(filter.key)) {
           return {
