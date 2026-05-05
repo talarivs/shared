@@ -13,8 +13,8 @@
                  [(selectedIndex)]="activeTabIndex"
                  (selectedTabChange)="onTabChange($event)">
 
-    <!-- ─────────── TEMPLATES TAB ─────────── -->
-    <mat-tab label="Theme Templates">
+    <!-- ─────────── COMBINED THEME + LAYOUT TEMPLATES TAB ─────────── -->
+    <mat-tab label="Theme and Layout Templates">
       <div class="ts-tab-body">
         <p class="ts-hint">Pick a template, hit <b>Apply &amp; Preview</b> to try it across the app.</p>
 
@@ -62,6 +62,107 @@
               <span class="ts-active-pill" *ngIf="activeId === p.id">Active</span>
               <!-- Top-right cross to remove this custom preset. stopPropagation
                    so clicking the X doesn't also select the card. -->
+              <button
+                type="button"
+                class="ts-card-delete"
+                aria-label="Delete custom template"
+                (click)="deleteCustomPreset(p, $event)">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="selectedCustomPreset" class="ts-custom-actions">
+            <button
+              type="button"
+              mat-stroked-button
+              class="ts-edit-custom-btn"
+              (click)="editCustomPreset(selectedCustomPreset!, $event)">
+              <mat-icon>edit</mat-icon>
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              mat-stroked-button
+              class="ts-delete-custom-btn"
+              (click)="deleteCustomPreset(selectedCustomPreset!, $event)">
+              <mat-icon>delete</mat-icon>
+              <span>Delete</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ── Layout Templates section (formerly its own tab) ── -->
+        <p class="ts-section-header">Layout Templates</p>
+        <p class="ts-hint">
+          Pick a layout — your dashboard's existing widgets will reflow into the chosen row pattern.
+        </p>
+        <div class="ts-grid ts-layout-grid">
+          <button
+            type="button"
+            *ngFor="let l of layouts"
+            class="ts-card ts-layout-card"
+            [class.selected]="selectedLayoutId === l.id"
+            [class.active]="activeLayoutId === l.id"
+            (click)="selectLayout(l.id)">
+            <div class="ts-layout-preview">
+              <div class="ts-layout-row" *ngFor="let count of l.rowCounts">
+                <div class="ts-layout-cell" *ngFor="let _ of countToArray(count)"></div>
+              </div>
+            </div>
+            <span class="ts-active-pill" *ngIf="activeLayoutId === l.id">Active</span>
+          </button>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- ─────────── TEMPLATES TAB (standalone, themes only) ─────────── -->
+    <mat-tab label="Theme Templates">
+      <div class="ts-tab-body">
+        <p class="ts-hint">Pick a template, hit <b>Apply &amp; Preview</b> to try it across the app.</p>
+
+        <p class="ts-section-header">Default Templates</p>
+        <div class="ts-grid">
+          <button
+            type="button"
+            *ngFor="let t of themes"
+            class="ts-card"
+            [class.selected]="selectedId === t.id"
+            [class.active]="activeId === t.id"
+            (click)="selectTemplate(t.id)">
+            <div class="ts-swatches">
+              <span class="sw" [style.background]="t.preview.primary"></span>
+              <span class="sw" [style.background]="t.preview.surface"></span>
+              <span class="sw" [style.background]="t.preview.accent"></span>
+            </div>
+            <div class="ts-card-name">{{ t.name }}</div>
+            <div class="ts-card-type">{{ t.type }}</div>
+            <span class="ts-active-pill" *ngIf="activeId === t.id">Active</span>
+          </button>
+        </div>
+
+        <!-- ── User-created custom presets (Custom 1, Custom 2, …) ── -->
+        <div *ngIf="customPresets.length > 0" class="ts-custom-presets">
+          <p class="ts-section-header">Custom Templates</p>
+          <div class="ts-grid">
+            <div
+              *ngFor="let p of customPresets"
+              class="ts-card ts-card-with-delete"
+              [class.selected]="selectedId === p.id"
+              [class.active]="activeId === p.id">
+              <button
+                type="button"
+                class="ts-card-body-btn"
+                (click)="selectTemplate(p.id)">
+                <div class="ts-swatches">
+                  <span class="sw" [style.background]="presetSwatches(p)[0]"></span>
+                  <span class="sw" [style.background]="presetSwatches(p)[1]"></span>
+                  <span class="sw" [style.background]="presetSwatches(p)[2]"></span>
+                </div>
+                <div class="ts-card-name">{{ p.name }}</div>
+                <div class="ts-card-type">CUSTOM</div>
+              </button>
+              <span class="ts-active-pill" *ngIf="activeId === p.id">Active</span>
               <button
                 type="button"
                 class="ts-card-delete"
@@ -260,7 +361,7 @@
       </div>
     </mat-tab>
 
-    <!-- ─────────── CUSTOM LAYOUT TEMPLATES TAB ─────────── -->
+    <!-- ─────────── LAYOUT TEMPLATES TAB (standalone, layouts only) ─────────── -->
     <mat-tab label="Layout Templates">
       <div class="ts-tab-body">
         <p class="ts-hint">
@@ -279,8 +380,6 @@
                 <div class="ts-layout-cell" *ngFor="let _ of countToArray(count)"></div>
               </div>
             </div>
-            <!-- <div class="ts-card-name">{{ l.name }}</div>
-            <div class="ts-card-type">{{ l.rowCounts.join(' · ') }}</div> -->
             <span class="ts-active-pill" *ngIf="activeLayoutId === l.id">Active</span>
           </button>
         </div>
@@ -406,7 +505,28 @@
 
   <!-- ─────────── SHARED FOOTER (TAB-AWARE) ─────────── -->
   <div class="ts-footer">
+    <!-- Tab 0: Combined Theme + Layout Templates — Reset, Clear Layout, Apply -->
     <ng-container *ngIf="activeTabIndex === 0">
+      <button mat-stroked-button color="warn" (click)="resetAll()">Reset to Default</button>
+      <button
+        mat-stroked-button
+        color="warn"
+        [disabled]="!activeLayoutId"
+        (click)="clearLayout()">
+        Clear Layout
+      </button>
+      <span class="ts-spacer"></span>
+      <button
+        mat-flat-button
+        color="primary"
+        [disabled]="!selectedId && !selectedLayoutId"
+        (click)="applyCombinedPreview()">
+        Apply &amp; Preview
+      </button>
+    </ng-container>
+
+    <!-- Tab 1: Theme Templates (standalone) -->
+    <ng-container *ngIf="activeTabIndex === 1">
       <button mat-stroked-button color="warn" (click)="resetAll()">Reset to Default</button>
       <span class="ts-spacer"></span>
       <button mat-flat-button color="primary" [disabled]="!selectedId" (click)="applyPreview()">
@@ -414,7 +534,8 @@
       </button>
     </ng-container>
 
-    <ng-container *ngIf="activeTabIndex === 1">
+    <!-- Tab 2: Custom Theme Builder -->
+    <ng-container *ngIf="activeTabIndex === 2">
       <button mat-stroked-button color="warn" (click)="clearCustom()">Clear Custom</button>
       <span class="ts-spacer"></span>
       <button mat-flat-button color="primary" (click)="applyCustomPreview()">
@@ -422,7 +543,8 @@
       </button>
     </ng-container>
 
-    <ng-container *ngIf="activeTabIndex === 2">
+    <!-- Tab 3: Layout Templates (standalone) -->
+    <ng-container *ngIf="activeTabIndex === 3">
       <button
         mat-stroked-button
         color="warn"
@@ -440,23 +562,10 @@
       </button>
     </ng-container>
 
-    <ng-container *ngIf="activeTabIndex === 3">
+    <!-- Tab 4: Slideshow -->
+    <ng-container *ngIf="activeTabIndex === 4">
       <button mat-stroked-button (click)="cancelSlideshow()">Cancel</button>
       <span class="ts-spacer"></span>
-      <!-- <button
-        mat-flat-button
-        color="primary"
-        [disabled]="!currentSlide"
-        (click)="applySlideshowTheme()">
-        Apply &amp; Preview
-      </button>
-      <button
-        mat-flat-button
-        color="primary"
-        [disabled]="!currentSlide"
-        (click)="saveSlideshowTheme()">
-        Save
-      </button> -->
     </ng-container>
   </div>
 </div>

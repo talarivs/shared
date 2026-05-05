@@ -269,7 +269,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.slideshowSub = this.slideshowService.state$.subscribe((state) => {
       this.slideshowIntervalMs = state.intervalMs;
       if (state.active && this.activeTabIndex === 0) {
-        this.activeTabIndex = 3;
+        this.activeTabIndex = 4;
       }
     });
   }
@@ -280,7 +280,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * slideshow keeps running (if active) regardless of the active tab; the
    * toolbar surfaces controls so users don't need to stay on this tab. */
   onTabChange(event: { index: number }): void {
-    if (event.index !== 1) return;
+    if (event.index !== 2) return;
     if (this.suppressNextCustomReset) {
       this.suppressNextCustomReset = false;
       return;
@@ -300,7 +300,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.editingPresetId = preset.id;
     this.seedCustomFromPreset(preset);
     this.suppressNextCustomReset = true;
-    this.activeTabIndex = 1;
+    this.activeTabIndex = 2;
   }
 
   /** Heading shown above the Custom-tab inputs. */
@@ -484,6 +484,34 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     // by LayoutService.pendingLayout$) commits this when the user is happy.
     this.layoutService.applyLayoutPreview(this.selectedLayoutId);
     this.activeLayoutId = this.selectedLayoutId;
+    this.close();
+  }
+
+  /** Combined Apply for the merged Theme + Layout tab. Applies whichever is
+   *  selected: theme only, layout only, or both. Closes the dialog once at
+   *  the end so the underlying apply* methods don't each trigger their own
+   *  close (which would no-op after the first). */
+  applyCombinedPreview(): void {
+    const hasTheme = !!this.selectedId;
+    const hasLayout = !!this.selectedLayoutId;
+    if (!hasTheme && !hasLayout) return;
+
+    if (hasTheme) {
+      const preset = this.customPresets.find((p) => p.id === this.selectedId);
+      if (preset) {
+        this.themeService.applyCustomPresetPreview(preset);
+        this.activeId = preset.id;
+      } else {
+        this.themeService.applyTemplatePreview(this.selectedId!);
+        this.activeId = this.selectedId;
+      }
+    }
+
+    if (hasLayout) {
+      this.layoutService.applyLayoutPreview(this.selectedLayoutId!);
+      this.activeLayoutId = this.selectedLayoutId;
+    }
+
     this.close();
   }
 
