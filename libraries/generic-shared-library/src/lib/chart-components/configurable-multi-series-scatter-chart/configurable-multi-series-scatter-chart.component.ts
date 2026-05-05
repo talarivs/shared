@@ -86,6 +86,14 @@ export interface ConfigurableMultiSeriesScatterChartConfig {
     showVerticalLines?: boolean;
     verticalLineColor?: string;
     verticalLineType?: 'solid' | 'dashed' | 'dotted';
+    axisLabel?: {
+      width?: number;
+      overflow?: 'truncate' | 'break' | 'breakAll';
+      interval?: number;
+      hideOverlap?: boolean;
+      lineHeight?: number;
+      margin?: number;
+    };
   };
   tooltip?: {
     autoCapitalizeKeys?: boolean;
@@ -246,7 +254,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
       grid: {
         left: '1%',
         right: normalized.benchmarkBands.length ? '5%' : '1%',
-        top: '4%',
+        top: this.resolveTopGridSpacing(chartConfig, categories),
         bottom: '2%',
         containLabel: true,
       },
@@ -257,8 +265,12 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         triggerEvent: true,
         axisTick: { alignWithLabel: true },
         axisLabel: {
-          interval: 0,
-          overflow: 'break',
+          width: chartConfig.xAxis?.axisLabel?.width ?? 90,
+          interval: chartConfig.xAxis?.axisLabel?.interval ?? 0,
+          overflow: chartConfig.xAxis?.axisLabel?.overflow ?? 'breakAll',
+          hideOverlap: chartConfig.xAxis?.axisLabel?.hideOverlap ?? false,
+          lineHeight: chartConfig.xAxis?.axisLabel?.lineHeight ?? 14,
+          margin: chartConfig.xAxis?.axisLabel?.margin ?? 12,
         },
         splitLine: this.buildXAxisVerticalLines(chartConfig),
       },
@@ -308,6 +320,25 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         type: xAxisConfig.verticalLineType ?? 'solid',
       },
     };
+  }
+
+  private resolveTopGridSpacing(
+    config: ConfigurableMultiSeriesScatterChartConfig,
+    categories: string[],
+  ): number {
+    const labelCfg = config.xAxis?.axisLabel;
+    const labelWidth = Math.max(40, labelCfg?.width ?? 90);
+    const estimatedCharsPerLine = Math.max(4, Math.floor(labelWidth / 7));
+    const longestCategoryLength = categories.reduce(
+      (max, category) => Math.max(max, String(category || '').length),
+      0,
+    );
+    const estimatedLines = Math.max(1, Math.ceil(longestCategoryLength / estimatedCharsPerLine));
+    const lineHeight = labelCfg?.lineHeight ?? 14;
+    const margin = labelCfg?.margin ?? 12;
+
+    // x-axis labels are rendered on top; increase top grid so wrapped labels are never clipped.
+    return 14 + estimatedLines * lineHeight + margin;
   }
 
   private buildPrimaryYAxis(config: ConfigurableMultiSeriesScatterChartConfig): any {
