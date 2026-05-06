@@ -2,7 +2,12 @@
   display: flex;
   flex-direction: column;
   width: min(820px, 92vw);
-  max-height: 88vh;
+  // Fixed height sized to comfortably show the "Theme and Layout Templates"
+  // tab without clipping. Other tabs (Custom Theme Builder, Slideshow) use
+  // the same envelope — their longer content scrolls inside .ts-tab-body
+  // instead of resizing the dialog. Capped at 88vh so small viewports don't
+  // overflow the screen.
+  height: min(540px, 88vh);
   background: var(--dvm-dialog-bg, #ffffff);
   color: var(--dvm-dialog-body-text, #0a0a0a);
 }
@@ -33,7 +38,29 @@
 }
 
 .ts-tabs {
-  flex: 0 0 auto;
+  // Grow to fill the dialog between header and footer so short-content tabs
+  // (e.g. standalone "Theme Templates", "Layout Templates") don't leave a
+  // blank band below. min-height:0 lets Material's internal panes shrink so
+  // overflow:auto on .ts-tab-body kicks in for tall content (Custom tab).
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  // Force Material's internal wrappers to fill the available column height
+  // so .ts-tab-body's flex:1 + overflow:auto can size against a real height.
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  ::ng-deep .mat-mdc-tab-body {
+    height: 100%;
+  }
+  ::ng-deep .mat-mdc-tab-body-content {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
 
   // Tab labels — Material's default gray is invisible on dark dialog.
   // Follow --dvm-dialog-body-text so they turn light on dark themes.
@@ -86,19 +113,22 @@
 }
 
 // ─── Templates grid ───
+// Tuned so 7 cards fit per row in the default 820px dialog (content ≈ 796px,
+// 6 gaps × 6px = 36px → ~108px per cell). minmax keeps it responsive on
+// narrower viewports — wraps to fewer columns naturally.
 .ts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+  gap: 6px;
 }
 
 .ts-card {
   position: relative;
   text-align: left;
-  padding: 8px;
+  padding: 6px;
   background: var(--dvm-card-bg, #ffffff);
   border: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   color: inherit;
@@ -116,26 +146,26 @@
 
 .ts-swatches {
   display: flex;
-  gap: 3px;
-  margin-bottom: 6px;
+  gap: 2px;
+  margin-bottom: 4px;
 
   .sw {
     flex: 1;
-    height: 26px;
-    border-radius: 4px;
+    height: 18px;
+    border-radius: 3px;
     border: 1px solid rgba(0, 0, 0, 0.1);
   }
 }
 
 .ts-card-name {
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11px;
   margin-bottom: 1px;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .ts-card-type {
-  font-size: 9px;
+  font-size: 8px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.6;
@@ -563,10 +593,10 @@
 .ts-spacer { flex: 1; }
 
 // ─── Custom Layout Templates tab ───
+// Same 7-per-row sizing as the theme grid — wireframe scales down with the
+// card so the row pattern is still readable at a glance.
 .ts-layout-grid {
-  // Slightly wider cards than the theme grid so the wireframe row preview
-  // has space to read at a glance.
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
 }
 
 .ts-layout-card {
@@ -574,16 +604,20 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding: 12px;
-  gap: 8px;
+  padding: 6px;
+  gap: 4px;
 }
 
 .ts-layout-preview {
+  // flex: 1 so the preview fills any extra card height left over after the
+  // grid stretches all cards in the row to match the tallest. Without it,
+  // shorter wireframes leave a visible empty band below.
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 6px;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 4px;
   // Tint derived from the foreground text color so the preview area reads
   // as a soft inset against the card surface in BOTH light and dark themes
   // (color-mix flips polarity automatically — dark ink on light, light ink
@@ -595,20 +629,20 @@
     var(--dvm-content-text, #0a0a0a) 14%,
     transparent
   );
-  min-height: 96px;
+  min-height: 56px;
 }
 
 .ts-layout-row {
   display: flex;
-  gap: 6px;
+  gap: 3px;
   flex: 1;
-  min-height: 18px;
+  min-height: 10px;
 }
 
 .ts-layout-cell {
   flex: 1;
-  min-height: 18px;
-  border-radius: 3px;
+  min-height: 10px;
+  border-radius: 2px;
   // Same color-mix trick — cells render as a clearly visible wireframe block
   // on both dark and light card surfaces without needing a theme attribute.
   background: rgba(127, 127, 127, 0.32);
