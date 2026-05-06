@@ -10,6 +10,7 @@ import {
   resolveLegendSymbolClass,
   resolveScatterColor,
   resolveScatterSymbol,
+  resolveScatterSymbolSize,
 } from './configurable-multi-series-scatter-chart.component';
 
 describe('ConfigurableMultiSeriesScatterChartComponent', () => {
@@ -102,5 +103,11 @@ describe('ConfigurableMultiSeriesScatterChartComponent', () => {
     expect(resolveLegendSymbolClass('circle', 0)).toBe('circle');
     expect(resolveLegendSymbolClass('path://M0,0L1,1', 0)).toBe('custom-a');
     expect(resolveLegendSymbolClass('path://M0,0L1,1', 1)).toBe('custom-b');
+  });
+
+  it('should scale pin symbols so their visible head matches the configured size', () => {
+    expect(resolveScatterSymbolSize('circle', { symbolSize: 14 })).toBe(14);
+    expect(resolveScatterSymbolSize('pin', { symbolSize: 14 })).toBe(23);
+    expect(resolveScatterSymbolSize('pin', { symbolSize: 14, symbolSizeMap: { pin: 18 } })).toBe(18);
   });
 });

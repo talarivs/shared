@@ -65,6 +65,7 @@ export interface ConfigurableMultiSeriesScatterChartConfig {
   colors?: string[];
   symbols?: string[];
   symbolSize?: number;
+  symbolSizeMap?: Record<string, number>;
   blockSize?: string;
   showPointLabels?: boolean;
   pointLabelKey?: string;
@@ -222,7 +223,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         name: seriesName,
         type: 'scatter',
         symbol,
-        symbolSize: chartConfig.symbolSize ?? 12,
+        symbolSize: resolveScatterSymbolSize(symbol, chartConfig),
         data: points,
         emphasis: {
           focus: 'series',
@@ -627,6 +628,22 @@ export function resolveScatterSymbol(
 ): string {
   const symbols = config.symbols?.length ? config.symbols : DEFAULT_SCATTER_SYMBOLS;
   return config.symbolMap?.[seriesName] || symbols[index % symbols.length];
+}
+
+export function resolveScatterSymbolSize(
+  symbol: string,
+  config: ConfigurableMultiSeriesScatterChartConfig,
+): number {
+  const baseSize = Number(config.symbolSize ?? 12);
+  const safeBaseSize = Number.isFinite(baseSize) && baseSize > 0 ? baseSize : 12;
+  const configuredSize = Number(config.symbolSizeMap?.[symbol]);
+  if (Number.isFinite(configuredSize) && configuredSize > 0) {
+    return configuredSize;
+  }
+
+  // ECharts' built-in pin draws the rounded head at 3/5 of the symbol box.
+  // Scale the box so the visible pin head matches the configured point size.
+  return symbol === 'pin' ? Math.round(safeBaseSize * 5 / 3) : safeBaseSize;
 }
 
 export function resolveLegendSymbolClass(symbol: string, index: number): string {
