@@ -2,7 +2,12 @@
   display: flex;
   flex-direction: column;
   width: min(820px, 92vw);
-  max-height: 88vh;
+  // Fixed height sized to comfortably show the "Theme and Layout Templates"
+  // tab without clipping. Other tabs (Custom Theme Builder, Slideshow) use
+  // the same envelope — their longer content scrolls inside .ts-tab-body
+  // instead of resizing the dialog. Capped at 88vh so small viewports don't
+  // overflow the screen.
+  height: min(540px, 88vh);
   background: var(--dvm-dialog-bg, #ffffff);
   color: var(--dvm-dialog-body-text, #0a0a0a);
 }
@@ -33,7 +38,29 @@
 }
 
 .ts-tabs {
-  flex: 0 0 auto;
+  // Grow to fill the dialog between header and footer so short-content tabs
+  // (e.g. standalone "Theme Templates", "Layout Templates") don't leave a
+  // blank band below. min-height:0 lets Material's internal panes shrink so
+  // overflow:auto on .ts-tab-body kicks in for tall content (Custom tab).
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  // Force Material's internal wrappers to fill the available column height
+  // so .ts-tab-body's flex:1 + overflow:auto can size against a real height.
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  ::ng-deep .mat-mdc-tab-body {
+    height: 100%;
+  }
+  ::ng-deep .mat-mdc-tab-body-content {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
 
   // Tab labels — Material's default gray is invisible on dark dialog.
   // Follow --dvm-dialog-body-text so they turn light on dark themes.
