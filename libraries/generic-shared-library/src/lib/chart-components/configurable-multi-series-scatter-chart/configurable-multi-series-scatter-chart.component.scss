@@ -17,7 +17,7 @@
   background: #fff;
   flex: 0 0 auto;
   inline-size: 100%;
-  margin-bottom: 0;
+  margin-bottom: -25px;
   overflow-x: auto;
   position: sticky;
   top: 0;
@@ -37,7 +37,7 @@
   border: 1px solid #9aa4ad;
   color: #2f3437;
   min-inline-size: calc(6.5rem * var(--dvm-font-scale, 1));
-  padding: 0.25rem 0.5rem;
+  padding: 0.1rem 0.5rem;
   text-align: center;
   vertical-align: middle;
 }
