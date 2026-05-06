@@ -311,7 +311,10 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
 
   private buildXAxisVerticalLines(config: ConfigurableMultiSeriesScatterChartConfig): any {
     const xAxisConfig = config.xAxis ?? {};
-    const showVerticalLines = xAxisConfig.showVerticalLines !== false;
+
+    // By default do not render vertical grid lines below the chart.
+    // Only show them when explicitly enabled via `xAxis.showVerticalLines: true` in config.
+    const showVerticalLines = xAxisConfig.showVerticalLines === false;
 
     return {
       show: showVerticalLines,
@@ -358,6 +361,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         formatter: (value: number) => formatPercentAxisValue(value, suffix, decimals),
       },
       splitLine: {
+        show: false,
         lineStyle: { type: 'dashed' },
       },
       triggerEvent: true,
