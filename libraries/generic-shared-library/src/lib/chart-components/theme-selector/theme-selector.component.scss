@@ -606,6 +606,28 @@
   align-items: stretch;
   padding: 6px;
   gap: 4px;
+  // .ts-card's default border (rgba(0,0,0,0.12)) collapses to invisible when
+  // a custom theme makes --dvm-card-bg match the dialog surface. Layer a
+  // theme-agnostic border + soft shadow on top so every card reads as a
+  // distinct tile regardless of the user's color choices. color-mix on
+  // --dvm-dialog-body-text auto-flips polarity for dark/light dialogs.
+  border-color: color-mix(
+    in srgb,
+    var(--dvm-dialog-body-text, #0a0a0a) 18%,
+    transparent
+  ) !important;
+  box-shadow: 0 1px 3px
+    color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 12%, transparent);
+
+  &:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--dvm-dialog-body-text, #0a0a0a) 30%,
+      transparent
+    ) !important;
+    box-shadow: 0 4px 10px
+      color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 18%, transparent);
+  }
 }
 
 .ts-layout-preview {
@@ -623,10 +645,10 @@
   // (color-mix flips polarity automatically — dark ink on light, light ink
   // on dark). Neutral rgba is the legacy-browser fallback.
   background: rgba(127, 127, 127, 0.08);
-  background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 8%, transparent);
+  background: color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 8%, transparent);
   border: 1px solid color-mix(
     in srgb,
-    var(--dvm-content-text, #0a0a0a) 14%,
+    var(--dvm-dialog-body-text, #0a0a0a) 14%,
     transparent
   );
   min-height: 56px;
@@ -646,7 +668,7 @@
   // Same color-mix trick — cells render as a clearly visible wireframe block
   // on both dark and light card surfaces without needing a theme attribute.
   background: rgba(127, 127, 127, 0.32);
-  background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 30%, transparent);
+  background: color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 30%, transparent);
 }
 
 .ts-layout-card.active .ts-layout-cell {
