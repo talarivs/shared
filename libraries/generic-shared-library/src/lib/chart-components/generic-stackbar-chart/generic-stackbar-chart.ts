@@ -467,7 +467,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   // CUSTOM CLICK HANDLING (GenericStackbar-specific logic that differs from the generic wrapper)
   // ========================
 
-  private setupCustomClickEvent(): void {
+  protected setupCustomClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (params?.componentType === 'legend') {
@@ -524,7 +524,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
     }
   }
 
-  private handleYearAxisClick(rawValue: string, idx: number, params: any): void {
+  protected handleYearAxisClick(rawValue: string, idx: number, params: any): void {
     const clickedYear = this.xAxisYearsRaw[idx] || this.xAxisYears[idx] || rawValue;
     if (!clickedYear) return;
 
@@ -636,12 +636,12 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   // HELPERS
   // ========================
 
-  private extractYearFromCategory(cat: string): string {
+  protected extractYearFromCategory(cat: string): string {
     const m = String(cat).match(/(19|20)\d{2}/);
     return m ? m[0] : '';
   }
 
-  private extractQuarterFromCategory(cat: string): string {
+  protected extractQuarterFromCategory(cat: string): string {
     const str = String(cat ?? '').toUpperCase();
     const qMatch = str.match(/\bQ\s*([1-4])\b/);
     if (qMatch) return `Q${qMatch[1]}`;
@@ -671,7 +671,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
   // KEYBOARD & RESIZE
   // ========================
 
-  private addKeyboardListeners(): void {
+  protected addKeyboardListeners(): void {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);

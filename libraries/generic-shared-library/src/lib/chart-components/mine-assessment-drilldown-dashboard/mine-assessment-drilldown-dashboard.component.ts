@@ -445,11 +445,11 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return `${item.label}:${item.value}`;
   }
 
-  private get dashboardConfig(): any {
+  protected get dashboardConfig(): any {
     return this.data?.dashboardConfig || this.data?.mineAssessmentConfig || {};
   }
 
-  private loadData(filters?: any): void {
+  protected loadData(filters?: any): void {
     const inlineData = this.data?.widgetData || this.data?.data || this.data?.dashboardData;
 
     if (!this.data?.apiUrl && inlineData) {
@@ -484,7 +484,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       });
   }
 
-  private consumeResponse(response: any): void {
+  protected consumeResponse(response: any): void {
     const payload = this.resolvePayload(response);
     if (!payload) {
       this.hasError = true;
@@ -519,7 +519,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     this.hasError = false;
   }
 
-  private resolvePayload(response: any): any {
+  protected resolvePayload(response: any): any {
     const paths = [
       this.dashboardConfig?.dataPath,
       this.data?.dataKey,
@@ -537,7 +537,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return response;
   }
 
-  private normalizeTree(payload: any): NormalizedNode[] {
+  protected normalizeTree(payload: any): NormalizedNode[] {
     const treeCfg = this.dashboardConfig?.tree || {};
     const sourcePath = treeCfg.sourcePath || this.dashboardConfig?.treePath || 'tree';
     const rawTree = this.getPath(payload, sourcePath) ?? this.getPath(payload, 'drillDownTree');
@@ -546,7 +546,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return list.map((item, index) => this.normalizeNode(item, index, 0));
   }
 
-  private normalizeNode(raw: any, index: number, level: number, parent?: NormalizedNode): NormalizedNode {
+  protected normalizeNode(raw: any, index: number, level: number, parent?: NormalizedNode): NormalizedNode {
     const mapping = this.dashboardConfig?.nodeMapping || {};
     const childrenPath = mapping.children || 'children';
     const label = String(
@@ -587,7 +587,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return node;
   }
 
-  private normalizeSummary(payload: any): SummaryItem[] {
+  protected normalizeSummary(payload: any): SummaryItem[] {
     const summaryCfg = this.dashboardConfig?.summary || {};
     const mapping = summaryCfg.mapping || {};
     const sourcePath = summaryCfg.sourcePath || this.dashboardConfig?.summaryPath || 'summary';
@@ -616,7 +616,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private applyInitialState(): void {
+  protected applyInitialState(): void {
     const initialDepth = Number(this.dashboardConfig?.selection?.initialExpandDepth ?? 1);
     this.expandToDepth(this.rootNodes, initialDepth);
 
@@ -630,7 +630,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     }
   }
 
-  private expandToDepth(nodes: NormalizedNode[], maxDepth: number): void {
+  protected expandToDepth(nodes: NormalizedNode[], maxDepth: number): void {
     nodes.forEach((node) => {
       if (node.level < maxDepth && node.children.length) {
         this.expandedNodeIds.add(node.id);
@@ -641,11 +641,11 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private keepValidIds(ids: Set<string>): Set<string> {
+  protected keepValidIds(ids: Set<string>): Set<string> {
     return new Set(Array.from(ids).filter((id) => this.nodeLookup.has(id)));
   }
 
-  private rebuildVisibleNodes(): void {
+  protected rebuildVisibleNodes(): void {
     const query = this.searchTerm.trim().toLowerCase();
     const rows: VisibleNode[] = [];
 
@@ -678,20 +678,20 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     this.cdr.detectChanges();
   }
 
-  private nodeMatchesQuery(node: NormalizedNode, query: string): boolean {
+  protected nodeMatchesQuery(node: NormalizedNode, query: string): boolean {
     if (!query) return true;
     if (node.label.toLowerCase().includes(query)) return true;
     return node.children.some((child) => this.nodeMatchesQuery(child, query));
   }
 
-  private refreshContext(): void {
+  protected refreshContext(): void {
     this.chartSegments = this.buildChartSegments();
     this.infoCards = this.buildInfoCards();
     this.centerLabelLines = this.buildCenterLabel();
     this.renderDonutChart();
   }
 
-  private buildChartSegments(): DonutSegment[] {
+  protected buildChartSegments(): DonutSegment[] {
     const nodes = this.getContextNodes();
     const palette = this.dashboardConfig?.colors || this.dashboardConfig?.donut?.colors || [
       '#d92f2f',
@@ -713,7 +713,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     }));
   }
 
-  private getContextNodes(): NormalizedNode[] {
+  protected getContextNodes(): NormalizedNode[] {
     const topSelected = this.getTopSelectedNodes();
     if (topSelected.length === 1 && topSelected[0].children.length) {
       return topSelected[0].children;
@@ -733,7 +733,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return this.rootNodes;
   }
 
-  private getTopSelectedNodes(): NormalizedNode[] {
+  protected getTopSelectedNodes(): NormalizedNode[] {
     const selectedNodes = Array.from(this.selectedNodeIds)
       .map((id) => this.nodeLookup.get(id))
       .filter((node): node is NormalizedNode => !!node);
@@ -748,7 +748,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private buildInfoCards(): InfoCard[] {
+  protected buildInfoCards(): InfoCard[] {
     const cfg = this.dashboardConfig?.infoCards || {};
     const definitionCards = this.buildConfiguredInfoCards(cfg);
     if (definitionCards.length > 0) return definitionCards;
@@ -774,7 +774,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private normalizeInfoItems(rawItems: any, mapping: any): InfoCardItem[] {
+  protected normalizeInfoItems(rawItems: any, mapping: any): InfoCardItem[] {
     const source = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];
     return source.map((item: any, index: number) => {
       const label = String(
@@ -792,7 +792,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private buildConfiguredInfoCards(cfg: any): InfoCard[] {
+  protected buildConfiguredInfoCards(cfg: any): InfoCard[] {
     const definitions = Array.isArray(cfg.definitions) ? cfg.definitions : [];
     if (!definitions.length) return [];
 
@@ -824,7 +824,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private buildConfiguredInfoCardItems(items: any, source: any): InfoCardItem[] {
+  protected buildConfiguredInfoCardItems(items: any, source: any): InfoCardItem[] {
     const list = Array.isArray(items) ? items : [];
     return list.map((item: any, index: number) => {
       const rawValue = item.value !== undefined
@@ -838,7 +838,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private infoCardDefinitionMatchesNode(definition: any, node: NormalizedNode): boolean {
+  protected infoCardDefinitionMatchesNode(definition: any, node: NormalizedNode): boolean {
     if (definition.nodeId && String(definition.nodeId) === node.id) return true;
     if (definition.nodeLabel && this.sameText(definition.nodeLabel, node.label)) return true;
     if (definition.nodeField && definition.nodeValue !== undefined) {
@@ -850,7 +850,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return false;
   }
 
-  private resolveInfoCardDefinitionNode(definition: any): NormalizedNode | undefined {
+  protected resolveInfoCardDefinitionNode(definition: any): NormalizedNode | undefined {
     if (definition.nodeId) {
       return this.nodeLookup.get(String(definition.nodeId)) || this.findNodeByLabel(String(definition.nodeId));
     }
@@ -870,7 +870,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return undefined;
   }
 
-  private buildCenterLabel(): string[] {
+  protected buildCenterLabel(): string[] {
     const donutCfg = this.dashboardConfig?.donut || {};
     const cfg = donutCfg.centerLabel || {};
     const primaryNode = this.getPrimaryContextNode();
@@ -891,7 +891,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     ].filter((line) => !!line);
   }
 
-  private renderDonutChart(): void {
+  protected renderDonutChart(): void {
     if (!this.chartHost?.nativeElement) return;
 
     if (!this.chartSegments.length) {
@@ -980,7 +980,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     setTimeout(() => this.resizeChart(), 0);
   }
 
-  private formatDonutLabel(params: any, total: number, labelMode: string, labelFormat: any, donutCfg: any): string {
+  protected formatDonutLabel(params: any, total: number, labelMode: string, labelFormat: any, donutCfg: any): string {
     if (labelMode === 'none') return '';
 
     const name = String(params?.name || '');
@@ -999,7 +999,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return [wrappedName, formattedValue].filter(Boolean).join('\n');
   }
 
-  private wrapDonutLabel(label: string, maxLineLength: number, maxLines: number): string {
+  protected wrapDonutLabel(label: string, maxLineLength: number, maxLines: number): string {
     if (!label) return '';
 
     const words = label.split(/\s+/).filter(Boolean);
@@ -1028,14 +1028,14 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       .join('\n');
   }
 
-  private truncateLabelLine(value: string, maxLength: number, addEllipsis: boolean): string {
+  protected truncateLabelLine(value: string, maxLength: number, addEllipsis: boolean): string {
     if (value.length <= maxLength && !addEllipsis) return value;
     if (maxLength <= 1) return value.slice(0, maxLength);
     const suffix = addEllipsis ? '...' : '';
     return `${value.slice(0, Math.max(1, maxLength - suffix.length))}${suffix}`;
   }
 
-  private formatTooltip(params: any, total: number): string {
+  protected formatTooltip(params: any, total: number): string {
     const donutCfg = this.dashboardConfig?.donut || {};
     const fields = donutCfg.tooltip?.fields;
     const raw = params?.data?.raw || {};
@@ -1059,18 +1059,18 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return `${params?.marker || ''}${params?.name || ''}: ${this.formatValue(value, donutCfg.valueFormat)}`;
   }
 
-  private resizeChart(): void {
+  protected resizeChart(): void {
     setTimeout(() => this.chart?.resize(), 0);
   }
 
-  private focusNode(node: NormalizedNode, rebuild = true): void {
+  protected focusNode(node: NormalizedNode, rebuild = true): void {
     this.focusedNodeId = node.id;
     if (rebuild) {
       this.refreshContext();
     }
   }
 
-  private emitSelection(): void {
+  protected emitSelection(): void {
     if (!this.data?.filterKey) return;
 
     const topSelected = this.getTopSelectedNodes();
@@ -1095,7 +1095,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     this.chartFilterHandler.updateFilterSelection(this.data, groupedPayload, groupedPayload);
   }
 
-  private buildGroupedFilterPayload(selectedPayload: any[]): Record<string, any[]> {
+  protected buildGroupedFilterPayload(selectedPayload: any[]): Record<string, any[]> {
     const keys = this.getConfiguredFilterKeys();
     if (!keys.length) {
       return { value: selectedPayload };
@@ -1107,7 +1107,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     }, {});
   }
 
-  private getConfiguredFilterKeys(): string[] {
+  protected getConfiguredFilterKeys(): string[] {
     if (Array.isArray(this.data?.filterKey)) {
       return this.data.filterKey.map((key: any) => String(key));
     }
@@ -1118,19 +1118,19 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       .filter((key) => !!key);
   }
 
-  private getPrimaryContextNode(): NormalizedNode | undefined {
+  protected getPrimaryContextNode(): NormalizedNode | undefined {
     const topSelected = this.getTopSelectedNodes();
     if (topSelected[0]) return topSelected[0];
     if (this.focusedNodeId) return this.nodeLookup.get(this.focusedNodeId);
     return undefined;
   }
 
-  private defaultCardPosition(index: number): string {
+  protected defaultCardPosition(index: number): string {
     const positions = ['top', 'right', 'right-bottom', 'bottom', 'left-bottom', 'left'];
     return positions[index % positions.length];
   }
 
-  private resolveNodeColor(node: NormalizedNode, index: number, palette: string[]): string {
+  protected resolveNodeColor(node: NormalizedNode, index: number, palette: string[]): string {
     const colorMap = this.dashboardConfig?.colorMap || this.dashboardConfig?.donut?.colorMap || {};
     return node.color
       || colorMap[node.id]
@@ -1139,7 +1139,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       || '#607d8b';
   }
 
-  private resolveInfoCardAccent(card: InfoCard): string {
+  protected resolveInfoCardAccent(card: InfoCard): string {
     const colorMap = this.dashboardConfig?.colorMap || this.dashboardConfig?.donut?.colorMap || {};
     const matchedNode = this.findNodeByLabel(card.title)
       || (card.raw ? Array.from(this.nodeLookup.values()).find((node) => node.raw === card.raw) : undefined);
@@ -1149,7 +1149,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       || '#626262';
   }
 
-  private getThresholdStyle(value: any): Record<string, string> {
+  protected getThresholdStyle(value: any): Record<string, string> {
     const thresholds = this.dashboardConfig?.thresholds;
     const numberValue = Number(value);
     if (!Array.isArray(thresholds) || isNaN(numberValue)) return {};
@@ -1167,7 +1167,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     };
   }
 
-  private collectDescendantIds(node: NormalizedNode): string[] {
+  protected collectDescendantIds(node: NormalizedNode): string[] {
     const ids: string[] = [];
     const visit = (current: NormalizedNode): void => {
       current.children.forEach((child) => {
@@ -1179,7 +1179,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return ids;
   }
 
-  private ensureAncestorsExpanded(node: NormalizedNode): void {
+  protected ensureAncestorsExpanded(node: NormalizedNode): void {
     let parentId = node.parentId;
     while (parentId) {
       this.expandedNodeIds.add(parentId);
@@ -1187,7 +1187,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     }
   }
 
-  private findNodeByLabel(label: string): NormalizedNode | undefined {
+  protected findNodeByLabel(label: string): NormalizedNode | undefined {
     const normalizedLabel = this.normalizeText(label);
     if (!normalizedLabel) return undefined;
 
@@ -1195,15 +1195,15 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
       || Array.from(this.nodeLookup.values()).find((node) => this.normalizeText(node.label) === normalizedLabel);
   }
 
-  private sameText(left: any, right: any): boolean {
+  protected sameText(left: any, right: any): boolean {
     return this.normalizeText(left) === this.normalizeText(right);
   }
 
-  private normalizeText(value: any): string {
+  protected normalizeText(value: any): string {
     return String(value ?? '').trim().toLowerCase();
   }
 
-  private getPath(source: any, path?: string, fallback?: any): any {
+  protected getPath(source: any, path?: string, fallback?: any): any {
     if (!path) return source ?? fallback;
     if (source === undefined || source === null) return fallback;
 
@@ -1219,7 +1219,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return cursor === undefined ? fallback : cursor;
   }
 
-  private formatValue(value: any, rule?: FormatRule): string {
+  protected formatValue(value: any, rule?: FormatRule): string {
     if (rule?.template) {
       return this.interpolate(rule.template, { value });
     }
@@ -1263,7 +1263,7 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     return `${rule?.prefix || ''}${formatted}${suffix}`;
   }
 
-  private interpolate(template: string, context: Record<string, any>): string {
+  protected interpolate(template: string, context: Record<string, any>): string {
     return String(template).replace(/\{([^}]+)\}/g, (_match, key) => {
       const raw = key === 'value'
         ? context[key]
@@ -1272,12 +1272,12 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
     });
   }
 
-  private toNumber(value: any): number {
+  protected toNumber(value: any): number {
     const parsed = Number(value);
     return isNaN(parsed) || !isFinite(parsed) ? 0 : parsed;
   }
 
-  private slugify(value: string): string {
+  protected slugify(value: string): string {
     return value
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')

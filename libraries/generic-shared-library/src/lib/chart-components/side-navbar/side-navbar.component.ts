@@ -191,7 +191,7 @@ export class SideNavbarComponent implements OnDestroy {
 
   /** Tear down the drag — optionally persist the new width and trigger the
    *  same staged reflow used by collapse/expand so chart widgets resize. */
-  private endSidebarResize(commit: boolean): void {
+  protected endSidebarResize(commit: boolean): void {
     this.isResizingSidebar = false;
     this.resizePointerId = null;
     window.removeEventListener('pointermove', this.onResizePointerMove);
@@ -203,14 +203,14 @@ export class SideNavbarComponent implements OnDestroy {
     }
   }
 
-  private clampSidebarWidth(width: number): number {
+  protected clampSidebarWidth(width: number): number {
     return Math.min(
       SideNavbarComponent.SIDEBAR_MAX_WIDTH,
       Math.max(SideNavbarComponent.SIDEBAR_MIN_WIDTH, Math.round(width)),
     );
   }
 
-  private persistSidebarWidth(): void {
+  protected persistSidebarWidth(): void {
     try {
       localStorage.setItem(
         SideNavbarComponent.SIDEBAR_WIDTH_STORAGE_KEY,
@@ -221,7 +221,7 @@ export class SideNavbarComponent implements OnDestroy {
     }
   }
 
-  private loadSidebarWidth(): void {
+  protected loadSidebarWidth(): void {
     try {
       const raw = localStorage.getItem(
         SideNavbarComponent.SIDEBAR_WIDTH_STORAGE_KEY,
@@ -241,7 +241,7 @@ export class SideNavbarComponent implements OnDestroy {
    * Use Case 2: CLIENT_LOGO_SRC provided → show client logo alone.
    * Colors (toolbar/sidebar bg + text) are controlled by ThemeService via CSS variables.
    */
-  private initLogos(): void {
+  protected initLogos(): void {
     const env = environment as any;
     const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
     this.useAltSidenav = useAlt;
@@ -366,7 +366,7 @@ export class SideNavbarComponent implements OnDestroy {
    * sidebar transition window. Fire staged reflows so late-mounted widgets also
    * recalculate dimensions after expand/collapse.
    */
-  private scheduleDesktopReflow(): void {
+  protected scheduleDesktopReflow(): void {
     // Immediate pass
     this.responsiveLayoutService.triggerReflow();
 

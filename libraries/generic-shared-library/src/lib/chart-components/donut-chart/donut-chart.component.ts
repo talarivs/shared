@@ -131,7 +131,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.updateArrowVisibility();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         let chartData: DonutSegment[] = [];
@@ -153,7 +153,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private transformDonutData(
+  protected transformDonutData(
     rawData: any[],
     categoryKey: string,
     valueKey: string,
@@ -194,7 +194,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     return transformedData;
   }
 
-  private buildChart(): void {
+  protected buildChart(): void {
     if (!this.chartData?.length) return;
 
     const theme = this.themeService.resolve(this.data?.themeOverrides);
@@ -298,7 +298,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => this.myChart?.resize(), 0);
   }
 
-  private attachResizeObserver(chartDom: HTMLElement): void {
+  protected attachResizeObserver(chartDom: HTMLElement): void {
     if (this.resizeObserver || typeof ResizeObserver === 'undefined') return;
 
     this.resizeObserver = new ResizeObserver(() => {

@@ -929,7 +929,7 @@ export class StackedHorizontalBarChartComponent
   }
 
   // Format numeric values for labels
-  private formatLabelValue(v: any): string {
+  protected formatLabelValue(v: any): string {
     const n = Number(v) || 0;
     const abs = Math.abs(n);
     if (abs >= 1000000) return `${Math.round(n / 1000000)}M`;

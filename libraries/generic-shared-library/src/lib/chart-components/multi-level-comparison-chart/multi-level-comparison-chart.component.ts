@@ -168,7 +168,7 @@ export class MultiLevelComparisonChartComponent
     }
   }
 
-  private onDataAssigned(): void {
+  protected onDataAssigned(): void {
     if (!this.data) return;
 
     // Capture original function name and any alternate functions declared in JSON
@@ -203,7 +203,7 @@ export class MultiLevelComparisonChartComponent
   }
 
 
-  private loadChartData(filters?: any): void {
+  protected loadChartData(filters?: any): void {
     console.log('MultiLevelComparisonChartComponent: loadChartData called, filters:', filters, 'data:', this.data);
     try {
       if ((!this.data.functionName || this.data.functionName === '') && Array.isArray(this.data?.endpoints) && this.data.endpoints.length) {
@@ -237,7 +237,7 @@ export class MultiLevelComparisonChartComponent
   // ── helpers ────────────────────────────────────────────────────────────
 
   /** Resolve a key from JSON config (this.data). No hardcoded fallbacks. */
-  private key(field: string): string {
+  protected key(field: string): string {
     const val = this.data?.[field];
     if (!val) {
       console.warn(`[MultiLevelComparisonChart] Missing key '${field}' in JSON config.`);
@@ -246,7 +246,7 @@ export class MultiLevelComparisonChartComponent
   }
 
   /** Walk a dot-separated path into an object */
-  private getByPath(obj: any, path: string): any {
+  protected getByPath(obj: any, path: string): any {
     return path.split('.').reduce((cur: any, part: string) => {
       if (cur === null || cur === undefined) return undefined;
       return /^\d+$/.test(part) ? cur[Number(part)] : cur[part];
@@ -254,7 +254,7 @@ export class MultiLevelComparisonChartComponent
   }
 
   /** Try multiple paths and return the first hit */
-  private tryPaths(obj: any, paths: string[]): any {
+  protected tryPaths(obj: any, paths: string[]): any {
     for (const p of paths) {
       const val = this.getByPath(obj, p);
       if (val !== undefined) return val;
@@ -1056,7 +1056,7 @@ const barSeriesName =
     document.addEventListener('mouseup', this.upHandler!);
   }
 
-  private onScrollbarDrag(event: MouseEvent): void {
+  protected onScrollbarDrag(event: MouseEvent): void {
     if (!this.isScrollbarDragging) return;
     const containerWidth = this.chartRef?.nativeElement?.clientWidth || 600;
     const maxScroll = Math.max(0, this.totalEngineCount - this.maxVisibleEngines);
@@ -1076,7 +1076,7 @@ const barSeriesName =
     }
   }
 
-  private onScrollbarMouseUp(): void {
+  protected onScrollbarMouseUp(): void {
     this.isScrollbarDragging = false;
     if (this.dragHandler) {
       document.removeEventListener('mousemove', this.dragHandler);

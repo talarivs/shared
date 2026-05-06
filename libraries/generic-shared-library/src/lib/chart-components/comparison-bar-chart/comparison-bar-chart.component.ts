@@ -30,12 +30,12 @@ export class ComparisonBarChartComponent implements OnDestroy {
   private readonly tipValueClearance = 12;
   private readonly firstBarLevelStep = 16;
 
-  private get comparisonType(): 'first-bar' | 'adjacent' {
+  protected get comparisonType(): 'first-bar' | 'adjacent' {
     const mode = `${this.data?.comparisonType || 'first-bar'}`.toLowerCase();
     return mode === 'adjacent' ? 'adjacent' : 'first-bar';
   }
 
-  private get connectorEnabled(): boolean {
+  protected get connectorEnabled(): boolean {
     const raw = this.data?.showConnector ?? this.data?.connectorEnabled;
     if (raw === undefined || raw === null) {
       return true;
@@ -52,7 +52,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     return this.connectorEnabled && this.values.length > 1;
   }
 
-  private get comparisonBubblesEnabled(): boolean {
+  protected get comparisonBubblesEnabled(): boolean {
     const raw = this.data?.showComparisonBubbles;
     if (raw === undefined || raw === null) {
       return true;
@@ -125,7 +125,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
       });
   }
 
-  private onDataAssigned(): void {
+  protected onDataAssigned(): void {
     if (!this.data) {
       return;
     }
@@ -143,7 +143,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     this.destroy$.complete();
   }
 
-  private loadChartData(filters?: any): void {
+  protected loadChartData(filters?: any): void {
     this.configService.getConfig(
       this.data.apiUrl,
       this.data,
@@ -164,7 +164,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     });
   }
 
-  private extractChartData(response: any): { labels: string[]; values: number[]; comparisons?: Array<number | null>; overallChange?: number } {
+  protected extractChartData(response: any): { labels: string[]; values: number[]; comparisons?: Array<number | null>; overallChange?: number } {
     const responsePath = this.data?.responsePath;
     const comparisonResponsePath = this.data?.comparisonResponsePath;
     const dataKey = this.data?.dataKey || 'groupData';
@@ -245,7 +245,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     };
   }
 
-  private resolveBaseData(response: any, dataKey: string): any {
+  protected resolveBaseData(response: any, dataKey: string): any {
     if (!response || typeof response !== 'object') {
       return response;
     }
@@ -282,7 +282,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     return response;
   }
 
-  private bindDirectData(source: any): void {
+  protected bindDirectData(source: any): void {
     this.labels = source?.labels || [];
     this.values = source?.values || [];
 
@@ -466,7 +466,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     return this.getConnectorBottom() - 9;
   }
 
-  private getByPath(source: any, path: string): any {
+  protected getByPath(source: any, path: string): any {
     return path.split('.').reduce((acc: any, key: string) => {
       if (acc === null || acc === undefined) {
         return undefined;
@@ -480,7 +480,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     }, source);
   }
 
-  private extractArrayComparisons(
+  protected extractArrayComparisons(
     groupData: any[],
     comparisonBaseData: any,
     percentageKey: string,
@@ -501,7 +501,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
       .map((item: any) => this.readComparisonValue(item, percentageKey));
   }
 
-  private extractObjectComparisons(
+  protected extractObjectComparisons(
     groupData: any,
     comparisonBaseData: any,
     orderedKeys: string[],
@@ -516,7 +516,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
       .map((key) => this.readComparisonValue(comparisonSource?.[key], percentageKey));
   }
 
-  private readComparisonValue(entry: any, percentageKey: string): number | null {
+  protected readComparisonValue(entry: any, percentageKey: string): number | null {
     if (entry === null || entry === undefined) {
       return null;
     }
@@ -530,7 +530,7 @@ export class ComparisonBarChartComponent implements OnDestroy {
     return Number.isFinite(scalarValue) ? scalarValue : null;
   }
 
-  private normalizeComparisons(
+  protected normalizeComparisons(
     sourceComparisons: any,
     valuesLength: number
   ): Array<number | null> | null {

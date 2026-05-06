@@ -128,7 +128,7 @@ export class SideEntityFormComponent implements OnInit, OnDestroy {
     });
   }
   
-  private generateFormFieldsFromRecord(): void {
+  protected generateFormFieldsFromRecord(): void {
     if (!this.editableRecord) {
       this.formFields = [];
       return;
@@ -142,7 +142,7 @@ export class SideEntityFormComponent implements OnInit, OnDestroy {
       }));
   }
 
-  private toTitleCase(str: string): string {
+  protected toTitleCase(str: string): string {
     // This helper function converts snake_case and camelCase to Title Case
     str = str.replace(/_/g, ' ');
     str = str.replace(/([a-z])([A-Z])/g, ' $2');

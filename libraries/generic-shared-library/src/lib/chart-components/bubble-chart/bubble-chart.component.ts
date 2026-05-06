@@ -172,7 +172,7 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
   }
 
   // Custom click: bubble extracts point name from data[3]
-  private setupCustomClickEvent(): void {
+  protected setupCustomClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (params.componentType === 'xAxis') {

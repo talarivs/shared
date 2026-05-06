@@ -241,7 +241,7 @@ export class HorizontalBarChartComponent implements AfterViewInit, OnDestroy {
   }
 
   // Custom click: horizontal bar has y-axis for categories (inverted from standard)
-  private setupCustomClickEvent(): void {
+  protected setupCustomClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       if (params.componentType === 'yAxis') {

@@ -150,7 +150,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private handleResponse(res: any): void {
+  protected handleResponse(res: any): void {
     const treeData = this.extractTreeData(res);
     this.originalTreemapData = JSON.parse(JSON.stringify(treeData));
 
@@ -174,7 +174,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.hideLoading();
   }
 
-  private handleError(): void {
+  protected handleError(): void {
     this.hasError = true;
     this.errorMessage = 'No Data available for the chart.';
     this.myChart?.clear();
@@ -722,7 +722,7 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private isInFullscreenFocus(): boolean {
+  protected isInFullscreenFocus(): boolean {
     const fullscreenEl = document.fullscreenElement as HTMLElement | null;
     if (!fullscreenEl) {
       return false;
