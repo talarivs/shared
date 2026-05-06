@@ -76,6 +76,28 @@
   ::ng-deep .mdc-tab-indicator__content--underline {
     border-color: var(--dvm-btn-primary-bg, #043D63) !important;
   }
+
+  // Pagination chevrons (◀ ▶) — Material gives them a low-contrast default
+  // ink that vanishes on dark dialogs (high contrast / executive dark). Pin
+  // to the dialog body text token + show a subtle hover state so they stay
+  // discoverable on every theme.
+  ::ng-deep .mat-mdc-tab-header-pagination {
+    opacity: 1 !important;
+
+    &.mat-mdc-tab-header-pagination-disabled {
+      opacity: 0.35 !important;
+    }
+  }
+
+  ::ng-deep .mat-mdc-tab-header-pagination-chevron {
+    border-color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 0.85;
+  }
+
+  ::ng-deep .mat-mdc-tab-header-pagination:hover
+    .mat-mdc-tab-header-pagination-chevron {
+    opacity: 1;
+  }
 }
 
 .ts-tab-body {
@@ -271,7 +293,22 @@
   display: flex;
   gap: 8px;
   margin-top: 8px;
+  margin-bottom: 14px; // breathing room before the next section divider
   flex-wrap: wrap;
+}
+
+// ─── Section dividers (shared across tabs) ───
+// Every section header that's NOT the first one in the tab body gets a top
+// divider + extra spacing — same for `.ts-custom-presets` since it's a
+// section wrapper rather than a bare header. Keeps the combined "Theme and
+// Layout Templates" tab visually separated into Default / Custom / Layout
+// without needing to hand-place dividers in the HTML.
+.ts-tab-body > .ts-section-header ~ .ts-section-header,
+.ts-tab-body > .ts-custom-presets {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid
+    color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 14%, transparent);
 }
 
 .ts-edit-custom-btn,
