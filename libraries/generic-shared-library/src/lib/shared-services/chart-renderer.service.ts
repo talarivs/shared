@@ -193,7 +193,7 @@ export class ChartRendererService {
             case 'notes':
                 component = Notes;
                 break;
-            case 'static-screen':
+            case 'image-show':
                 component = ImageShow;
                 break;
             case 'multiselect-toggle':
