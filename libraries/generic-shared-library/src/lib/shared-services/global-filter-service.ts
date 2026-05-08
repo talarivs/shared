@@ -130,6 +130,33 @@ export class GlobalFilterService {
   getCurrentFilters(): any {
     return this.filters;
   }
+
+  getNavigationFiltersForWidget(widgetId?: string): any | undefined {
+    if (!widgetId) return undefined;
+
+    const filters = this.getCurrentFilters();
+    const navigationRequestParams = filters?.navigationRequestParams;
+    if (!navigationRequestParams || typeof navigationRequestParams !== 'object') {
+      return undefined;
+    }
+
+    const listeners = this.normalizeFilterListener(filters?.navigationFilterListener);
+    if (!listeners.length || !listeners.includes(widgetId)) {
+      return undefined;
+    }
+
+    return {
+      ...filters,
+      requestParams: {
+        ...(filters?.requestParams || {}),
+        ...navigationRequestParams,
+      },
+      widgetId: null,
+      filterListener: listeners,
+      sourceWidgetId: filters?.navigationSourceWidgetId || filters?.sourceWidgetId,
+    };
+  }
+
   updateAllFilters(newFilters: any): void {
     this.filters = newFilters;
     this.selectedFilters = {};
@@ -166,6 +193,19 @@ export class GlobalFilterService {
       skipReload: true,
     });
   }
+
+  private normalizeFilterListener(rawValue: unknown): string[] {
+    const rawList = Array.isArray(rawValue)
+      ? rawValue
+      : typeof rawValue === 'string'
+        ? rawValue.split(',')
+        : [];
+
+    return rawList
+      .map((item) => String(item || '').trim())
+      .filter((item) => !!item);
+  }
+
   downloadExcel(apiUrl: string, filterPayload: any): Observable<Blob> {
     return this.http.post(apiUrl, filterPayload, {
       responseType: 'blob',
