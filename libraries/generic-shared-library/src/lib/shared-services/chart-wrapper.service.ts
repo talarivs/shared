@@ -149,11 +149,24 @@ export class ChartWrapperInstance {
     this.chartType = chartType;
     this.subscribeToFilters();
 
+    const navigationFilters = this.globalFilterService.getNavigationFiltersForWidget(data?.widgetId);
+    if (navigationFilters) {
+      return navigationFilters;
+    }
+
+    const currentFilters = this.globalFilterService.getCurrentFilters();
+    if (
+      this.hasInitialFilterState(currentFilters) &&
+      this.chartFilterHandler.shouldReload(currentFilters, data?.widgetId)
+    ) {
+      return currentFilters;
+    }
+
     // When requiredFilterKey is set and met, this chart was dynamically created
     // after the required filter was selected. Return current filters so the chart
     // can use them in its initial load (avoids a wasted empty-payload call).
     if (data?.requiredFilterKey && this.isRequiredFilterMet()) {
-      return this.globalFilterService.getCurrentFilters();
+      return currentFilters;
     }
     return null;
   }
@@ -309,6 +322,14 @@ export class ChartWrapperInstance {
       }
       this.callbacks.onReload(filtersToUse);
     });
+  }
+
+  private hasInitialFilterState(filters: any): boolean {
+    return !!(
+      Object.keys(filters?.queryParams || {}).length ||
+      Object.keys(filters?.requestParams || {}).length ||
+      filters?.filterListener
+    );
   }
 
   // ========================
@@ -1166,14 +1187,50 @@ export function executeNavigationFromConfig(router: Router, data: any, params: a
     return out;
   };
 
+  const normalizeListenerWidgets = (rawValue: any): string[] | undefined => {
+    const resolvedValue = resolveValue(rawValue);
+    const rawList = Array.isArray(resolvedValue)
+      ? resolvedValue
+      : typeof resolvedValue === 'string'
+        ? resolvedValue.split(',')
+        : [];
+
+    const listeners = rawList
+      .map((item: any) => String(item || '').trim())
+      .filter((item: string) => !!item);
+
+    return listeners.length ? listeners : undefined;
+  };
+
+  const resolveListenerWidgets = (): string[] | undefined =>
+    normalizeListenerWidgets(
+      action.listenerWidget ??
+      action.listenerWidgets ??
+      action.ListenerWidget ??
+      action.ListenerWidgets ??
+      action.listnerWidget ??
+      action.listnerWidgets ??
+      action.ListnerWidget ??
+      action.ListnerWidgets ??
+      action.Listnerwidget,
+    );
+
   const resolveState = (): Record<string, any> | undefined => {
     const state = resolveMap(action.state);
     const payload = resolveMap(action.payload);
+    const listenerWidgets = resolveListenerWidgets();
+    const enrichedPayload = listenerWidgets
+      ? {
+          ...(payload || {}),
+          filterListener: listenerWidgets,
+          listenerWidget: listenerWidgets,
+        }
+      : payload;
     if (action.stateKey) {
-      return { ...(state || {}), [action.stateKey]: payload || {} };
+      return { ...(state || {}), [action.stateKey]: enrichedPayload || {} };
     }
-    if (state && payload) return { ...state, ...payload };
-    return state || payload;
+    if (state && enrichedPayload) return { ...state, ...enrichedPayload };
+    return state || enrichedPayload;
   };
 
   const path = replaceTokens(String(rawPath));
