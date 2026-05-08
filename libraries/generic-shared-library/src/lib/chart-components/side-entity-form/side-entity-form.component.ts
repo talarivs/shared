@@ -36,6 +36,21 @@ import { Subscription } from 'rxjs';
 export class SideEntityFormComponent implements OnInit, OnDestroy {
   @Input() data:any;
 
+  get containerHeight(): string {
+    const configured = this.data?.height || this.data?.chartConfig?.height;
+    if (typeof configured === 'number') {
+      return `${configured}px`;
+    }
+    if (typeof configured === 'string' && configured.trim()) {
+      const normalized = configured.trim().toLowerCase();
+      if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+        return '100%';
+      }
+      return configured;
+    }
+    return '100%';
+  }
+
   // Local copy of the record for editing
   editableRecord: any = null;
   originalRecord: any = null;
@@ -113,7 +128,7 @@ export class SideEntityFormComponent implements OnInit, OnDestroy {
     });
   }
   
-  private generateFormFieldsFromRecord(): void {
+  protected generateFormFieldsFromRecord(): void {
     if (!this.editableRecord) {
       this.formFields = [];
       return;
@@ -127,7 +142,7 @@ export class SideEntityFormComponent implements OnInit, OnDestroy {
       }));
   }
 
-  private toTitleCase(str: string): string {
+  protected toTitleCase(str: string): string {
     // This helper function converts snake_case and camelCase to Title Case
     str = str.replace(/_/g, ' ');
     str = str.replace(/([a-z])([A-Z])/g, ' $2');

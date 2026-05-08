@@ -4,14 +4,17 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { DataErrorComponent } from '../../global-components/data-error/data-error.component';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { CommonModule } from '@angular/common';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-waterfall-chart',
-  imports: [DataErrorComponent, CommonModule],
+  imports: [DataErrorComponent, CommonModule, CapitalCasePipe],
   templateUrl: './waterfall-chart.component.html',
   styleUrl: './waterfall-chart.component.scss',
 })
@@ -25,7 +28,10 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: { category: string[]; series: any[] };
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -43,6 +49,17 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -50,7 +67,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -104,6 +121,8 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {
+    if (chartData) this.lastChartData = chartData;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allCategories = chartData?.category || [];
 
     const categories = this.allCategories;
@@ -126,8 +145,13 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       title: {},
       tooltip: {
         trigger: 'axis',
-        appendToBody: true,
         axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
@@ -155,7 +179,17 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       },
       xAxis: xAxisOption,
       yAxis: yAxisOption,
-      series: chartData?.series,
+      series: (chartData?.series || []).map((s: any) => ({
+        ...s,
+        label: {
+          ...(s?.label || {}),
+          color: theme.chart?.textColor || '#333',
+          textBorderColor: 'transparent',
+          textBorderWidth: 0,
+          textShadowBlur: 0,
+          textShadowColor: 'transparent',
+        },
+      })),
     };
 
     this.myChart.setOption(option, true);
@@ -226,6 +260,7 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

@@ -34,10 +34,10 @@
 }
 
 ::ng-deep .ngx-datatable.fixed-header .datatable-header .datatable-header-inner .datatable-header-cell {
-  color: #ffff;
+  color: var(--dvm-table-header-text, #ffff);
   font-size: calc(14px * var(--dvm-font-scale, 1));
-  background-color: #000;
-  border-right: 1px solid white;
+  background-color: var(--dvm-table-header-bg, #000);
+  border-right: 1px solid var(--dvm-table-header-text, white);
   ;
   font-weight: 500;
 }
@@ -45,6 +45,7 @@
 ::ng-deep .ngx-datatable.material .datatable-body .datatable-body-row .datatable-body-cell {
   font-size: calc(12px * var(--dvm-font-scale, 1));
   border-right: 1px dotted lightgray;
+  color: var(--dvm-content-text, inherit);
 }
 
 ::ng-deep .ngx-datatable {
@@ -78,7 +79,7 @@
 
 ::ng-deep .ngx-datatable.material.single-selection .datatable-body-row.active:hover,
 .ngx-datatable.material.single-selection .datatable-body-row.active .datatable-body-cell {
-  background-color: #d3d3d3 !important;
+  background-color: var(--dvm-table-hover-bg, #d3d3d3) !important;
 }
 
 ::ng-deep button.datatable-tree-button {
@@ -86,11 +87,11 @@
 }
 
 ::ng-deep .datatable-row-odd {
-  background-color: #f0f0f0;
+  background-color: var(--dvm-table-alt-row-bg, #f0f0f0);
 }
 
 ::ng-deep .datatable-row-even {
-  background-color: #ffff;
+  background-color: var(--dvm-table-row-bg, #ffff);
 }
 
 ::ng-deep .ngx-datatable.material .datatable-body-cell {
@@ -116,7 +117,9 @@
   left: 0;
   height: 100%;
   width: 100%;
-  background: rgba(255, 255, 255, 0.6);
+  // Themed scrim — dark themes opt into a dark translucent value via
+  // `--dvm-overlay-bg`; light themes fall through to the original white.
+  background: var(--dvm-overlay-bg, rgba(255, 255, 255, 0.6));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -182,7 +185,7 @@
 
 ::ng-deep .datatable-row-left .datatable-body-cell,
 ::ng-deep .datatable-header-left .datatable-header-cell {
-  border-right: 1px solid #e0e0e0;
+  border-right: 1px solid var(--dvm-table-border-color, #e0e0e0);
   /* Optional separator */
 }
 
@@ -205,7 +208,7 @@
   padding: 2px 10px;
   box-sizing: border-box;
   flex-shrink: 0;
-  border-left: 1px solid #e0e0e0;
+  border-left: 1px solid var(--dvm-table-border-color, #e0e0e0);
   background: #fff;
 }
 
@@ -217,4 +220,14 @@
   background: #fff;
   border-right: 1px solid #ccc;
   text-align: left;
+}
+
+// ── Configurable column partition lines (UI Standards Point 5) ──
+// Applied via cellClass/headerClass 'column-divider' on ngx-datatable columns.
+// Config:
+//   data.showColumnDividers = true   → show on ALL columns
+//   data.dividerColumns = ['prop1']  → show only after specified columns
+::ng-deep .datatable-header-cell.column-divider,
+::ng-deep .datatable-body-cell.column-divider {
+  border-right: 2px solid var(--dvm-table-frozen-border-color, #b0b0b0) !important;
 }

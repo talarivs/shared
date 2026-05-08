@@ -2,35 +2,41 @@
 .tree-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  background: #fff;
+  background: var(--dvm-card-bg, #fff);
   border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--dvm-table-border-color, #e0e0e0);
   overflow: hidden;
 }
 
 // ── Header ───────────────────────────────────────────────────────────────────
 .tree-header {
   padding: 10px 14px 8px;
-  border-bottom: 1px solid #ececec;
-  background: #f8f9fb;
+  border-bottom: 1px solid var(--dvm-table-border-color, #ececec);
+  background: var(--dvm-card-header-bg, #f8f9fb);
 }
 
 .tree-title {
   margin: 0;
   font-size: calc(14px * var(--dvm-font-scale, 1));
   font-weight: 700;
-  color: #2b3846;
+  color: var(--dvm-card-header-text, #2b3846);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 // ── Body (scrollable) ────────────────────────────────────────────────────────
+.tree-content {
+  display: flex;
+  flex-direction: column;
+}
+
 .tree-body {
   overflow-y: auto;
-  padding: 8px 10px;
+  padding: 8px 10px 4px;
+  box-sizing: border-box;
   flex: 1 1 auto;
+  min-height: 0;
 }
 
 // ── Loader ───────────────────────────────────────────────────────────────────
@@ -47,6 +53,10 @@
   margin-bottom: 2px;
 }
 
+.tree-node:last-child {
+  margin-bottom: 0;
+}
+
 .node-row {
   display: flex;
   align-items: center;
@@ -57,7 +67,7 @@
   cursor: default;
 
   &:hover {
-    background: #f0f4f8;
+    background: var(--dvm-table-hover-bg, #f0f4f8);
   }
 
   &.clickable {
@@ -66,13 +76,13 @@
 
   &.leaf {
     cursor: pointer;
-    &:hover { background: #e8f0f8; }
+    &:hover { background: var(--dvm-table-hover-bg, #e8f0f8); }
   }
 
   // Indent by level using padding-left
   &.level-0 {
     padding-left: 4px;
-    background: #eef2f7;
+    background: var(--dvm-table-alt-row-bg, #eef2f7);
     margin-bottom: 2px;
     border-radius: 6px;
   }
@@ -95,7 +105,7 @@
   font-size: calc(18px * var(--dvm-font-scale, 1));
   width: calc(18px * var(--dvm-font-scale, 1));
   height: calc(18px * var(--dvm-font-scale, 1));
-  color: #607080;
+  color: var(--dvm-filter-icon-color, #607080);
   cursor: pointer;
   transition: transform 0.2s ease;
   flex-shrink: 0;
@@ -115,13 +125,15 @@
 .node-name {
   flex: 1 1 auto;
   font-size: calc(12.5px * var(--dvm-font-scale, 1));
-  color: #2a2a2a;
+  color: var(--dvm-content-text, #2a2a2a);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 // Score badge (color coded)
+// Uses a fixed dark text color so readability holds against the
+// fixed yellow/green/red badge backgrounds regardless of page theme.
 .score-badge {
   flex-shrink: 0;
   min-width: 46px;

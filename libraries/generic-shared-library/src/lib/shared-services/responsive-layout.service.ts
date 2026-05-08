@@ -1,5 +1,5 @@
 import { Injectable, NgZone } from '@angular/core';
-import { Subject, Subscription, fromEvent } from 'rxjs';
+import { Subject, Subscription, fromEvent, merge } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import * as echarts from 'echarts';
 
@@ -11,6 +11,7 @@ export class ResponsiveLayoutService {
   private initialized = false;
   private rowCount = 0;
   private _screenFloating = true;
+  private compactLayoutFitOverride: boolean | null = null;
 
   // Dashboard-level auto-resize + responsive grid for ECharts instances
   private chartResizeObserver?: ResizeObserver;
@@ -18,32 +19,149 @@ export class ResponsiveLayoutService {
   private observedElements = new WeakSet<Element>();
   private gridAppliedElements = new WeakSet<Element>();
   private gridScanTimer?: ReturnType<typeof setInterval>;
+  private autoResizeRoot?: HTMLElement;
+  private fullscreenScaledElement?: HTMLElement;
 
   // Track font scale applied to each chart element to avoid compounding
   private fontScaleMap = new Map<Element, number>();
   // Track a representative post-scaling font size per element to detect option resets
   private fontFingerprints = new Map<Element, number>();
   private lastEffectiveScale = 1;
+  private readonly dprZoomEnabled = false;
+  private defaultWidgetHeight = '20vh';
+  private readonly focusModeBaselineArea = 1280 * 720;
 
   get screenFloating(): boolean {
     return this._screenFloating;
   }
 
+  getDefaultWidgetHeight(): string {
+    return this.defaultWidgetHeight;
+  }
+
+  setDefaultWidgetHeight(height: string): void {
+    const normalizedHeight = (height || '').trim();
+    if (!normalizedHeight) return;
+    this.defaultWidgetHeight = normalizedHeight;
+  }
+
+  resolveHeightToPixels(heightOrWidget: unknown): number | null {
+    const resolvedHeight = this.resolveWidgetHeight(heightOrWidget);
+    return this.measureCssHeightInPixels(resolvedHeight);
+  }
+
+  resolveWidgetHeight(heightOrWidget: unknown): string {
+    const candidate = this.resolveHeightCandidate(heightOrWidget);
+    const normalized = this.normalizeHeightValue(candidate);
+    return normalized ?? this.defaultWidgetHeight;
+  }
+
+  private resolveHeightCandidate(heightOrWidget: unknown): unknown {
+    if (
+      heightOrWidget &&
+      typeof heightOrWidget === 'object' &&
+      !Array.isArray(heightOrWidget)
+    ) {
+      const widget = heightOrWidget as Record<string, unknown>;
+      const chartConfig =
+        widget['chartConfig'] && typeof widget['chartConfig'] === 'object'
+          ? widget['chartConfig'] as Record<string, unknown>
+          : null;
+      const width = window.innerWidth;
+
+      if (width < 768 && widget['heightSm'] != null && widget['heightSm'] !== '') {
+        return widget['heightSm'];
+      }
+
+      if (width < 1024 && widget['heightMd'] != null && widget['heightMd'] !== '') {
+        return widget['heightMd'];
+      }
+
+      if (widget['heightLg'] != null && widget['heightLg'] !== '') {
+        return widget['heightLg'];
+      }
+
+      if (widget['height'] != null && widget['height'] !== '') {
+        return widget['height'];
+      }
+
+      if (chartConfig?.['height'] != null && chartConfig['height'] !== '') {
+        return chartConfig['height'];
+      }
+
+      return null;
+    }
+
+    return heightOrWidget;
+  }
+
+  private normalizeHeightValue(height: unknown): string | null {
+    if (height === undefined || height === null || height === '') {
+      return null;
+    }
+
+    if (typeof height === 'number') {
+      return `${height}px`;
+    }
+
+    if (typeof height === 'string') {
+      const trimmed = height.trim();
+      if (!trimmed) return null;
+      if (/^\d+(\.\d+)?$/.test(trimmed)) {
+        return `${trimmed}px`;
+      }
+      return trimmed;
+    }
+
+    return null;
+  }
+
+  private measureCssHeightInPixels(height: string): number | null {
+    const normalized = (height || '').trim();
+    if (!normalized || typeof document === 'undefined') return null;
+
+    if (/^\d+(\.\d+)?px$/i.test(normalized)) {
+      return Math.round(parseFloat(normalized));
+    }
+
+    if (/^\d+(\.\d+)?$/i.test(normalized)) {
+      return Math.round(parseFloat(normalized));
+    }
+
+    const probe = document.createElement('div');
+    probe.style.position = 'absolute';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.left = '-9999px';
+    probe.style.top = '0';
+    probe.style.width = '0';
+    probe.style.minHeight = '0';
+    probe.style.maxHeight = 'none';
+    probe.style.padding = '0';
+    probe.style.border = '0';
+    probe.style.margin = '0';
+    probe.style.height = normalized;
+
+    document.body.appendChild(probe);
+    const measured = parseFloat(getComputedStyle(probe).height || '');
+    document.body.removeChild(probe);
+
+    return Number.isFinite(measured) && measured > 0 ? Math.round(measured) : null;
+  }
+
   /**
-   * Effective screen floating state — accounts for screen size override.
-   * Small screens always get scroll mode (true) even if config says false.
+   * Effective screen floating state.
+   * - screenFloating: true  => normal scroll mode
+   * - screenFloating: false => desktop compact mode only while it still fits
+   * Small/medium screens always stay in scroll mode.
    */
   get effectiveScreenFloating(): boolean {
-    const screen = this.getScreenCategory();
-    if (screen === 'small' || screen === 'medium') return true;
-    return this._screenFloating;
+    return !this.shouldUseCompactNoScroll();
   }
 
   constructor(private ngZone: NgZone) {}
 
   init(): void {
-    // Always re-apply DPR zoom — handles HMR / hot-reload where
-    // index.html inline script doesn't re-execute
     this.ensureDprZoom();
 
     if (this.initialized) return;
@@ -52,7 +170,12 @@ export class ResponsiveLayoutService {
     this.updateCSSVariables();
 
     this.ngZone.runOutsideAngular(() => {
-      this.resizeSub = fromEvent(window, 'resize')
+      const resizeStreams = [fromEvent(window, 'resize')];
+      if (window.visualViewport) {
+        resizeStreams.push(fromEvent(window.visualViewport, 'resize'));
+      }
+
+      this.resizeSub = merge(...resizeStreams)
         .pipe(debounceTime(150))
         .subscribe(() => {
           this.updateCSSVariables();
@@ -67,13 +190,23 @@ export class ResponsiveLayoutService {
     this.reflowSubject.next();
   }
 
+  setCompactLayoutFitOverride(fits: boolean | null): void {
+    if (this.compactLayoutFitOverride === fits) return;
+    this.compactLayoutFitOverride = fits;
+    this.updateCSSVariables();
+    this.reflowSubject.next();
+  }
+
   setScreenFloating(value: boolean): void {
     this._screenFloating = value;
-    // updateCSSVariables handles dvm-no-scroll class based on screen size
-    // (small screens always get scroll mode even if config says no-scroll)
+    if (value) {
+      this.compactLayoutFitOverride = null;
+    }
+    // updateCSSVariables handles adaptive compact mode based on screen size,
+    // viewport height, row count, and zoom.
     this.updateCSSVariables();
-    // Reset scroll position when switching to no-scroll
-    if (!value && document.documentElement.classList.contains('dvm-no-scroll')) {
+    // Reset scroll position when compact fit mode becomes active.
+    if (this.shouldUseCompactNoScroll() && document.documentElement.classList.contains('dvm-no-scroll')) {
       const sidenavContent = document.querySelector('mat-sidenav-content, .mat-sidenav-content');
       if (sidenavContent) {
         sidenavContent.scrollTop = 0;
@@ -105,6 +238,13 @@ export class ResponsiveLayoutService {
   }
 
   private ensureDprZoom(): void {
+    if (!this.dprZoomEnabled) {
+      const tag = document.getElementById('dvm-dpr-zoom');
+      if (tag) tag.remove();
+      document.documentElement.style.setProperty('--dvm-dpr-active', '0');
+      return;
+    }
+
     const dpr = window.devicePixelRatio || 1;
     const isLargeScreen = window.screen.width >= 1024;
     const shouldBeActive = dpr !== 1 && isLargeScreen;
@@ -136,6 +276,7 @@ export class ResponsiveLayoutService {
    * index.html sets --dvm-dpr-active:1 when zoom is applied.
    */
   private isDprZoomActive(): boolean {
+    if (!this.dprZoomEnabled) return false;
     return getComputedStyle(document.documentElement)
       .getPropertyValue('--dvm-dpr-active')?.trim() === '1';
   }
@@ -166,6 +307,64 @@ export class ResponsiveLayoutService {
   }
 
   /**
+   * Chart-only zoom factor (does not transform body/layout).
+   * Keeps charts readable on Windows display scaling (125/150/175%) and browser zoom.
+   */
+  private getChartZoomScale(): number {
+    const vvScale = window.visualViewport?.scale;
+    if (typeof vvScale === 'number' && isFinite(vvScale) && vvScale > 1) {
+      return Math.min(2, vvScale);
+    }
+
+    const dpr = window.devicePixelRatio || 1;
+    const isWindows = /Windows/i.test(navigator.userAgent || '');
+    if (isWindows && dpr > 1 && dpr <= 2) {
+      return dpr;
+    }
+
+    return 1;
+  }
+
+  /**
+   * screenFloating:false is adaptive on desktop/tablet:
+   * keep the dashboard in compact one-screen mode only while each logical row
+   * can still retain a minimum readable chart height. Once zoom or viewport
+   * reduction pushes below that threshold, fall back to normal page scroll.
+   */
+  private shouldUseCompactNoScroll(): boolean {
+    const screen = this.getScreenCategory();
+    if (screen === 'small') return false;
+    if (this._screenFloating) return false;
+    if (this.compactLayoutFitOverride !== null) return this.compactLayoutFitOverride;
+    return false;
+  }
+
+  getCompactMinimumChartHeight(): number {
+    return Math.round(150 * this.getChartZoomScale());
+  }
+
+  getEstimatedCompactRequiredHeight(rowGap = 16): number {
+    const screen = this.getScreenCategory();
+    if (screen === 'small') return Number.POSITIVE_INFINITY;
+    if (this._screenFloating) return 0;
+    if (this.rowCount <= 0) return 0;
+
+    return (
+      (this.rowCount * this.getCompactMinimumChartHeight()) +
+      (Math.max(0, this.rowCount - 1) * rowGap)
+    );
+  }
+
+  estimateCompactLayoutFit(availableHeight: number): boolean {
+    const screen = this.getScreenCategory();
+    if (screen === 'small') return false;
+    if (this._screenFloating) return false;
+    if (this.rowCount <= 0) return availableHeight > 0;
+
+    return availableHeight >= this.getEstimatedCompactRequiredHeight();
+  }
+
+  /**
    * Compute a font scale factor for large/TV screens.
    * On screens wider than 1920 CSS-px the factor grows linearly so
    * text stays readable at 4K / TV resolutions.
@@ -174,7 +373,6 @@ export class ResponsiveLayoutService {
   getFontScale(): number {
     // Determine the effective viewport width:
     // - DPR zoom active: body zoom = targetDpr/dpr, effective width = innerWidth * dpr/targetDpr
-    //   (e.g., 3840x2400 at 250%: targetDpr=1.5, innerWidth=1536, effective=1536*2.5/1.5=2560)
     // - No DPR zoom: use the larger of screen.width and innerWidth
     //   (screen.width works on real TVs, innerWidth works in DevTools)
     const dpr = window.devicePixelRatio || 1;
@@ -182,6 +380,10 @@ export class ResponsiveLayoutService {
     const w = this.isDprZoomActive()
       ? Math.round((window.innerWidth || 0) * dpr / targetDpr)
       : Math.max(window.screen.width || 0, window.innerWidth || 0);
+
+    // Tablet: shrink ECharts fonts slightly to prevent label overlap
+    if (w >= 768 && w < 1024) return 0.85;
+
     if (w <= 1920) return 1;
     // Linear scale: 1 at 1920, 2 at 3840, capped at 3
     return Math.min(3, w / 1920);
@@ -191,19 +393,26 @@ export class ResponsiveLayoutService {
     const vh = this.getEffectiveVh();
     const root = document.documentElement;
     const screen = this.getScreenCategory();
+    const chartZoomScale = this.getChartZoomScale();
+    const wasNoScroll = root.classList.contains('dvm-no-scroll');
 
     // Font scale for large / TV screens.
     // When DPR zoom is active, body has zoom:targetDpr/dpr which shrinks everything,
     // so multiply fontScale by dpr/targetDpr to compensate for that shrinkage.
+    // CSS font-scale: only used for scaling UP (large/TV). Tablet shrink (< 1) is
+    // applied only to ECharts labels, not to CSS-based card headers / sidenav.
     const rawFontScale = this.getFontScale();
+    const cssFontScale = Math.max(1, rawFontScale); // CSS variable never goes below 1
     const dprZoom = this.isDprZoomActive();
     const dpr = window.devicePixelRatio || 1;
     const targetDpr = this.getTargetDpr();
     const dprCompensation = dpr / targetDpr; // e.g., 2.5/1.5=1.67 for ultra-high-res
-    const fontScale = (dprZoom && dprCompensation !== 1 && rawFontScale > 1)
-      ? rawFontScale * dprCompensation
-      : (dprZoom && dprCompensation !== 1) ? dprCompensation : rawFontScale;
+    const fontScale = (dprZoom && dprCompensation !== 1 && cssFontScale > 1)
+      ? cssFontScale * dprCompensation
+      : (dprZoom && dprCompensation !== 1) ? dprCompensation : cssFontScale;
+    root.style.setProperty('--dvm-root-font-scale', fontScale.toString());
     root.style.setProperty('--dvm-font-scale', fontScale.toString());
+    this.applyFocusModeFontScale(fontScale);
 
     // Re-scale ECharts fonts if scale changed (e.g., window moved between monitors)
     this.rescaleAllChartFonts();
@@ -215,14 +424,22 @@ export class ResponsiveLayoutService {
       large:  { fixed: 180, row: 60, minChart: 200, minChartNoScroll: 80 },
     }[screen];
 
-    // On small/medium screens, force scroll mode — can't fit multiple charts
-    const effectiveNoScroll = (screen === 'small' || screen === 'medium') ? false : !this._screenFloating;
+    // Desktop compact mode stays active only while the dashboard still has
+    // enough height to keep charts readable. Otherwise revert to scroll mode.
+    const effectiveNoScroll = this.shouldUseCompactNoScroll();
 
     // Update class on root for CSS to know the mode
     if (effectiveNoScroll) {
       root.classList.add('dvm-no-scroll');
     } else {
       root.classList.remove('dvm-no-scroll');
+    }
+
+    if (effectiveNoScroll && !wasNoScroll) {
+      const sidenavContent = document.querySelector('mat-sidenav-content, .mat-sidenav-content');
+      if (sidenavContent) {
+        sidenavContent.scrollTop = 0;
+      }
     }
 
     if (effectiveNoScroll && this.rowCount > 0) {
@@ -234,7 +451,8 @@ export class ResponsiveLayoutService {
       }[screen];
 
       const available = vh - noScrollOverheads.fixed - (this.rowCount * noScrollOverheads.row);
-      const chartHeight = Math.max(overheads.minChartNoScroll, Math.round(available / this.rowCount));
+      const baseNoScroll = Math.max(overheads.minChartNoScroll, Math.round(available / this.rowCount));
+      const chartHeight = Math.round(baseNoScroll * chartZoomScale);
       root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
       root.style.setProperty('--dvm-chart-height-md', `${Math.round(chartHeight * 1.1)}px`);
       root.style.setProperty('--dvm-chart-height-lg', `${Math.round(chartHeight * 1.25)}px`);
@@ -244,18 +462,22 @@ export class ResponsiveLayoutService {
       // NOT divided by rowCount — users can scroll, so charts don't need to
       // squeeze into one screen.
       const factor = screen === 'small' ? 0.45 : screen === 'medium' ? 0.40 : 0.35;
-      const chartHeight = Math.max(overheads.minChart, Math.round((vh - overheads.fixed) * factor));
+      const baseChartHeight = Math.max(overheads.minChart, Math.round((vh - overheads.fixed) * factor));
+      const chartHeight = Math.round(baseChartHeight * chartZoomScale);
       root.style.setProperty('--dvm-chart-height', `${chartHeight}px`);
 
-      const chartHeightMd = Math.max(overheads.minChart + 50, Math.round((vh - overheads.fixed) * (factor + 0.07)));
+      const baseChartHeightMd = Math.max(overheads.minChart + 50, Math.round((vh - overheads.fixed) * (factor + 0.07)));
+      const chartHeightMd = Math.round(baseChartHeightMd * chartZoomScale);
       root.style.setProperty('--dvm-chart-height-md', `${chartHeightMd}px`);
 
-      const chartHeightLg = Math.max(overheads.minChart + 100, Math.round((vh - overheads.fixed) * (factor + 0.15)));
+      const baseChartHeightLg = Math.max(overheads.minChart + 100, Math.round((vh - overheads.fixed) * (factor + 0.15)));
+      const chartHeightLg = Math.round(baseChartHeightLg * chartZoomScale);
       root.style.setProperty('--dvm-chart-height-lg', `${chartHeightLg}px`);
 
       // XL: full-panel widgets (entity table/form, gantt) — ~70% of viewport.
       // At 1920x1080: ~630px. At 1366x768: ~450px. At 4K: ~1500px.
-      const chartHeightXl = Math.max(overheads.minChart + 250, Math.round((vh - overheads.fixed) * (factor + 0.35)));
+      const baseChartHeightXl = Math.max(overheads.minChart + 250, Math.round((vh - overheads.fixed) * (factor + 0.35)));
+      const chartHeightXl = Math.round(baseChartHeightXl * chartZoomScale);
       root.style.setProperty('--dvm-chart-height-xl', `${chartHeightXl}px`);
     }
   }
@@ -274,6 +496,7 @@ export class ResponsiveLayoutService {
    */
   startChartAutoResize(containerEl?: HTMLElement): void {
     const root = containerEl || document.body;
+    this.autoResizeRoot = root;
 
     this.chartResizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -301,7 +524,7 @@ export class ResponsiveLayoutService {
   }
 
   private observeChartContainers(root: HTMLElement): void {
-    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
+    root.querySelectorAll('div[id]').forEach((el) => {
       if (!this.observedElements.has(el)) {
         this.observedElements.add(el);
         this.chartResizeObserver?.observe(el);
@@ -316,42 +539,39 @@ export class ResponsiveLayoutService {
    * 2. Responsive grid defaults for cartesian charts (one-time)
    */
   private applyResponsiveGridToAll(root: HTMLElement): void {
-    const dprZoomActive = this.isDprZoomActive();
-    const dpr = window.devicePixelRatio || 1;
-    const targetDpr = this.getTargetDpr();
-
-    // Compute effective font scale once per scan
-    const rawFS = this.getFontScale();
-    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-    const effectiveScale = (dprFactor > 1 && rawFS > 1)
-      ? dprFactor * rawFS    // both: multiply to compensate body zoom + large screen
-      : Math.max(dprFactor, rawFS); // one or neither
-
-    root.querySelectorAll('.card-body > div[id]').forEach((el) => {
+    root.querySelectorAll('div[id]').forEach((el) => {
       const chart = echarts.getInstanceByDom(el as HTMLElement);
       if (!chart) return;
 
       const option = chart.getOption() as any;
       if (!option) return;
 
-      // --- Font scaling (re-applied when chart rebuilds) ---
-      if (effectiveScale > 1) {
-        const currentFingerprint = this.getFontFingerprint(option);
-        const storedFingerprint = this.fontFingerprints.get(el);
+      const effectiveScale = this.getEffectiveChartScaleForElement(el);
+      const previousScale = this.fontScaleMap.get(el) ?? 1;
+      const storedFingerprint = this.fontFingerprints.get(el);
+      const currentFingerprint = this.getFontFingerprint(option);
+      const scaleChanged = Math.abs(effectiveScale - previousScale) >= 0.01;
+      const fingerprintReset = storedFingerprint != null
+        && currentFingerprint > 0
+        && Math.abs(currentFingerprint - storedFingerprint) > Math.max(2, storedFingerprint * 0.25);
 
-        // Apply scaling when:
-        // - chart was never scaled (no fingerprint stored)
-        // - chart was rebuilt and fonts reset to unscaled defaults
-        //   (current fingerprint is significantly smaller than stored)
-        if (storedFingerprint == null || currentFingerprint < storedFingerprint * 0.8) {
-          this.scaleFontSizes(chart, option, effectiveScale);
-          this.fontScaleMap.set(el, effectiveScale);
-          // Read post-scaling font sizes as the new fingerprint
-          const scaledOption = chart.getOption() as any;
-          this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+      if (scaleChanged) {
+        const correction = effectiveScale / previousScale;
+        if (Math.abs(correction - 1) >= 0.01) {
+          this.scaleChartVisuals(chart, option, correction);
         }
+        const scaledOption = chart.getOption() as any;
+        this.fontScaleMap.set(el, effectiveScale);
+        this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+      } else if (effectiveScale !== 1 && (storedFingerprint == null || fingerprintReset)) {
+        this.scaleChartVisuals(chart, option, effectiveScale);
+        const scaledOption = chart.getOption() as any;
+        this.fontScaleMap.set(el, effectiveScale);
+        this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
+      } else if (storedFingerprint == null) {
+        this.fontScaleMap.set(el, effectiveScale);
+        this.fontFingerprints.set(el, currentFingerprint);
       }
-      this.lastEffectiveScale = effectiveScale;
 
       // --- Grid (one-time per element) ---
       if (this.gridAppliedElements.has(el)) return;
@@ -363,24 +583,120 @@ export class ResponsiveLayoutService {
         return;
       }
 
-      // Apply responsive percentage-based grid with containLabel.
+      // Apply responsive percentage-based grid with containLabel,
+      // and add hideOverlap to all axes to prevent label collisions on compact screens.
+      // Preserve any existing grid values that are already pixel numbers, pixel strings,
+      // or sufficient percentages — only enforce minimums when the value is missing/too small.
       const existingGrid = option.grid?.[0] || {};
-      const parsePct = (v: any, fallback: number) => {
-        if (typeof v === 'string' && v.endsWith('%')) return parseFloat(v) || fallback;
-        return fallback;
+      const elHeight = (el as HTMLElement).clientHeight || 300;
+      const elWidth = (el as HTMLElement).clientWidth || 600;
+      const pctToPx = (pct: number, axis: 'h' | 'v') => Math.round((pct / 100) * (axis === 'h' ? elWidth : elHeight));
+      const asPx = (v: any, axis: 'h' | 'v'): number | null => {
+        if (v == null) return null;
+        if (typeof v === 'number') return v;
+        if (typeof v === 'string') {
+          const t = v.trim();
+          if (t.endsWith('%')) { const p = parseFloat(t); return Number.isFinite(p) ? pctToPx(p, axis) : null; }
+          if (t.endsWith('px')) { const p = parseFloat(t); return Number.isFinite(p) ? p : null; }
+          const p = parseFloat(t); return Number.isFinite(p) ? p : null;
+        }
+        return null;
       };
-      chart.setOption({
+      const enforceMin = (existing: any, minPct: number, axis: 'h' | 'v') => {
+        const existingPx = asPx(existing, axis);
+        const minPx = pctToPx(minPct, axis);
+        if (existingPx == null || existingPx < minPx) return minPct + '%';
+        // Keep original value (px number, px string, or % string) untouched
+        return existing;
+      };
+      const axisPatch: any = {
         grid: {
-          top: Math.max(parsePct(existingGrid.top, 0), 10) + '%',
-          left: Math.max(parsePct(existingGrid.left, 0), 2) + '%',
-          right: Math.max(parsePct(existingGrid.right, 0), 4) + '%',
-          bottom: Math.max(parsePct(existingGrid.bottom, 0), 5) + '%',
+          top: enforceMin(existingGrid.top, 10, 'v'),
+          left: enforceMin(existingGrid.left, 2, 'h'),
+          right: enforceMin(existingGrid.right, 4, 'h'),
+          bottom: enforceMin(existingGrid.bottom, 5, 'v'),
           containLabel: true,
         },
-      });
+      };
+
+      // hideOverlap: ECharts will automatically hide overlapping axis labels
+      if (option.xAxis?.length) {
+        axisPatch.xAxis = option.xAxis.map(() => ({
+          axisLabel: { hideOverlap: true },
+        }));
+      }
+      if (option.yAxis?.length) {
+        axisPatch.yAxis = option.yAxis.map(() => ({
+          axisLabel: { hideOverlap: true },
+        }));
+      }
+
+      chart.setOption(axisPatch);
 
       this.gridAppliedElements.add(el);
     });
+  }
+
+  private getEffectiveChartScaleForElement(el?: Element | null): number {
+    return this.getBaseChartScale() * this.getFocusModeScaleForElement(el);
+  }
+
+  private getBaseChartScale(): number {
+    const dprZoomActive = this.isDprZoomActive();
+    const dpr = window.devicePixelRatio || 1;
+    const targetDpr = this.getTargetDpr();
+    const rawFontScale = this.getFontScale();
+    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
+
+    if (rawFontScale < 1) {
+      return rawFontScale;
+    }
+
+    if (dprFactor > 1 && rawFontScale > 1) {
+      return dprFactor * rawFontScale;
+    }
+
+    return Math.max(dprFactor, rawFontScale);
+  }
+
+  private getFocusModeScaleForElement(el?: Element | null): number {
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+    if (!fullscreenEl || !el || !fullscreenEl.contains(el)) {
+      return 1;
+    }
+
+    const rect = fullscreenEl.getBoundingClientRect();
+    const area = Math.max(1, rect.width * rect.height);
+    const scale = Math.sqrt(area / this.focusModeBaselineArea);
+    return this.clampScale(scale, 1.15, 1.9);
+  }
+
+  private applyFocusModeFontScale(rootFontScale: number): void {
+    const fullscreenEl = document.fullscreenElement as HTMLElement | null;
+
+    if (this.fullscreenScaledElement && this.fullscreenScaledElement !== fullscreenEl) {
+      this.clearFocusModeFontScale(this.fullscreenScaledElement);
+      this.fullscreenScaledElement = undefined;
+    }
+
+    if (!fullscreenEl) {
+      return;
+    }
+
+    const focusScale = this.getFocusModeScaleForElement(fullscreenEl);
+    fullscreenEl.style.setProperty('--dvm-focus-scale', focusScale.toFixed(3));
+    fullscreenEl.style.setProperty('--dvm-font-scale', (rootFontScale * focusScale).toFixed(3));
+    this.fullscreenScaledElement = fullscreenEl;
+  }
+
+  private clearFocusModeFontScale(el?: HTMLElement): void {
+    if (!el) return;
+    el.style.removeProperty('--dvm-focus-scale');
+    el.style.removeProperty('--dvm-font-scale');
+  }
+
+  private clampScale(value: number, min = 0.65, max = 3): number {
+    return Math.min(max, Math.max(min, value));
   }
 
   /**
@@ -401,61 +717,19 @@ export class ResponsiveLayoutService {
    * Uses a correction factor (newScale / oldScale) to avoid compounding.
    */
   private rescaleAllChartFonts(): void {
-    const dprZoomActive = this.isDprZoomActive();
-    const dpr = window.devicePixelRatio || 1;
-    const targetDpr = this.getTargetDpr();
-    const rawFS = this.getFontScale();
-    const dprFactor = (dprZoomActive && dpr !== 1) ? dpr / targetDpr : 1;
-    const newScale = (dprFactor > 1 && rawFS > 1)
-      ? dprFactor * rawFS
-      : Math.max(dprFactor, rawFS);
-
-    if (Math.abs(newScale - this.lastEffectiveScale) < 0.01) return;
-
-    this.fontScaleMap.forEach((oldScale, el) => {
-      const chart = echarts.getInstanceByDom(el as HTMLElement);
-      if (!chart) {
-        this.fontScaleMap.delete(el);
-        this.fontFingerprints.delete(el);
-        return;
-      }
-      const option = chart.getOption() as any;
-      if (!option) return;
-
-      // Correction factor: undo old scale, apply new scale
-      const correction = newScale / oldScale;
-      this.scaleFontSizes(chart, option, correction);
-      this.fontScaleMap.set(el, newScale);
-      // Update fingerprint after rescaling
-      const scaledOption = chart.getOption() as any;
-      this.fontFingerprints.set(el, this.getFontFingerprint(scaledOption));
-    });
-
-    // Charts that were never scaled (oldScale=1) also need scaling if newScale > 1
-    if (newScale > 1 && this.lastEffectiveScale <= 1) {
-      document.querySelectorAll('.card-body > div[id]').forEach((el) => {
-        if (this.fontScaleMap.has(el)) return; // already handled above
-        const chart = echarts.getInstanceByDom(el as HTMLElement);
-        if (!chart) return;
-        const option = chart.getOption() as any;
-        if (!option) return;
-        this.scaleFontSizes(chart, option, newScale);
-        this.fontScaleMap.set(el, newScale);
-      });
-    }
-
-    this.lastEffectiveScale = newScale;
+    if (!this.autoResizeRoot) return;
+    this.applyResponsiveGridToAll(this.autoResizeRoot);
   }
 
   /**
    * Scale all ECharts text font sizes by the given factor.
    */
-  private scaleFontSizes(chart: echarts.ECharts, option: any, dpr: number): void {
+  private scaleChartVisuals(chart: echarts.ECharts, option: any, factor: number): void {
     const ECHARTS_DEFAULT_FONT = 10;
 
     const scale = (size: any, fallback = ECHARTS_DEFAULT_FONT): number => {
       const px = typeof size === 'number' ? size : fallback;
-      return Math.round(px * dpr);
+      return Math.max(1, Math.round(px * factor));
     };
 
     const scaleTextStyle = (obj: any, fallback = ECHARTS_DEFAULT_FONT): any => {
@@ -470,6 +744,68 @@ export class ResponsiveLayoutService {
       return result;
     };
 
+    const scaleValue = (value: any): any => {
+      if (typeof value === 'number') {
+        const scaled = Math.round(value * factor * 100) / 100;
+        return Object.is(scaled, -0) ? 0 : scaled;
+      }
+      if (Array.isArray(value)) {
+        return value.map((item) => (
+          typeof item === 'number'
+            ? (() => {
+                const scaled = Math.round(item * factor * 100) / 100;
+                return Object.is(scaled, -0) ? 0 : scaled;
+              })()
+            : item
+        ));
+      }
+      return value;
+    };
+
+    const scaleLineStyle = (obj: any, fallbackWidth?: number): any => {
+      if (!obj && fallbackWidth == null) return undefined;
+      const result: any = {};
+      const width = obj?.width ?? fallbackWidth;
+      if (width != null) result.width = scaleValue(width);
+      if (obj?.shadowBlur != null) result.shadowBlur = scaleValue(obj.shadowBlur);
+      if (obj?.shadowOffsetX != null) result.shadowOffsetX = scaleValue(obj.shadowOffsetX);
+      if (obj?.shadowOffsetY != null) result.shadowOffsetY = scaleValue(obj.shadowOffsetY);
+      return Object.keys(result).length ? result : undefined;
+    };
+
+    const scaleItemStyle = (obj: any): any => {
+      if (!obj) return undefined;
+      const result: any = {};
+      if (obj.borderWidth != null) result.borderWidth = scaleValue(obj.borderWidth);
+      if (obj.shadowBlur != null) result.shadowBlur = scaleValue(obj.shadowBlur);
+      if (obj.shadowOffsetX != null) result.shadowOffsetX = scaleValue(obj.shadowOffsetX);
+      if (obj.shadowOffsetY != null) result.shadowOffsetY = scaleValue(obj.shadowOffsetY);
+      return Object.keys(result).length ? result : undefined;
+    };
+
+    const scaleAxisTick = (obj: any): any => {
+      if (!obj) return undefined;
+      const result: any = {};
+      if (obj.length != null) result.length = scaleValue(obj.length);
+      if (obj.lineStyle) {
+        const lineStyle = scaleLineStyle(obj.lineStyle);
+        if (lineStyle) result.lineStyle = lineStyle;
+      }
+      return Object.keys(result).length ? result : undefined;
+    };
+
+    const scaleLabelLine = (obj: any): any => {
+      if (!obj) return undefined;
+      const result: any = {};
+      if (obj.length != null) result.length = scaleValue(obj.length);
+      if (obj.length2 != null) result.length2 = scaleValue(obj.length2);
+      if (obj.lineStyle) {
+        const lineStyle = scaleLineStyle(obj.lineStyle);
+        if (lineStyle) result.lineStyle = lineStyle;
+      }
+      return Object.keys(result).length ? result : undefined;
+    };
+
     const patch: any = {};
 
     if (option.title?.length) {
@@ -477,6 +813,7 @@ export class ResponsiveLayoutService {
         const p: any = {};
         p.textStyle = scaleTextStyle(t.textStyle, 18);
         if (t.subtextStyle?.fontSize != null) p.subtextStyle = scaleTextStyle(t.subtextStyle);
+        if (typeof t.top === 'number') p.top = scaleValue(t.top);
         return p;
       });
     }
@@ -484,12 +821,16 @@ export class ResponsiveLayoutService {
     if (option.legend?.length) {
       patch.legend = option.legend.map((l: any) => ({
         textStyle: scaleTextStyle(l.textStyle),
+        ...(l.itemWidth != null ? { itemWidth: scaleValue(l.itemWidth) } : {}),
+        ...(l.itemHeight != null ? { itemHeight: scaleValue(l.itemHeight) } : {}),
+        ...(l.itemGap != null ? { itemGap: scaleValue(l.itemGap) } : {}),
       }));
     }
 
     if (option.tooltip?.length) {
       patch.tooltip = option.tooltip.map((t: any) => ({
         textStyle: scaleTextStyle(t.textStyle, 12),
+        ...(t.padding != null ? { padding: scaleValue(t.padding) } : {}),
       }));
     }
 
@@ -497,6 +838,11 @@ export class ResponsiveLayoutService {
       patch.xAxis = option.xAxis.map((axis: any) => {
         const p: any = { axisLabel: scaleTextStyle(axis.axisLabel) };
         if (axis.nameTextStyle?.fontSize != null) p.nameTextStyle = scaleTextStyle(axis.nameTextStyle);
+        if (axis.nameGap != null) p.nameGap = scaleValue(axis.nameGap);
+        if (axis.axisLine?.lineStyle) p.axisLine = { lineStyle: scaleLineStyle(axis.axisLine.lineStyle) };
+        if (axis.axisTick) p.axisTick = scaleAxisTick(axis.axisTick);
+        if (axis.axisPointer?.label) p.axisPointer = { label: scaleTextStyle(axis.axisPointer.label, 12) };
+        if (axis.splitLine?.lineStyle) p.splitLine = { lineStyle: scaleLineStyle(axis.splitLine.lineStyle) };
         return p;
       });
     }
@@ -505,6 +851,11 @@ export class ResponsiveLayoutService {
       patch.yAxis = option.yAxis.map((axis: any) => {
         const p: any = { axisLabel: scaleTextStyle(axis.axisLabel) };
         if (axis.nameTextStyle?.fontSize != null) p.nameTextStyle = scaleTextStyle(axis.nameTextStyle);
+        if (axis.nameGap != null) p.nameGap = scaleValue(axis.nameGap);
+        if (axis.axisLine?.lineStyle) p.axisLine = { lineStyle: scaleLineStyle(axis.axisLine.lineStyle) };
+        if (axis.axisTick) p.axisTick = scaleAxisTick(axis.axisTick);
+        if (axis.axisPointer?.label) p.axisPointer = { label: scaleTextStyle(axis.axisPointer.label, 12) };
+        if (axis.splitLine?.lineStyle) p.splitLine = { lineStyle: scaleLineStyle(axis.splitLine.lineStyle) };
         return p;
       });
     }
@@ -512,6 +863,53 @@ export class ResponsiveLayoutService {
     if (option.series?.length) {
       patch.series = option.series.map((s: any) => {
         const seriesPatch: any = {};
+        if (s.endLabel) seriesPatch.endLabel = scaleTextStyle(s.endLabel, 12);
+        if (s.blur?.label) {
+          seriesPatch.blur = { label: scaleTextStyle(s.blur.label, 12) };
+        }
+        if (s.select?.label) {
+          seriesPatch.select = { label: scaleTextStyle(s.select.label, 12) };
+        }
+        if (s.lineStyle) {
+          seriesPatch.lineStyle = scaleLineStyle(s.lineStyle, s.type === 'line' ? 2 : undefined);
+        }
+        if (s.itemStyle) {
+          seriesPatch.itemStyle = scaleItemStyle(s.itemStyle);
+        }
+        if (s.emphasis?.itemStyle) {
+          seriesPatch.emphasis = {
+            ...(seriesPatch.emphasis || {}),
+            itemStyle: scaleItemStyle(s.emphasis.itemStyle),
+          };
+        }
+        if (s.symbolSize != null && typeof s.symbolSize !== 'function') {
+          seriesPatch.symbolSize = scaleValue(s.symbolSize);
+        }
+        if (s.barWidth != null) seriesPatch.barWidth = scaleValue(s.barWidth);
+        if (s.barMaxWidth != null) seriesPatch.barMaxWidth = scaleValue(s.barMaxWidth);
+        if (s.barMinWidth != null) seriesPatch.barMinWidth = scaleValue(s.barMinWidth);
+        if (s.labelLine) {
+          seriesPatch.labelLine = scaleLabelLine(s.labelLine);
+        }
+        if (s.markPoint) {
+          seriesPatch.markPoint = {
+            ...(s.markPoint.symbolSize != null && typeof s.markPoint.symbolSize !== 'function'
+              ? { symbolSize: scaleValue(s.markPoint.symbolSize) }
+              : {}),
+            ...(s.markPoint.label ? { label: scaleTextStyle(s.markPoint.label, 12) } : {}),
+          };
+        }
+        if (s.markLine) {
+          seriesPatch.markLine = {
+            ...(s.markLine.label ? { label: scaleTextStyle(s.markLine.label, 12) } : {}),
+            ...(s.markLine.lineStyle ? { lineStyle: scaleLineStyle(s.markLine.lineStyle) } : {}),
+          };
+        }
+        if (s.markArea) {
+          seriesPatch.markArea = {
+            ...(s.markArea.label ? { label: scaleTextStyle(s.markArea.label, 12) } : {}),
+          };
+        }
 
         // Always scale series label (pie/donut/bar/line all have labels)
         // ECharts default label fontSize is 12
@@ -519,7 +917,10 @@ export class ResponsiveLayoutService {
 
         // Emphasis label (shown on hover — important for pie/donut)
         if (s.emphasis?.label) {
-          seriesPatch.emphasis = { label: scaleTextStyle(s.emphasis.label, 12) };
+          seriesPatch.emphasis = {
+            ...(seriesPatch.emphasis || {}),
+            label: scaleTextStyle(s.emphasis.label, 12),
+          };
         }
 
         // Treemap-specific
@@ -548,6 +949,7 @@ export class ResponsiveLayoutService {
     this.chartMutationObserver?.disconnect();
     this.chartResizeObserver = undefined;
     this.chartMutationObserver = undefined;
+    this.autoResizeRoot = undefined;
   }
 
   destroy(): void {
@@ -556,7 +958,10 @@ export class ResponsiveLayoutService {
     this.fontScaleMap.clear();
     this.fontFingerprints.clear();
     this.lastEffectiveScale = 1;
+    this.compactLayoutFitOverride = null;
     document.documentElement.classList.remove('dvm-no-scroll');
+    this.clearFocusModeFontScale(this.fullscreenScaledElement);
+    this.fullscreenScaledElement = undefined;
     this._screenFloating = true;
     this.initialized = false;
   }

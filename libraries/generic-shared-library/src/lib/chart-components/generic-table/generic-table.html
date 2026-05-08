@@ -1,16 +1,16 @@
 <div class="legend-container" *ngIf="!!dataSource.length && data?.showLegend">
   <div class="legend-item" (click)="filterByLegend('impact drivers')"
     [class.active]="activeLegend?.toLowerCase() === 'impact drivers'">
-    <div class="legend-color-box" style="background-color: #DCEAF7;"></div>
+    <div class="legend-color-box" style="background-color: var(--dvm-table-common-bg, #DCEAF7);"></div>
     <span>Impact drivers</span>
   </div>
   <div class="legend-item" (click)="filterByLegend('non-impact drivers')"
     [class.active]="activeLegend?.toLowerCase() === 'non-impact drivers'">
-    <div class="legend-color-box" style="background-color: #f2f2f2;"></div>
+    <div class="legend-color-box" style="background-color: var(--dvm-table-non-common-bg, #f2f2f2);"></div>
     <span>Non Impact drivers</span>
   </div>
 </div>
-<div class="card table-wrapper" [style.height]="data?.height || 'var(--dvm-chart-height-md, 58vh)'">
+<div class="card table-wrapper" [style.height]="tableHeight">
   <div class="table-spinner-overlay" *ngIf="isLoading">
     <mat-spinner diameter="40"></mat-spinner>
   </div>
@@ -34,7 +34,7 @@
             [class.collapsed-group]="isGroupCollapsed(group)"
             [style.left.px]="getFrozenGroupLeft(group)"
             (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">
-            <span class="group-label-text">{{ group.label }}</span>
+            <span class="group-label-text">{{ formatHeaderLabel(group.label) }}</span>
             <span *ngIf="!!group.label && group.columns.length > 0" class="collapse-group-toggle"
               (click)="toggleGroupCollapse(group, $event)"
               [title]="isGroupCollapsed(group) ? 'Expand ' + group.label : 'Collapse ' + group.label">
@@ -57,6 +57,7 @@
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.no-freeze-row]="data?.freezeRow === false"
             [class.collapsed-col-header]="isColumnCollapsed(column)"
+            [class.column-divider]="showDivider(column)"
             [style.width.px]="columnWidths[column]"
             [style.min-width.px]="columnWidths[column]"
             [style.max-width.px]="columnWidths[column]"
@@ -81,6 +82,7 @@
             [class.frozen-col]="isFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.collapsed-col-cell]="isColumnCollapsed(column)"
+            [class.column-divider]="showDivider(column)"
             [style.width.px]="columnWidths[column]" [style.min-width.px]="columnWidths[column]" [style.max-width.px]="columnWidths[column]"
             [style.left.px]="getFrozenColumnLeft(column)"
             [class.selected-cell]="isCellSelected(row, column)"

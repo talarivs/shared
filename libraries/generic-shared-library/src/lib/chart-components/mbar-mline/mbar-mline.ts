@@ -7,6 +7,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildCategoryFilterData, matchValue, MatchMode } from '../../utils/filter.utils';
 
 type SeriesMode = 'bar' | 'line';
@@ -33,10 +34,12 @@ interface NormalizedInputResult {
   };
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'mbar-mline',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './mbar-mline.html',
   styleUrls: ['./mbar-mline.css'],
 })
@@ -48,7 +51,10 @@ export class MbarMline implements AfterViewInit, OnDestroy {
   private filterSubscription!: Subscription;
   private resizeObserver: ResizeObserver | null = null;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
   private selectedCategories: string[] = [];
   private selectedLegends: string[] = [];
   private allCategories: string[] = [];
@@ -88,9 +94,20 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastChartData);
+    });
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
     if (!chartDom) {
       console.warn('Chart DOM not found:', this.data?.widgetId);
@@ -108,7 +125,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
     this.myChart.showLoading();
 
@@ -138,12 +155,15 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.addResizeListener();
   }
 
-  private initChart(chartData: any): void {
+  protected initChart(chartData: any): void {
     if (!chartData) {
       this.showNoDataMessage();
       return;
     }
 
+    this.lastChartData = chartData;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
     // Font scale for large / TV screens
     const fs = this.responsiveLayoutService.getFontScale();
@@ -303,7 +323,11 @@ export class MbarMline implements AfterViewInit, OnDestroy {
                   position: 'top',
                   formatter: (params: any) => `${Math.round(params.value)}${barSuffix}`,
                   fontSize: sc(10),
-                  color: '#444',
+                  color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#444',
+                  textBorderColor: 'transparent',
+                  textBorderWidth: 0,
+                  textShadowBlur: 0,
+                  textShadowColor: 'transparent',
                 },
           data: dataPoints,
         };
@@ -326,7 +350,11 @@ export class MbarMline implements AfterViewInit, OnDestroy {
                 position: 'top',
                 formatter: (params: any) => `${Number(params.value).toFixed(lineDecimals)}${lineSuffix}`,
                 fontSize: sc(10),
-                color: '#444',
+                color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#444',
+                textBorderColor: 'transparent',
+                textBorderWidth: 0,
+                textShadowBlur: 0,
+                textShadowColor: 'transparent',
               },
         data: dataPoints,
       };
@@ -340,7 +368,12 @@ export class MbarMline implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        textStyle: { fontSize: sc(12) },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || sc(12),
+        },
         formatter: (items: any) => {
           const rows = Array.isArray(items) ? items : [items];
           const title = rows[0]?.axisValueLabel || rows[0]?.name || '';
@@ -351,10 +384,10 @@ export class MbarMline implements AfterViewInit, OnDestroy {
                 point.seriesType === 'line'
                   ? `${Number(rawValue).toFixed(lineDecimals)}${lineSuffix}`
                   : `${Math.round(Number(rawValue) / (barScale || 1))}${barSuffix}`;
-              return `${point.marker} ${point.seriesName}: ${valueText}`;
+              return `${point.marker} <b>${point.seriesName}:</b> ${valueText}`;
             })
             .join('<br/>');
-          return `<b>${title}</b><br/>${body}`;
+          return `<div style="text-align:left;"><b>${title}</b><br/>${body}</div>`;
         },
       },
       legend: {
@@ -398,7 +431,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
                 interval: 0,
                 rotate: 0,
                 fontSize: sc(11),
-                color: '#374151',
+                color: theme.chart?.axisLabelColor || '#374151',
                 fontWeight: 600,
               },
             },
@@ -417,20 +450,20 @@ export class MbarMline implements AfterViewInit, OnDestroy {
         {
           type: 'value',
           name: config.leftAxisName || `Sales ($${barSuffix})`,
-          nameTextStyle: { fontSize: sc(12) },
+          nameTextStyle: { fontSize: sc(12), color: theme.chart?.axisLabelColor || '#333' },
           triggerEvent: true,
           min: 0,
-          axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}` },
+          axisLabel: { fontSize: sc(10), formatter: `{value}${barSuffix}`, color: theme.chart?.axisLabelColor },
           splitLine: { show: false },
         },
         {
           type: 'value',
           name: lineSeriesExplicitlyDisabled ? '' : (config.rightAxisName || 'Margin %'),
-          nameTextStyle: { fontSize: sc(12) },
+          nameTextStyle: { fontSize: sc(12), color: theme.chart?.axisLabelColor || '#333' },
           triggerEvent: true,
           min: config.rightAxisMin ?? 0,
           max: config.rightAxisMax ?? 100,
-          axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}` },
+          axisLabel: { fontSize: sc(10), formatter: `{value}${lineSuffix}`, color: theme.chart?.axisLabelColor },
           splitLine: { show: false },
           show: !lineSeriesExplicitlyDisabled,
         },
@@ -450,7 +483,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
   }
 
-  private hasRenderableData(normalized: NormalizedInputResult): boolean {
+  protected hasRenderableData(normalized: NormalizedInputResult): boolean {
     if (!Array.isArray(normalized.categories) || normalized.categories.length === 0) {
       return false;
     }
@@ -460,7 +493,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     );
   }
 
-  private showNoDataMessage(): void {
+  protected showNoDataMessage(): void {
     if (!this.myChart) return;
 
     const config = this.data?.chartConfig || {};
@@ -496,7 +529,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.hideLoading();
   }
 
-  private setupChartClickEvent(): void {
+  protected setupChartClickEvent(): void {
     if (!this.myChart) return;
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
@@ -632,7 +665,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
   // ==================== CROSS-FILTERING METHODS ====================
 
-  private handleLabelClick(clickedCategory: string): void {
+  protected handleLabelClick(clickedCategory: string): void {
     if (!clickedCategory || !this.data?.enableLabelClick) return;
     const clickedStr = String(clickedCategory);
     const isMultiSelect = this.data?.isMultiSelect === true;
@@ -661,7 +694,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
   }
 
-  private broadcastCategoryFilter(categories: string[]): void {
+  protected broadcastCategoryFilter(categories: string[]): void {
     const listenerConfig =
       this.data?.labelListener ||
       this.data?.legendListener ||
@@ -692,7 +725,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
   }
 
-  private handleExternalLegendSync(filters: any): void {
+  protected handleExternalLegendSync(filters: any): void {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
@@ -714,7 +747,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
   }
 
-  private highlightCategories(categories: string[]): void {
+  protected highlightCategories(categories: string[]): void {
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
@@ -741,7 +774,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private resetCategoryHighlight(): void {
+  protected resetCategoryHighlight(): void {
     this.selectedCategories = [];
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
@@ -764,7 +797,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private highlightSeriesByNames(names: string[]): void {
+  protected highlightSeriesByNames(names: string[]): void {
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
@@ -800,7 +833,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private resetSeriesHighlight(): void {
+  protected resetSeriesHighlight(): void {
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
@@ -831,12 +864,12 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private extractYear(input: any): string {
+  protected extractYear(input: any): string {
     const match = String(input || '').match(/(19|20)\d{2}/);
     return match ? match[0] : '';
   }
 
-  private normalizeInput(raw: any): NormalizedInputResult {
+  protected normalizeInput(raw: any): NormalizedInputResult {
     const config = this.data?.chartConfig || {};
     const enableFlatArrayResponse =
       (config.enableFlatArrayResponse ?? this.data?.enableFlatArrayResponse) === true;
@@ -946,7 +979,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     };
   }
 
-  private resolveSeriesConfig(
+  protected resolveSeriesConfig(
     explicitSeries: any[],
     yearList: Array<string | number>,
     mode: SeriesMode,
@@ -979,7 +1012,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     return [];
   }
 
-  private resolveUniqueDimensionValues(
+  protected resolveUniqueDimensionValues(
     recordsByCategory: Record<string, any[]>,
     dimensionField: string,
   ): Array<string | number> {
@@ -994,7 +1027,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     return Array.from(values);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
     if (!chartDom) return;
 
@@ -1018,6 +1051,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.filterSubscription?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;

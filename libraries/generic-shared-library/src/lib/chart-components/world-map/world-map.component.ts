@@ -13,18 +13,21 @@ import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { Router } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 
 interface RegionBounds {
   center: [number, number];
   zoom: number;
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-world-map',
   standalone: true,
-  imports: [CommonModule, GlobalFilterComponent],
+  imports: [CommonModule, CapitalCasePipe, GlobalFilterComponent],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss']
 })
@@ -43,6 +46,9 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
   protected unSubscribe$ = new Subject<void>();
   protected resizeListener: (() => void) | null = null;
   protected clickListener: ((params: any) => void) | null = null;
+  private themeService = inject(ThemeService);
+  private themeSub?: Subscription;
+  private lastChartData?: any;
 
   protected setRiskConfig(cfg: any) {
     this.riskConfig = cfg || null;
@@ -211,6 +217,17 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
 
   ngAfterViewInit(): void {
     this.loadChart();
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.chart) return;
+      const chartDom = document.getElementById(this.data.widgetId);
+      if (!chartDom) return;
+      this.chart.dispose();
+      this.chart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData);
+    });
   }
 
   protected loadChart(filters?: any): void {
@@ -218,7 +235,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     if (!chartDom) return;
 
     if (!this.chart) {
-      this.chart = echarts.init(chartDom);
+      this.chart = echarts.init(chartDom, 'dvm');
     }
 
     this.chart.showLoading();
@@ -258,7 +275,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     });
   }
 
-  private getCountryCenter(countryName: string): [number, number] | null {
+  protected getCountryCenter(countryName: string): [number, number] | null {
     const norm = countryName.toLowerCase().trim();
     
     // Check hardcoded coordinates first
@@ -279,6 +296,9 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
   protected renderChart(chartData?: any): void {
     if (!this.data) return;
 
+    if (chartData) this.lastChartData = chartData;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const isStatic = this.data?.static === true || this.data?.isStatic === true;
 
     // Build series array
@@ -397,6 +417,12 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     const option: any = {
       tooltip: {
         trigger: 'item',
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (params: any) => {
           if (params.seriesType === 'effectScatter') {
             const val = Array.isArray(params.value) ? params.value[2] : params.value;
@@ -634,6 +660,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
+    this.themeSub?.unsubscribe();
     this.chart?.dispose();
   }
 }

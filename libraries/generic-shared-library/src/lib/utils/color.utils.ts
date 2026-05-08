@@ -149,6 +149,19 @@ export const EXTENDED_CHART_COLORS = [
 ];
 
 /**
+ * Get the active chart palette — theme palette if provided, else EXTENDED_CHART_COLORS fallback.
+ * Used by chart components to resolve their default series colors.
+ *
+ * @param theme - optional ChartTheme (from ThemeService.resolve().chart)
+ */
+export function getThemePalette(theme?: { palette?: string[] }): string[] {
+  if (theme?.palette && Array.isArray(theme.palette) && theme.palette.length > 0) {
+    return theme.palette;
+  }
+  return EXTENDED_CHART_COLORS;
+}
+
+/**
  * Get color from default palette by index
  */
 export function getDefaultColor(index: number): string {

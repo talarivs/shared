@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
 import { GlobalFilterService } from './global-filter-service';
@@ -95,6 +96,7 @@ export class ChartWrapperService {
   constructor(
     private globalFilterService: GlobalFilterService,
     private chartFilterHandler: ChartFilterHandlerService,
+    private router: Router,
   ) {}
 
   /**
@@ -102,7 +104,7 @@ export class ChartWrapperService {
    * Each component gets its own instance to track its own state.
    */
   createInstance(): ChartWrapperInstance {
-    return new ChartWrapperInstance(this.globalFilterService, this.chartFilterHandler);
+    return new ChartWrapperInstance(this.globalFilterService, this.chartFilterHandler, this.router);
   }
 }
 
@@ -126,6 +128,7 @@ export class ChartWrapperInstance {
   constructor(
     private globalFilterService: GlobalFilterService,
     private chartFilterHandler: ChartFilterHandlerService,
+    private router: Router,
   ) {}
 
   // ========================
@@ -146,11 +149,24 @@ export class ChartWrapperInstance {
     this.chartType = chartType;
     this.subscribeToFilters();
 
+    const navigationFilters = this.globalFilterService.getNavigationFiltersForWidget(data?.widgetId);
+    if (navigationFilters) {
+      return navigationFilters;
+    }
+
+    const currentFilters = this.globalFilterService.getCurrentFilters();
+    if (
+      this.hasInitialFilterState(currentFilters) &&
+      this.chartFilterHandler.shouldReload(currentFilters, data?.widgetId)
+    ) {
+      return currentFilters;
+    }
+
     // When requiredFilterKey is set and met, this chart was dynamically created
     // after the required filter was selected. Return current filters so the chart
     // can use them in its initial load (avoids a wasted empty-payload call).
     if (data?.requiredFilterKey && this.isRequiredFilterMet()) {
-      return this.globalFilterService.getCurrentFilters();
+      return currentFilters;
     }
     return null;
   }
@@ -308,6 +324,14 @@ export class ChartWrapperInstance {
     });
   }
 
+  private hasInitialFilterState(filters: any): boolean {
+    return !!(
+      Object.keys(filters?.queryParams || {}).length ||
+      Object.keys(filters?.requestParams || {}).length ||
+      filters?.filterListener
+    );
+  }
+
   // ========================
   // CHART CLICK EVENT
   // ========================
@@ -328,6 +352,8 @@ export class ChartWrapperInstance {
 
   /** Click handler for category-based charts (bar, line, stacked-bar, etc.) */
   private handleCategoryChartClick(params: any): void {
+    if (this.handleNavigationAction(params)) return;
+
     // Ignore legend clicks — handled by legendselectchanged
     if (params?.componentType === 'legend') {
       params?.event?.event?.preventDefault?.();
@@ -376,6 +402,8 @@ export class ChartWrapperInstance {
 
   /** Click handler for legend-only charts (pie, donut, treemap) */
   private handleLegendOnlyChartClick(params: any): void {
+    if (this.handleNavigationAction(params)) return;
+
     if (this.data?.enableLabelClick || this.data?.enableLegendClick) {
       this.handleSliceClick(params.name);
     } else {
@@ -1031,4 +1059,191 @@ export class ChartWrapperInstance {
     }
     return [];
   }
+
+  private handleNavigationAction(params: any): boolean {
+    return executeNavigationFromConfig(this.router, this.data, params);
+  }
+
+  private buildNavigationContext(params: any): Record<string, any> {
+    return {
+      event: {
+        name: params?.name,
+        value: params?.value,
+        seriesName: params?.seriesName,
+        dataIndex: params?.dataIndex,
+        componentType: params?.componentType,
+        axisValue: params?.value,
+      },
+      data: this.data || {},
+      context: {
+        widgetId: this.data?.widgetId,
+      },
+      widgetId: this.data?.widgetId,
+    };
+  }
+
+  private resolveState(action: any, context: Record<string, any>): Record<string, any> | undefined {
+    const state = this.resolveMap(action.state, context);
+    const payload = this.resolveMap(action.payload, context);
+    if (action.stateKey) {
+      return { ...(state || {}), [action.stateKey]: payload || {} };
+    }
+    if (state && payload) return { ...state, ...payload };
+    return state || payload;
+  }
+
+  private resolveMap(source: any, context: Record<string, any>): Record<string, any> | undefined {
+    if (!source || typeof source !== 'object') return undefined;
+    const out: Record<string, any> = {};
+    Object.keys(source).forEach((key) => {
+      out[key] = this.resolveValue(source[key], context);
+    });
+    return out;
+  }
+
+  private resolveValue(value: any, context: Record<string, any>): any {
+    if (typeof value === 'string') {
+      if (value.startsWith('$')) return this.resolveToken(value, context);
+      return this.replaceTokens(value, context);
+    }
+    if (Array.isArray(value)) return value.map((v) => this.resolveValue(v, context));
+    if (value && typeof value === 'object') {
+      const out: Record<string, any> = {};
+      Object.keys(value).forEach((k) => (out[k] = this.resolveValue(value[k], context)));
+      return out;
+    }
+    return value;
+  }
+
+  private replaceTokens(input: string, context: Record<string, any>): string {
+    return String(input).replace(/\$[a-zA-Z0-9_.-]+/g, (token) => {
+      const value = this.resolveToken(token, context);
+      return value === undefined || value === null ? '' : String(value);
+    });
+  }
+
+  private resolveToken(token: string, context: Record<string, any>): any {
+    const path = token.replace(/^\$/, '');
+    return path.split('.').reduce((acc: any, part: string) => (acc == null ? undefined : acc[part]), context);
+  }
+}
+
+export function executeNavigationFromConfig(router: Router, data: any, params: any): boolean {
+  const action = data?.navigateAction || (data?.navigateTo ? { route: data.navigateTo } : null);
+  if (!action) return false;
+
+  const rawPath = action.route || action.path || action.url || data?.navigateTo;
+  if (!rawPath) return false;
+
+  const context: Record<string, any> = {
+    event: {
+      name: params?.name,
+      value: params?.value,
+      seriesName: params?.seriesName,
+      dataIndex: params?.dataIndex,
+      componentType: params?.componentType,
+      axisValue: params?.value,
+    },
+    data: data || {},
+    context: {
+      widgetId: data?.widgetId,
+    },
+    widgetId: data?.widgetId,
+  };
+
+  const replaceTokens = (template: string): string =>
+    String(template || '').replace(/\$[a-zA-Z0-9_.]+/g, (token) => {
+      const path = token.slice(1).split('.');
+      let cur: any = context;
+      for (const p of path) cur = cur?.[p];
+      return cur == null ? '' : String(cur);
+    });
+
+  const resolveToken = (token: string): any => {
+    const path = token.slice(1).split('.');
+    let cur: any = context;
+    for (const p of path) cur = cur?.[p];
+    return cur;
+  };
+
+  const resolveValue = (value: any): any => {
+    if (typeof value === 'string') {
+      if (value.startsWith('$')) return resolveToken(value);
+      return replaceTokens(value);
+    }
+    if (Array.isArray(value)) return value.map(resolveValue);
+    if (value && typeof value === 'object') {
+      const out: Record<string, any> = {};
+      Object.keys(value).forEach((k) => (out[k] = resolveValue(value[k])));
+      return out;
+    }
+    return value;
+  };
+
+  const resolveMap = (source: any): Record<string, any> | undefined => {
+    if (!source || typeof source !== 'object') return undefined;
+    const out: Record<string, any> = {};
+    Object.keys(source).forEach((key) => (out[key] = resolveValue(source[key])));
+    return out;
+  };
+
+  const normalizeListenerWidgets = (rawValue: any): string[] | undefined => {
+    const resolvedValue = resolveValue(rawValue);
+    const rawList = Array.isArray(resolvedValue)
+      ? resolvedValue
+      : typeof resolvedValue === 'string'
+        ? resolvedValue.split(',')
+        : [];
+
+    const listeners = rawList
+      .map((item: any) => String(item || '').trim())
+      .filter((item: string) => !!item);
+
+    return listeners.length ? listeners : undefined;
+  };
+
+  const resolveListenerWidgets = (): string[] | undefined =>
+    normalizeListenerWidgets(
+      action.listenerWidget ??
+      action.listenerWidgets ??
+      action.ListenerWidget ??
+      action.ListenerWidgets ??
+      action.listnerWidget ??
+      action.listnerWidgets ??
+      action.ListnerWidget ??
+      action.ListnerWidgets ??
+      action.Listnerwidget,
+    );
+
+  const resolveState = (): Record<string, any> | undefined => {
+    const state = resolveMap(action.state);
+    const payload = resolveMap(action.payload);
+    const listenerWidgets = resolveListenerWidgets();
+    const enrichedPayload = listenerWidgets
+      ? {
+          ...(payload || {}),
+          filterListener: listenerWidgets,
+          listenerWidget: listenerWidgets,
+        }
+      : payload;
+    if (action.stateKey) {
+      return { ...(state || {}), [action.stateKey]: enrichedPayload || {} };
+    }
+    if (state && enrichedPayload) return { ...state, ...enrichedPayload };
+    return state || enrichedPayload;
+  };
+
+  const path = replaceTokens(String(rawPath));
+  const queryParams = resolveMap(action.queryParams);
+  const state = resolveState();
+  const openInNewTab = action.openIn === 'new_tab' || action.openInNewTab === true;
+
+  if (openInNewTab) {
+    const url = router.serializeUrl(router.createUrlTree([path], { queryParams }));
+    window.open(url, '_blank');
+    return true;
+  }
+
+  router.navigate([path], { queryParams, state });
+  return true;
 }

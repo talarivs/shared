@@ -6,13 +6,16 @@ import { ConfigService } from '../../shared-services/config.service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
 import { getSeriesColor, ColorConfig } from '../../utils/color.utils';
 import { buildSecondaryXAxisOption, buildSecondaryYAxisOption, getDoubleAxisGridAdjustments } from '../../utils/axis.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-stack-bar-chart',
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './stack-bar-chart.component.html',
   styleUrl: './stack-bar-chart.component.scss',
 })
@@ -26,7 +29,10 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   private configService = inject(ConfigService);
   private chartFilterHandler = inject(ChartFilterHandlerService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -41,6 +47,18 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init is required because ECharts' registered 'dvm' theme
+    // updates do NOT propagate to already-initialized chart instances.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastChartData);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -48,7 +66,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -70,6 +88,9 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   protected initChart(chartData: any): void {
     if (!chartData) return;
 
+    this.lastChartData = chartData;
+
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const config = this.data?.chartConfig || {};
     let categories: string[] = [];
     let seriesData: any[] = [];
@@ -144,7 +165,12 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
-        appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         axisPointer: { type: 'shadow' },
         ...(formatter ? { formatter } : {}),
       },
@@ -184,6 +210,7 @@ export class StackBarChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.handleResize);
     this.myChart?.dispose();
   }

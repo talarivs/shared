@@ -159,7 +159,6 @@ export class ConfigService {
         const end = parseInt(value[1], 10);
 
         params = params.set('startRange', start.toString());
-        console.log('Start Range:', start);
         params = params.set('endRange', end.toString());
       } else if (key === 'button') {
         params = params.set(value[0], true);
@@ -178,7 +177,6 @@ export class ConfigService {
     method?: string,
     isTable = false,
   ): Observable<any> {
-    console.log('[ConfigService.getConfig] Called with:', { url, dataWidgetId: data?.widgetId, filters, method });
 
     if (!url) {
       return of(this.unwrapResponse(data?.data ?? data?.widgetData ?? data ?? {}));
@@ -186,8 +184,6 @@ export class ConfigService {
 
     const queryParamsForHttp = { ...(filters?.queryParams || {}) };
     const rawQueryString = filters?.rawQueryString;
-
-    console.log('lclick 39 inside getConfig config service', url, data, filters, method, isTable);
 
     // Embed Query Params into URL
     if (data?.embedQueryParams && Array.isArray(data.embeddedParams)) {
@@ -243,8 +239,6 @@ export class ConfigService {
         version: data?.version || '1.0',
       };
     }
-
-    console.log('[ConfigService.getConfig] Built payload:', payload);
 
     // Query Params Logic
     const useQueryParams = filters?.useQueryParams === true || data?.useQueryParam === true;
@@ -458,7 +452,7 @@ export class ConfigService {
     return request$;
   }
 
-  getDropdownOptions(url: string, payload: any): Observable<any> {
+  getDropdownOptions(url: string, payload: any, method: string = 'post'): Observable<any> {
     const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
     if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
@@ -467,12 +461,17 @@ export class ConfigService {
       const path = url.startsWith('/') ? url : `/${url}`;
       url = `${baseUrl}${path}`;
     }
-    const dedupKey = `DROPDOWN|${url}|${JSON.stringify(payload)}`;
+    const normalizedMethod = (method || 'post').toLowerCase();
+    const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}`;
     if (this.inProgressRequests.has(dedupKey)) {
       return this.inProgressRequests.get(dedupKey)!;
     }
 
-    const req$ = this.http.post<any>(url, payload).pipe(
+    const req$ = (
+      normalizedMethod === 'get'
+        ? this.http.get<any>(url)
+        : this.http.post<any>(url, payload)
+    ).pipe(
       map((res) => this.unwrapResponse(res)),
       shareReplay({ bufferSize: 1, refCount: true }),
       finalize(() => this.inProgressRequests.delete(dedupKey)),

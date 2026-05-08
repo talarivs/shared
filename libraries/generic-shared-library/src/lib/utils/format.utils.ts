@@ -106,6 +106,14 @@ export function oneDecimalWithCommas(value: number | string): string {
   });
 }
 
+export function snakeCaseToTitleCase(str: string): string {
+  if (!str) return '';
+  return str
+    .split('_')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 // ============ WRAPPER UTILITIES ============
 
 /**

@@ -4,6 +4,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { formatStatOneDecimal } from '../../utils/format.utils';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
@@ -16,7 +17,11 @@ import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: any;
+  private lastView = '';
   protected myChart!: echarts.ECharts;
   protected resizeHandler = () => this.myChart?.resize();
   protected unSubscribe$: Subject<void> = new Subject();
@@ -49,6 +54,17 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastChartData, this.lastView);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -56,7 +72,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -78,6 +94,9 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: any, view = ''): void {
+    if (chartData !== undefined) this.lastChartData = chartData;
+    this.lastView = view;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     let config: any;
     let scatterSizes: number[] = [];
     // let uniqueBubbles: any;
@@ -226,8 +245,13 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
         confine: false,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         position: (
           point: [number, number],
           params: any,
@@ -268,7 +292,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
             const tooltipCfg = this.data?.chartConfig?.[0]?.tooltipConfig;
             const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
             if (configurableFormatter) return (configurableFormatter as Function)(params);
-            return `${params.seriesName}<br/>${params.name}: ${params.value}`;
+            return `<div style="text-align:left;"><b>${params.seriesName}</b><br/><b>${params.name}:</b> ${params.value}</div>`;
           }
 
           setTimeout(() => {
@@ -474,7 +498,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
       echarts.dispose(container);
     }
 
-    const chart = echarts.init(container);
+    const chart = echarts.init(container, 'dvm');
     const maxChange = Math.max(data.priceChange, data.price_change_2);
 
     const option = {
@@ -659,6 +683,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     window.removeEventListener('resize', this.resizeHandler);

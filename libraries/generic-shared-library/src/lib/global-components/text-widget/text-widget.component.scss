@@ -1,0 +1,17 @@
+.text-widget {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+
+.text-widget.no-wrap {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.text-widget.clamp {
+  overflow: hidden;
+}

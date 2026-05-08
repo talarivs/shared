@@ -1,9 +1,9 @@
 
 <div class="filters-row" style="display: flex;  gap: 16px">
   <div class="filter-container">
-    <label class="filter-label">{{ data?.name }}</label>
-    <ng-select [items]="filteredOptions" [multiple]="data?.isMultiSelect" [closeOnSelect]="false" [(ngModel)]="selected"
-      [searchable]="false" [clearable]="true" [placeholder]="'All'" (change)="onChange($event)" (close)="onDropdownClose()">
+    <label class="filter-label">{{ formatLabel(data?.name) }}</label>
+    <ng-select class="global-dropdown-select" [class.is-open]="isDropdownOpen" [items]="filteredOptions" [multiple]="data?.isMultiSelect" [closeOnSelect]="false" [(ngModel)]="selected"
+      [searchable]="false" [clearable]="!data?.disabled" [disabled]="data?.disabled === true" [placeholder]="placeholderText" (change)="onChange($event)" (open)="onDropdownOpen()" (close)="onDropdownClose()">
       <ng-template ng-header-tmp>
         <div class="custom-header">
           <!-- Search input -->
@@ -21,10 +21,10 @@
     </ng-template>
 
     <ng-template ng-option-tmp let-item="item" let-index="index">
-      <div [title]="item" (click)="onItemClick(item)">
-        <input id="item-{{ index }}" type="checkbox" [checked]="isItemSelected(item)" [matTooltip]="item"
+      <div [title]="formatOption(item)" (click)="onItemClick(item)">
+        <input id="item-{{ index }}" type="checkbox" [checked]="isItemSelected(item)" [matTooltip]="formatOption(item)"
           matTooltipPosition="right" />
-        {{ item }}
+        {{ formatOption(item) }}
       </div>
     </ng-template>
 
@@ -34,7 +34,7 @@
           <div class="ng-value">
             <span class="ng-value-icon left" (click)="clear(items[0])">×</span>
             <span class="ng-value-label">
-              {{ items[0] }}
+              {{ formatOption(items[0]) }}
             </span>
           </div>
         </ng-container>

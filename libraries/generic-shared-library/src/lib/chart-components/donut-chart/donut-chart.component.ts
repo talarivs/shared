@@ -13,6 +13,7 @@ import * as echarts from 'echarts';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { Subscription } from 'rxjs';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 
@@ -22,10 +23,12 @@ interface DonutSegment {
   color: string;
 }
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-donut-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './donut-chart.component.html',
   styleUrls: ['./donut-chart.component.scss'],
 })
@@ -36,6 +39,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   legendContainerRef!: ElementRef<HTMLDivElement>;
 
   private myChart!: echarts.ECharts;
+  private resizeObserver?: ResizeObserver;
 
   chartData: DonutSegment[] = [];
 
@@ -43,7 +47,9 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
   showRightArrow = false;
 
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
   private configService = inject(ConfigService);
 
   protected originalSeriesData: any[] = [];
@@ -54,6 +60,36 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
 
   // Template-bound getter (donut-chart.component.html references currentlySelectedIndices)
   get currentlySelectedIndices(): number[] { return this.wrapper.currentlySelectedIndices; }
+  getChartHeight(): string | null {
+    const widget = this.data;
+    const width = window.innerWidth;
+
+    const normalize = (h: any): string | null => {
+      if (h === undefined || h === null || h === '') return null;
+      if (typeof h === 'number') return `${h}px`;
+      const s = String(h).trim();
+      if (!s) return null;
+      return /^\d+(\.\d+)?$/.test(s) ? `${s}px` : s;
+    };
+
+    if (widget && typeof widget === 'object') {
+      if (width < 768) {
+        const sm = normalize(widget.heightSm);
+        if (sm) return sm;
+      }
+      if (width < 1024) {
+        const md = normalize(widget.heightMd);
+        if (md) return md;
+      }
+      const lg = normalize(widget.heightLg);
+      if (lg) return lg;
+
+      const base = normalize(widget.height);
+      if (base) return base;
+    }
+
+    return null;
+  }
 
   ngAfterViewInit(): void {
     const initialFilters = this.wrapper.attach(this.data, {
@@ -68,11 +104,24 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart(initialFilters ?? undefined);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => this.myChart?.resize());
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chartData?.length || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = undefined as any;
+      this.buildChart();
+    });
   }
 
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
+    this.resizeObserver?.disconnect();
     this.myChart?.dispose();
   }
 
@@ -82,7 +131,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     this.updateArrowVisibility();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     this.configService.getConfig(this.data.apiUrl, this.data, filters).subscribe({
       next: (res) => {
         let chartData: DonutSegment[] = [];
@@ -104,12 +153,13 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private transformDonutData(
+  protected transformDonutData(
     rawData: any[],
     categoryKey: string,
     valueKey: string,
   ): DonutSegment[] {
-    const defaultPalette = [
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
+    const defaultPalette = theme.chart?.palette || [
       '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de',
       '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc',
     ];
@@ -144,17 +194,27 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     return transformedData;
   }
 
-  private buildChart(): void {
+  protected buildChart(): void {
     if (!this.chartData?.length) return;
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.attachResizeObserver(chartDom);
     }
 
     const topN = this.data?.top || this.chartData.length;
+
+    const labelStyle = {
+      color: theme.chart?.textColor || '#333',
+      textBorderColor: 'transparent',
+      textBorderWidth: 0,
+      textShadowBlur: 0,
+      textShadowColor: 'transparent',
+    };
 
     const seriesData = this.chartData.map((seg, index) => {
       const dataItem: any = {
@@ -164,7 +224,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       };
 
       if (index < topN) {
-        dataItem.label = { show: true };
+        dataItem.label = { show: true, ...labelStyle };
       } else {
         dataItem.label = { show: false };
       }
@@ -175,7 +235,12 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     const option: echarts.EChartsOption = {
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           const configurableFormatter = buildConfigurableTooltipFormatter(tooltipCfg);
@@ -186,7 +251,7 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
             const valueKey = this.data?.valueKey || 'Value';
             const value =
               typeof param.value === 'number' ? param.value.toLocaleString('en-US') : param.value;
-            return `${categoryKey}: ${param.name}<br/>${valueKey}: ${value}`;
+            return `<div style="text-align:left;"><div><b>${categoryKey}:</b> ${param.name}</div><div><b>${valueKey}:</b> ${value}</div></div>`;
           };
         })(),
       },
@@ -202,13 +267,19 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
           radius: [this.data?.innerRadius || '20%', this.data?.outerRadius || '50%'],
           center: ['50%', '50%'],
           data: seriesData,
+          label: labelStyle,
+          labelLine: {
+            lineStyle: {
+              color: theme.chart?.axisLineColor || '#ccc',
+            },
+          },
           emphasis: {
             itemStyle: {
               shadowBlur: 15,
               shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.7)',
+              shadowColor: theme.chart?.emphasisShadowColor || 'rgba(0, 0, 0, 0.7)',
             },
-            label: { show: true },
+            label: { show: true, ...labelStyle },
           },
         },
       ],
@@ -225,6 +296,21 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
     }
 
     setTimeout(() => this.myChart?.resize(), 0);
+  }
+
+  protected attachResizeObserver(chartDom: HTMLElement): void {
+    if (this.resizeObserver || typeof ResizeObserver === 'undefined') return;
+
+    this.resizeObserver = new ResizeObserver(() => {
+      // Ensure ECharts recomputes pie radius/center when widget/card size changes.
+      this.myChart?.resize();
+      this.updateArrowVisibility();
+    });
+
+    this.resizeObserver.observe(chartDom);
+    if (chartDom.parentElement) {
+      this.resizeObserver.observe(chartDom.parentElement);
+    }
   }
 
   // Legend item click handler (called from template)

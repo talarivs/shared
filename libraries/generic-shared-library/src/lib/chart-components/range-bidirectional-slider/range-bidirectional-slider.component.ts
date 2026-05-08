@@ -118,7 +118,7 @@ export class RangeBidirectionalSliderComponent implements OnInit, OnChanges {
     this.setValue(this.value, true);
   }
 
-  private applySettings(settings?: RangeBidirectionalSliderSettings): void {
+  protected applySettings(settings?: RangeBidirectionalSliderSettings): void {
     const source = settings ?? {};
     this.label = source.label ?? this.data?.title ?? this.label;
     this.min = this.toNumber(source.min, this.min);
@@ -131,7 +131,7 @@ export class RangeBidirectionalSliderComponent implements OnInit, OnChanges {
     this.valueChange.emit(this.value);
   }
 
-  private setValue(rawValue: string | number | null | undefined, emitEnd: boolean): void {
+  protected setValue(rawValue: string | number | null | undefined, emitEnd: boolean): void {
     const numericValue = this.toNumber(rawValue, this.value);
     this.value = this.clampToStep(numericValue);
     this.errorMsg = '';
@@ -142,7 +142,7 @@ export class RangeBidirectionalSliderComponent implements OnInit, OnChanges {
     }
   }
 
-  private emitChangeEnd(): void {
+  protected emitChangeEnd(): void {
     this.changeEnd.emit(this.value);
     this.onChangeEnd?.(this.value);
 
@@ -185,7 +185,7 @@ export class RangeBidirectionalSliderComponent implements OnInit, OnChanges {
     }
   }
 
-  private normalizeSettings(): void {
+  protected normalizeSettings(): void {
     if (this.max < this.min) {
       [this.min, this.max] = [this.max, this.min];
     }
@@ -197,18 +197,18 @@ export class RangeBidirectionalSliderComponent implements OnInit, OnChanges {
     this.defaultValue = this.clamp(this.defaultValue);
   }
 
-  private clampToStep(value: number): number {
+  protected clampToStep(value: number): number {
     const clamped = this.clamp(value);
     const stepsFromMin = Math.round((clamped - this.min) / this.step);
     const stepped = this.min + stepsFromMin * this.step;
     return Number(this.clamp(stepped).toFixed(10));
   }
 
-  private clamp(value: number): number {
+  protected clamp(value: number): number {
     return Math.min(this.max, Math.max(this.min, value));
   }
 
-  private toNumber(value: unknown, fallback: number): number {
+  protected toNumber(value: unknown, fallback: number): number {
     const numericValue = Number(value);
     return Number.isFinite(numericValue) ? numericValue : fallback;
   }

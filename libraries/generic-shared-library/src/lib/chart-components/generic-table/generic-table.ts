@@ -33,6 +33,7 @@ import {
   getFrozenBodyRowTop as _getFrozenBodyRowTop,
   getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from './../../utils/table-freeze.utils';
+import { formatDisplayText } from './../../utils/text-case.utils';
 
 @Component({
   selector: 'generic-table',
@@ -73,9 +74,22 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   protected _widgetId!: string;
 
   get tableHeight(): string {
-    return (
-      this.data?.heightContainer || this.data?.height || this.data?.chartConfig?.height || 'auto'
-    );
+    const configured =
+      this.data?.heightContainer || this.data?.height || this.data?.chartConfig?.height;
+
+    if (typeof configured === 'number') {
+      return `${configured}px`;
+    }
+
+    if (typeof configured === 'string' && configured.trim()) {
+      const normalized = configured.trim().toLowerCase();
+      if (normalized.endsWith('vh') || normalized.endsWith('vw') || normalized.endsWith('%')) {
+        return '100%';
+      }
+      return configured;
+    }
+
+    return '100%';
   }
 
   pagedData: any[] = [];
@@ -226,8 +240,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    // Per UI Standards (Point 4): headers in Capital Case unless overridden via data.textCase
+    const headerCase = (this.data?.textCase || 'capital') as any;
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
+      this.data?.headerColumns?.map((col: any) => [
+        col.key,
+        formatDisplayText(col.label || col.key, headerCase),
+      ]) || [],
     );
 
     this.initColumnWidths();
@@ -275,7 +294,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   // Helper to check row equality by content if reference differs
-  private isSameRow(row1: any, row2: any): boolean {
+  protected isSameRow(row1: any, row2: any): boolean {
     if (row1 === row2) return true;
     if (!row1 || !row2) return false;
 
@@ -970,8 +989,13 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    // Per UI Standards (Point 4): headers in Capital Case unless overridden via data.textCase
+    const headerCase = (this.data?.textCase || 'capital') as any;
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [col.key, col.label]) || [],
+      this.data?.headerColumns?.map((col: any) => [
+        col.key,
+        formatDisplayText(col.label || col.key, headerCase),
+      ]) || [],
     );
 
     this.initColumnWidths();
@@ -1035,7 +1059,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private readNumericConfig(keys: string[]): number | null {
+  protected readNumericConfig(keys: string[]): number | null {
     for (const key of keys) {
       const direct = Number(this.data?.[key]);
       if (Number.isFinite(direct)) {
@@ -1134,7 +1158,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private attachResizeListeners(): void {
+  protected attachResizeListeners(): void {
     if (typeof document === 'undefined') return;
     document.addEventListener('mousemove', this.documentMouseMoveHandler);
     document.addEventListener('mouseup', this.documentMouseUpHandler);
@@ -1142,7 +1166,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     document.body.style.userSelect = 'none';
   }
 
-  private detachResizeListeners(): void {
+  protected detachResizeListeners(): void {
     if (typeof document === 'undefined') return;
     document.removeEventListener('mousemove', this.documentMouseMoveHandler);
     document.removeEventListener('mouseup', this.documentMouseUpHandler);
@@ -1197,6 +1221,35 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     this.pageIndex = 0;
     this.setPagedData();
     // this.paginatorComp?.updatePagination(this.dataSource.length, this.pageIndex, this.pageSize);
+  }
+
+  /**
+   * Format a header label for display per UI Standards (Point 4).
+   * Used by grouped headers in the template.
+   */
+  formatHeaderLabel(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(value, mode);
+  }
+
+  /**
+   * Determine if a vertical partition line should be shown between this column
+   * and the next one. Per UI Standards (Point 5):
+   *
+   *   data.showColumnDividers = true                    → show on ALL columns
+   *   data.showColumnDividers = false (default)         → no dividers
+   *   data.dividerColumns = ['col1', 'col3']            → show only after these columns
+   *
+   * If both are provided, `dividerColumns` wins (selective mode).
+   *
+   * @param column - current column key being rendered
+   */
+  showDivider(column: string): boolean {
+    const selective = this.data?.dividerColumns;
+    if (Array.isArray(selective) && selective.length > 0) {
+      return selective.includes(column);
+    }
+    return this.data?.showColumnDividers === true;
   }
 
   ngOnDestroy(): void {

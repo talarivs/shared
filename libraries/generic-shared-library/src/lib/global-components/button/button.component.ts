@@ -5,6 +5,9 @@ import { GlobalFilterService } from '../../shared-services/global-filter-service
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HttpClient } from '@angular/common/http';
+import { formatDisplayText } from '../../utils/text-case.utils';
+import { Router } from '@angular/router';
+import { executeNavigationFromConfig } from '../../shared-services/chart-wrapper.service';
 
 @Component({
   selector: 'app-button',
@@ -25,6 +28,7 @@ export class ButtonComponent implements OnInit {
   constructor(
     private globalFilterService: GlobalFilterService,
     private http: HttpClient,
+    private router: Router,
   ) {}
 
   get showInsightButton(): boolean {
@@ -48,6 +52,14 @@ export class ButtonComponent implements OnInit {
 
   get showMainButton(): boolean {
     return this.data?.iconOnly !== true;
+  }
+
+  /**
+   * Per UI Standards (Point 3): button label in Capital Case unless overridden.
+   */
+  get displayLabel(): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(this.data?.label, mode);
   }
 
   get insightTooltipText(): string {
@@ -98,6 +110,8 @@ export class ButtonComponent implements OnInit {
         this.data.isQueryParam
       );
     }
+
+    executeNavigationFromConfig(this.router, this.data, { name: value, value });
   }
 
   isSelected(): boolean {

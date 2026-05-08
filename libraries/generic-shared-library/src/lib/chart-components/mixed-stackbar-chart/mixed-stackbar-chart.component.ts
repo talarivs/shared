@@ -6,12 +6,15 @@ import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-s
 import { formatStat } from '@shared-lib/utils/format.utils';
 import { ChartFilterHandlerService } from '@shared-lib/shared-services/chart-filter-handler.service';
 import { ResponsiveLayoutService } from '@shared-lib/shared-services/responsive-layout.service';
+import { ThemeService } from '@shared-lib/shared-services/theme.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { buildCategoryFilterData, buildLegendSyncData, matchValue, MatchMode } from '@shared-lib/utils/filter.utils';
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-mixed-stackbar-chart',
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './mixed-stackbar-chart.component.html',
   styleUrl: './mixed-stackbar-chart.component.scss',
 })
@@ -20,10 +23,10 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   private myChart!: echarts.ECharts;
   private resizeObserver!: ResizeObserver;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
 
-  @ViewChild('legendContainer')
-  legendContainerRef!: ElementRef<HTMLDivElement>;
   @ViewChild('chartContainer')
   chartContainerRef!: ElementRef<HTMLDivElement>;
 
@@ -48,8 +51,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   private lastRawComputeRows?: any[];
 
   legendItems: { name: string; color: string }[] = [];
-  showLeftArrow = false;
-  showRightArrow = false;
 
   protected unSubscribe$ = new Subject<void>();
   protected filterSub!: Subscription;
@@ -62,7 +63,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:resize')
   onResize() {
     this.myChart?.resize();
-    this.updateArrowVisibility();
   }
 
   constructor(
@@ -108,8 +108,17 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       this.myChart?.resize();
     });
 
-    // Update arrow visibility after view is ready
-    setTimeout(() => this.updateArrowVisibility(), 200);
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastBarChartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId || '');
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.initChart(this.lastBarChartData, this.lastLineChartData);
+    });
+
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -122,7 +131,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     }
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
       this.resizeObserver.observe(chartDom);
     }
 
@@ -289,6 +298,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       'lineChartData:',
       lineChartData,
     );
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const labelPrefix = this.data?.labelPrefix || '';
 
     // Determine x-axis label rotation:
@@ -310,6 +320,19 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     const topNColors: string[] = this.data?.chartConfig?.topNColorsByStackPosition || [];
     const colorMap: { [k: string]: string } = this.data?.chartConfig?.colorMap || {};
     const stackOrder = this.data?.stackOrder || 'asc';
+    const barWidthCfg = this.data?.chartConfig?.barWidth;
+    const barMaxWidthCfg = this.data?.chartConfig?.barMaxWidth;
+    const barCategoryGapCfg = this.data?.chartConfig?.barCategoryGap;
+    const barSizeConfig: any = {};
+    if (barWidthCfg !== undefined && barWidthCfg !== null && barWidthCfg !== '') {
+      barSizeConfig.barWidth = barWidthCfg;
+    }
+    if (barMaxWidthCfg !== undefined && barMaxWidthCfg !== null && barMaxWidthCfg !== '') {
+      barSizeConfig.barMaxWidth = barMaxWidthCfg;
+    }
+    if (barCategoryGapCfg !== undefined && barCategoryGapCfg !== null && barCategoryGapCfg !== '') {
+      barSizeConfig.barCategoryGap = barCategoryGapCfg;
+    }
 
     const getSeriesColor = (seriesName: string, idx: number): string => {
       // Color consistency: reuse same color for same series name across all charts
@@ -416,9 +439,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
           emphasis: { focus: 'series' },
           data: dataPoints,
           yAxisIndex: 0,
-          barWidth: this.data?.chartConfig?.barWidth || '90%',
-          barMaxWidth: this.data?.chartConfig?.barMaxWidth || 48,
-          barCategoryGap: this.data?.chartConfig?.barCategoryGap || '20%',
+          ...barSizeConfig,
           itemStyle: { color: getSeriesColor(sName, idx) },
         };
       });
@@ -450,17 +471,15 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     if (!barSeriesArray) {
       barSeriesArray =
         barChartData?.series.map((s, i) => ({
-          name: s.name,
-          type: 'bar',
-          stack: 'total',
-          emphasis: { focus: 'series' },
-          data: categories.map((cat) => s.data[barChartData.category.indexOf(cat)] || 0),
-          yAxisIndex: 0,
-          barWidth: this.data?.chartConfig?.barWidth || '90%',
-          barMaxWidth: this.data?.chartConfig?.barMaxWidth || 48,
-          barCategoryGap: this.data?.chartConfig?.barCategoryGap || '20%',
-          itemStyle: { color: getSeriesColor(s.name, i) },
-        })) || [];
+        name: s.name,
+        type: 'bar',
+        stack: 'total',
+        emphasis: { focus: 'series' },
+        data: categories.map((cat) => s.data[barChartData.category.indexOf(cat)] || 0),
+        yAxisIndex: 0,
+        ...barSizeConfig,
+        itemStyle: { color: getSeriesColor(s.name, i) },
+      })) || [];
     }
 
     // Reorder stacked series based on a reference category's values so the topmost
@@ -688,6 +707,12 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         trigger: 'item',
         axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: (param: any) => {
           const humanize = (s: any) => {
             if (s === null || s === undefined) return '';
@@ -741,7 +766,12 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
         },
       },
       legend: {
-        show: false, // Disable default legend
+        show: true,
+        type: 'scroll',
+        top: 4,
+        itemWidth: 10,
+        itemHeight: 10,
+        textStyle: { fontSize: 11 },
       },
       grid: {
         left: '20px',
@@ -843,8 +873,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
       }
       // Re-apply active visual selection after data reload
       _reapplySelection();
-      this.updateArrowVisibility();
-      setTimeout(() => this.updateArrowVisibility(), 300);
       console.log('Chart rendered successfully');
     } catch (error) {
       console.error('Error setting chart option:', error);
@@ -923,7 +951,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   }
 
 
-   protected setupChartClickEvent(): void {
+  protected setupChartClickEvent(): void {
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
       // Handle x-axis label clicks
@@ -979,6 +1007,15 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
 
       this.chartFilterHandler.updateFilterSelection(this.data, values);
       this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
+    });
+
+    this.myChart.off('legendselectchanged');
+    this.myChart.on('legendselectchanged', (params: any) => {
+      if (!this.data?.enableLegendClick) return;
+      this.myChart.setOption({
+        legend: { selected: { [params.name]: true } },
+      });
+      this.onLegendItemClick(params.name);
     });
   }
 
@@ -1055,31 +1092,6 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
   protected handleResize = (): void => {
     this.myChart?.resize();
   };
-
-  // Legend pagination
-  scrollLegend(direction: 'left' | 'right'): void {
-    const element = this.legendContainerRef?.nativeElement;
-    if (!element) return;
-
-    const scrollAmount = element.clientWidth * 0.8;
-
-    element.scrollBy({
-      left: direction === 'right' ? scrollAmount : -scrollAmount,
-      behavior: 'smooth'
-    });
-  }
-
-  updateArrowVisibility(): void {
-    if (!this.legendContainerRef) return;
-
-    setTimeout(() => {
-      const element = this.legendContainerRef.nativeElement;
-
-      this.showLeftArrow = element.scrollLeft > 0;
-      this.showRightArrow =
-        element.scrollWidth - element.scrollLeft - element.clientWidth > 0;
-    }, 0);
-  }
 
   // ==================== CROSS-FILTERING METHODS ====================
 
@@ -1375,6 +1387,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
     this.unSubscribe$.complete();
     this.filterSub?.unsubscribe();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.myChart?.dispose();
     this.resizeObserver?.disconnect();
   }

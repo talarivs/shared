@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableAxisLabel, buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
 import { ColorConfig, getDefaultColor, getSeriesColor } from '../../utils/color.utils';
 import {
@@ -36,7 +37,11 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastCategories?: string[];
+  private lastSeries?: StackedLineSeries[];
 
   ngAfterViewInit(): void {
     if (!this.data?.widgetId) return;
@@ -53,6 +58,17 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.lastCategories || !this.lastSeries || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.lastCategories, this.lastSeries);
+    });
   }
 
   @HostListener('window:resize')
@@ -60,12 +76,12 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.myChart?.resize();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -92,12 +108,14 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private renderChart(categories: string[], series: StackedLineSeries[]): void {
+  protected renderChart(categories: string[], series: StackedLineSeries[]): void {
     if (!this.myChart || !categories.length || !series.length) {
       this.myChart?.hideLoading();
       return;
     }
 
+    this.lastCategories = categories;
+    this.lastSeries = series;
     this.allCategories = categories;
     this.allSeriesNames = series.map((s) => s.name);
 
@@ -171,7 +189,6 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
-        appendToBody: true,
         ...(tooltipFormatter ? { formatter: tooltipFormatter } : {}),
       },
       legend: {
@@ -204,7 +221,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.wrapper.afterRender();
   }
 
-  private extractChartData(
+  protected extractChartData(
     response: any,
   ): { categories: string[]; series: StackedLineSeries[]; rawRows: any[] } | null {
     if (!response) return null;
@@ -264,7 +281,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  private pickArrayData(source: any, dataKey: string): any[] | null {
+  protected pickArrayData(source: any, dataKey: string): any[] | null {
     if (!source) return null;
 
     const candidates = [
@@ -284,7 +301,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     return null;
   }
 
-  private buildRowsFromSeries(categories: string[], series: StackedLineSeries[]): any[] {
+  protected buildRowsFromSeries(categories: string[], series: StackedLineSeries[]): any[] {
     const categoryKey = this.data?.categoryKey || 'category';
     const seriesKey = this.data?.seriesKey || 'series';
     const valueKey = this.data?.valueKey || 'value';
@@ -304,7 +321,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     return rows;
   }
 
-  private getByPath(obj: any, path: string): any {
+  protected getByPath(obj: any, path: string): any {
     if (!obj || !path) return undefined;
     return path.split('.').reduce((acc: any, token: string) => {
       if (acc === null || acc === undefined) return undefined;
@@ -316,6 +333,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.myChart?.dispose();
   }
 }

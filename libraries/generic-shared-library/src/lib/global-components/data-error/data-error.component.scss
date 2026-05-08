@@ -10,16 +10,16 @@
   justify-content: center;
   height: 100%;
   min-height: 300px;
-  color: #999;
+  color: var(--dvm-filter-icon-color, #999);
   text-align: center;
-  border: 1px dashed #ccc;
+  border: 1px dashed var(--dvm-filter-border-color, #ccc);
   border-radius: 8px;
-  background-color: #fafafa;
+  background-color: var(--dvm-card-bg, #fafafa);
 }
 
 .error-icon {
   font-size: calc(48px * var(--dvm-font-scale, 1));
-  color: #b0bec5;
+  color: var(--dvm-filter-icon-color, #b0bec5);
   margin-bottom: 8px;
 }
 

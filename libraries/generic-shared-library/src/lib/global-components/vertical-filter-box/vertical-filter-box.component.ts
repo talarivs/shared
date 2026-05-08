@@ -6,6 +6,7 @@ import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { Subscription } from 'rxjs';
+import { formatDisplayText, formatValueSafely } from '../../utils/text-case.utils';
 
 @Component({
   selector: 'app-vertical-filter-component',
@@ -19,6 +20,20 @@ export class VerticalFilterComponent implements OnInit, OnChanges, OnDestroy {
   private resizeObserver?: ResizeObserver;
 
   @Input() data: any; // widget config passed by renderer
+
+  /**
+   * Display-formatting helpers for template.
+   * Per UI Standards (Point 3): filter names/values in Capital Case.
+   * Override via data.textCase ('capital' | 'camel' | 'none').
+   */
+  formatLabel(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatDisplayText(value, mode);
+  }
+  formatOption(value: unknown): string {
+    const mode = (this.data?.textCase || 'capital') as any;
+    return formatValueSafely(value, mode);
+  }
 
   accounts: string[] = [];
   // support single or multi select

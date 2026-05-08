@@ -2,7 +2,7 @@
 [style.margin-right]="data?.marginright">
 
   <div class="filter-header">
-    {{ data?.title || 'Global Accounts' }}
+    {{ formatLabel(data?.title || 'Global Accounts') }}
   </div>
 
   <div class="filter-list">
@@ -14,7 +14,7 @@
     <label *ngFor="let account of accounts" class="filter-item">
       <ng-container *ngIf="data?.isMultiSelect; else single">
         <input type="checkbox" [checked]="isSelected(account)" (change)="selectAccount(account)" />
-        <span>{{ account }}</span>
+        <span>{{ formatOption(account) }}</span>
       </ng-container>
       <ng-template #single>
         <input
@@ -24,7 +24,7 @@
           [(ngModel)]="selectedAccount"
           (change)="selectAccount(account)"
         />
-        <span>{{ account }}</span>
+        <span>{{ formatOption(account) }}</span>
       </ng-template>
 
     </label>

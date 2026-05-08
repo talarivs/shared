@@ -1,4 +1,4 @@
-<div class="card side-entity-card mb-5" [style.height]="data?.height || 'var(--dvm-chart-height-xl, 70vh)'">
+<div class="card side-entity-card" [style.height]="containerHeight">
 
   <!-- Loading / Saving Overlay -->
   <div class="loading-overlay" *ngIf="loading || isSaving">

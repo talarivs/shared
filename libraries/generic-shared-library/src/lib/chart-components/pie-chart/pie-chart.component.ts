@@ -4,10 +4,15 @@ import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter } from '../../utils/chart.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-pie-chart',
+  standalone: true,
+  imports: [CapitalCasePipe],
   templateUrl: './pie-chart.component.html',
   styleUrls: ['./pie-chart.component.scss'],
 })
@@ -19,7 +24,10 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   protected wrapper: ChartWrapperInstance = inject(ChartWrapperService).createInstance();
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   private reflowSub?: Subscription;
+  private themeSub?: Subscription;
+  private lastChartData?: [{ name: string; value: number }];
 
   ngAfterViewInit(): void {
     // Attach wrapper as 'legend-only' chart type (pie/donut)
@@ -36,6 +44,11 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (this.lastChartData && this.myChart) this.renderChart(this.lastChartData);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): void {
@@ -43,7 +56,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
 
     this.myChart.showLoading();
@@ -66,6 +79,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   }
 
   protected renderChart(chartData?: [{ name: string; value: number }]): void {
+    if (chartData) this.lastChartData = chartData;
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     this.allSliceNames = (chartData || []).map((item) => item.name);
 
     const option = {
@@ -74,12 +89,20 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'item',
-        appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         formatter: buildConfigurableTooltipFormatter(this.data?.chartConfig?.tooltip) || '{a} <br/>{b} : {c} ({d}%)',
       },
       legend: {
         orient: 'vertical',
         left: 'left',
+        textStyle: {
+          color: theme.chart?.legendTextColor || '#333',
+        },
       },
       series: [
         {
@@ -87,11 +110,19 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
           type: 'pie',
           radius: '50%',
           data: chartData,
+          label: {
+            color: theme.chart?.textColor || '#333',
+          },
+          labelLine: {
+            lineStyle: {
+              color: theme.chart?.axisLineColor || '#ccc',
+            },
+          },
           emphasis: {
             itemStyle: {
               shadowBlur: 10,
               shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.5)',
+              shadowColor: theme.chart?.emphasisShadowColor || 'rgba(0, 0, 0, 0.5)',
             },
           },
         },
@@ -116,6 +147,7 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     window.removeEventListener('resize', this.resizeHandler);
     this.myChart?.dispose();
   }

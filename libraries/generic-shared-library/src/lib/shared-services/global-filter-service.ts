@@ -53,7 +53,6 @@ export class GlobalFilterService {
   }
 
   isSelected(key: string, value: any): boolean {
-    console.log('inside isSelected', key, value);
     return this.areValuesEqual(this.selectedFilters[key], value);
   }
   updateFilterSelection(
@@ -65,10 +64,6 @@ export class GlobalFilterService {
     filterListener?: string | string[],
     listenerExtraParams?: { [widgetId: string]: { [key: string]: any } },
   ): void {
-
-    console.log("lclick 30 inside updateFilterSelection", keyOrKeys, values, isQueryParam, widgetId, emit, filterListener);
-
-
     const keys = Array.isArray(keyOrKeys)
       ? keyOrKeys
       : (keyOrKeys || '')
@@ -77,20 +72,15 @@ export class GlobalFilterService {
         .filter((k) => k);
 
     keys.forEach((key) => {
-      // console.log('[GlobalFilterService] updateFilterSelection called with:', { key, values, isQueryParam });
-      console.log("lclick 31 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop", key, values, isQueryParam);
       const valueToStore = this.cloneValue(values);
       this.selectedFilters[key] = valueToStore;
 
       if (isQueryParam) {
         this.filters.queryParams[key] = this.cloneValue(values);
-        console.log("lclick 33 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop if block", this.filters.queryParams);
       } else {
-        console.log("lclick 32 inside updateFilterSelection chart-filter-handler filterKeys.forEach loop else block", this.filters.requestParams);
         this.filters.requestParams[key] = this.cloneValue(values);
       }
     });
-    console.log("lclick 34 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop");
     this.widgetId = widgetId || null;
     if (emit) {
       const filterData = {
@@ -100,15 +90,9 @@ export class GlobalFilterService {
         filterListener,
         ...(listenerExtraParams ? { listenerExtraParams } : {}),
       };
-      // console.log('[GlobalFilterService] Emitting filter data:', filterData);
-      console.log('lclick 35 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
-
       this.filterSubject.next(filterData);
-      console.log('lclick 36 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
       this.currentSelectedFilter.next({ key: keys });
-      console.log('lclick 37 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
     }
-    // console.log('lclick 38 inside updateFilterSelection chart-filter-handler after filterKeys.forEach loop if block', filterData);
   }
 
    requestWidgetRefresh(widgetId: string): void {
@@ -120,7 +104,6 @@ export class GlobalFilterService {
     isQueryParam = false,
     filterListener?: string | string[],
   ): void {
-    console.log('inside resetFilterSelection', key, isQueryParam);
     delete this.selectedFilters[key];
     if (isQueryParam) {
       delete this.filters.queryParams[key];
@@ -136,7 +119,6 @@ export class GlobalFilterService {
   }
 
   deleteKey(key: string, isQueryParam = false): void {
-    console.log('inside deleteKey', key, isQueryParam);
     delete this.selectedFilters[key];
     if (isQueryParam) {
       delete this.filters.queryParams[key];
@@ -146,11 +128,36 @@ export class GlobalFilterService {
   }
 
   getCurrentFilters(): any {
-    console.log('inside getcurrentFilters', this.filters);
     return this.filters;
   }
+
+  getNavigationFiltersForWidget(widgetId?: string): any | undefined {
+    if (!widgetId) return undefined;
+
+    const filters = this.getCurrentFilters();
+    const navigationRequestParams = filters?.navigationRequestParams;
+    if (!navigationRequestParams || typeof navigationRequestParams !== 'object') {
+      return undefined;
+    }
+
+    const listeners = this.normalizeFilterListener(filters?.navigationFilterListener);
+    if (!listeners.length || !listeners.includes(widgetId)) {
+      return undefined;
+    }
+
+    return {
+      ...filters,
+      requestParams: {
+        ...(filters?.requestParams || {}),
+        ...navigationRequestParams,
+      },
+      widgetId: null,
+      filterListener: listeners,
+      sourceWidgetId: filters?.navigationSourceWidgetId || filters?.sourceWidgetId,
+    };
+  }
+
   updateAllFilters(newFilters: any): void {
-    console.log('inside updateAllFilters', newFilters);
     this.filters = newFilters;
     this.selectedFilters = {};
     this.filterSubject.next(this.filters);
@@ -158,7 +165,6 @@ export class GlobalFilterService {
   }
 
   clearAllFilters() {
-    console.log('inside clearAllFilters');
     this.filterSubject.next({
       queryParams: {},
       requestParams: {},
@@ -177,7 +183,6 @@ export class GlobalFilterService {
   }
 
   initialTrigger() {
-    console.log('inside initialTrigger');
     // skipReload: true tells charts NOT to fire an API call for this emission.
     // Charts already load themselves via ngAfterViewInit — this trigger is only
     // for filter dropdowns to populate, not for charts to reload.
@@ -188,8 +193,20 @@ export class GlobalFilterService {
       skipReload: true,
     });
   }
+
+  private normalizeFilterListener(rawValue: unknown): string[] {
+    const rawList = Array.isArray(rawValue)
+      ? rawValue
+      : typeof rawValue === 'string'
+        ? rawValue.split(',')
+        : [];
+
+    return rawList
+      .map((item) => String(item || '').trim())
+      .filter((item) => !!item);
+  }
+
   downloadExcel(apiUrl: string, filterPayload: any): Observable<Blob> {
-    console.log('inside downloadExcel', apiUrl, filterPayload);
     return this.http.post(apiUrl, filterPayload, {
       responseType: 'blob',
       withCredentials: false, // 👈 STOPS interceptor from reading undefined cookie
@@ -197,11 +214,9 @@ export class GlobalFilterService {
   }
 
   buildPayload(config: any, filters: any[]): any {
-    console.log('inside buildPayload before if ', config, filters);
     if (config?.skipDefaultPayload) {
       // If customPayload is explicitly true, or missing/null/undefined, return empty object.
       // Otherwise, return the customPayload object itself.
-      console.log('inside buildPayload  in if ', config, filters);
       return config?.customPayload === true ? {} : config?.customPayload || {};
     }
 

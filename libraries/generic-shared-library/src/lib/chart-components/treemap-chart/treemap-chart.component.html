@@ -1,8 +1,8 @@
 
-<div class="card mb-5">
+<div class="card treemap-card" [style.--treemap-target-height]="treemapTargetHeight">
   <div class="card-header" style="border-bottom: none;">
     <div class="card-title d-flex flex-column align-items-center">
-      <h4 style="margin: 0;">{{ data.title }}</h4>
+      <h4 >{{ data.title | capitalCase }}</h4>
     </div>
   </div>
 
@@ -40,11 +40,10 @@
 
   </div>
 
-  <div class="card-body">
-    <div [class.hidden]="hasError" >
-  <div [id]="data.widgetId" [style.height]="data?.height || 'var(--dvm-chart-height-lg, 58vh)'" style="width: 100%"></div>
-</div>
-
+  <div class="card-body treemap-body">
+    <div [class.hidden]="hasError" class="treemap-chart-shell" [class.with-legend]="!hasError && legendItems.length > 0">
+      <div [id]="widgetId" class="treemap-chart"></div>
+    </div>
   </div>
   
 <ng-template [ngIf]="hasError">

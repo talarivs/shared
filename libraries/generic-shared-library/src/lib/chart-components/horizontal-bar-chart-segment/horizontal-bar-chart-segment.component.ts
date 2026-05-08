@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, Input, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnDestroy, ViewChild, inject } from '@angular/core';
 import * as echarts from 'echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
@@ -33,15 +33,18 @@ interface SegmentParentGroup extends SegmentDistributionRow {
 
 type StyleVarMap = Record<string, string>;
 
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
+
 @Component({
   selector: 'app-horizontal-bar-chart-segment',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CapitalCasePipe, CapitalCasePipe],
   templateUrl: './horizontal-bar-chart-segment.component.html',
   styleUrl: './horizontal-bar-chart-segment.component.scss',
 })
 export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDestroy {
   @Input() data!: any;
+  @ViewChild('segmentRoot', { static: true }) segmentRoot!: ElementRef<HTMLElement>;
 
   protected myChart: echarts.ECharts | null = null;
   protected allSeriesNames: string[] = [];
@@ -59,6 +62,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
   private configService = inject(ConfigService);
   private responsiveLayoutService = inject(ResponsiveLayoutService);
   private reflowSub?: Subscription;
+  private layoutObserver?: ResizeObserver;
 
   ngAfterViewInit(): void {
     this.refreshVisualConfig();
@@ -76,6 +80,11 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
 
     this.updateLayoutMode();
     this.loadAndRenderChart();
+
+    this.layoutObserver = new ResizeObserver(() => {
+      this.updateLayoutMode();
+    });
+    this.layoutObserver.observe(this.segmentRoot.nativeElement);
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.updateLayoutMode();
@@ -156,7 +165,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     return luminance > 0.68;
   }
 
-  private applyResponse(response: any): void {
+  protected applyResponse(response: any): void {
     const groups = this.resolveGroups(response);
     const chartConfig = this.data?.chartConfig || {};
 
@@ -186,7 +195,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     this.wrapper.afterRender();
   }
 
-  private resolveGroups(response: any): any[] {
+  protected resolveGroups(response: any): any[] {
     const chartConfig = this.data?.chartConfig || {};
     const configuredPath =
       this.data?.dataPath ||
@@ -215,7 +224,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     return [];
   }
 
-  private normalizeGroup(group: any, index: number, chartConfig: any): SegmentParentGroup {
+  protected normalizeGroup(group: any, index: number, chartConfig: any): SegmentParentGroup {
     const groupLabelKey = chartConfig.groupLabelKey || 'label';
     const groupValueKey = chartConfig.groupValueKey || 'filterValue';
     const childLabelKey = chartConfig.childLabelKey || 'label';
@@ -240,7 +249,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     };
   }
 
-  private buildDistributionRow(
+  protected buildDistributionRow(
     source: any,
     label: string,
     filterValue: string,
@@ -275,7 +284,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     };
   }
 
-  private normalizeSegments(source: any, chartConfig: any): SegmentPart[] {
+  protected normalizeSegments(source: any, chartConfig: any): SegmentPart[] {
     const segmentsKey = chartConfig.segmentsKey || 'segments';
     const segmentLabelKey = chartConfig.segmentLabelKey || 'label';
     const segmentValueKey = chartConfig.segmentValueKey || 'value';
@@ -322,7 +331,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     });
   }
 
-  private collectLegendItems(groups: SegmentParentGroup[]): SegmentLegendItem[] {
+  protected collectLegendItems(groups: SegmentParentGroup[]): SegmentLegendItem[] {
     const seen = new Map<string, string>();
 
     groups.forEach((group) => {
@@ -338,7 +347,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     return Array.from(seen.entries()).map(([label, color]) => ({ label, color }));
   }
 
-  private refreshVisualConfig(): void {
+  protected refreshVisualConfig(): void {
     const chartConfig = this.data?.chartConfig || {};
     const layout = chartConfig.layout || {};
     const styles = chartConfig.styles || {};
@@ -367,7 +376,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     this.updateLayoutMode();
   }
 
-  private readDisplayValue(source: any, path: string, fallback: string): string {
+  protected readDisplayValue(source: any, path: string, fallback: string): string {
     const resolved = this.getByPath(source, path);
     if (resolved !== undefined && resolved !== null && `${resolved}`.trim() !== '') {
       return String(resolved);
@@ -375,7 +384,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     return fallback;
   }
 
-  private readOptionalString(source: any, path?: string): string | undefined {
+  protected readOptionalString(source: any, path?: string): string | undefined {
     if (!path) return undefined;
     const resolved = this.getByPath(source, path);
     if (resolved !== undefined && resolved !== null && `${resolved}`.trim() !== '') {
@@ -384,7 +393,7 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     return undefined;
   }
 
-  private lookupConfiguredColor(colorMap: Record<string, string>, label: string): string | undefined {
+  protected lookupConfiguredColor(colorMap: Record<string, string>, label: string): string | undefined {
     if (!colorMap || !label) return undefined;
 
     if (typeof colorMap[label] === 'string' && colorMap[label].trim()) {
@@ -399,29 +408,29 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     return matchedEntry ? String(matchedEntry[1]) : undefined;
   }
 
-  private getVisibleChildCount(): number {
+  protected getVisibleChildCount(): number {
     const configuredCount = Number(this.data?.chartConfig?.layout?.visibleChildCount);
     return Number.isFinite(configuredCount) && configuredCount > 0 ? configuredCount : 4;
   }
 
-  private buildScrollChildWidth(): string {
+  protected buildScrollChildWidth(): string {
     const visibleChildCount = this.getVisibleChildCount();
     const visibleGapCount = Math.max(visibleChildCount - 1, 0);
     return `calc((100% - (${visibleGapCount} * var(--segment-child-gap))) / ${visibleChildCount})`;
   }
 
-  private readCssValue(value: unknown, fallback: string): string {
+  protected readCssValue(value: unknown, fallback: string): string {
     if (value === undefined || value === null) return fallback;
     const normalized = String(value).trim();
     return normalized ? normalized : fallback;
   }
 
-  private readNumber(source: any, path: string): number {
+  protected readNumber(source: any, path: string): number {
     const resolved = this.getByPath(source, path);
     return Number(resolved ?? 0) || 0;
   }
 
-  private getByPath(source: any, path?: string): any {
+  protected getByPath(source: any, path?: string): any {
     if (!source || !path) return source;
 
     return path.split('.').reduce((current: any, token: string) => {
@@ -431,12 +440,17 @@ export class HorizontalBarChartSegmentComponent implements AfterViewInit, OnDest
     }, source);
   }
 
-  private updateLayoutMode(): void {
-    this.compactMode = window.innerWidth < 768;
+  protected updateLayoutMode(): void {
+    const containerWidth =
+      this.segmentRoot?.nativeElement?.clientWidth ||
+      this.segmentRoot?.nativeElement?.getBoundingClientRect?.().width ||
+      window.innerWidth;
+    this.compactMode = containerWidth < 992;
   }
 
   ngOnDestroy(): void {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
+    this.layoutObserver?.disconnect();
   }
 }

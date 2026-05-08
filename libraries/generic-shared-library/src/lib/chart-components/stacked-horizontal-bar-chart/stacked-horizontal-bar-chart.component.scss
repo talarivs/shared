@@ -3,8 +3,8 @@
   top: 0;
   right: 0;
   width: calc(12px * var(--dvm-font-scale, 1));
-  background: #f5f5f5;
-  border-left: 1px solid #e0e0e0;
+  background: var(--dvm-scrollbar-track-bg, #f5f5f5);
+  border-left: 1px solid var(--dvm-scrollbar-border-color, #e0e0e0);
   z-index: 15;
   cursor: default;
 }

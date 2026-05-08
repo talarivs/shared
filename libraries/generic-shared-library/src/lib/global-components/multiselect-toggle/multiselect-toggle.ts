@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { Subject, takeUntil } from 'rxjs';
+import { formatDisplayText, formatValueSafely } from '../../utils/text-case.utils';
 
 type ToggleGroup = {
   title: string;
@@ -24,6 +25,20 @@ type ToggleGroupResponse = {
 export class MultiselectToggle implements OnInit, OnChanges, OnDestroy {
   @Input() data?: { dataUrl?: string; groups?: ToggleGroup[]; isQueryParam?: boolean };
   @Input() optionsMap: Record<string, string[]> = {};
+
+  /**
+   * Display-formatting helpers for template.
+   * Per UI Standards (Point 3): filter names/values in Capital Case.
+   * Override via data.textCase.
+   */
+  formatLabel(value: unknown): string {
+    const mode = (this.data as any)?.textCase || 'capital';
+    return formatDisplayText(value, mode);
+  }
+  formatOption(value: unknown): string {
+    const mode = (this.data as any)?.textCase || 'capital';
+    return formatValueSafely(value, mode);
+  }
   @Input() dataUrl = '/assets/multiselect-toggle-data/multiselect-toggle.json';
   @Input() groups: ToggleGroup[] = [
     {

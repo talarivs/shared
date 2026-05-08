@@ -10,21 +10,29 @@ import {
   formatStat,
   formatStatOneDecimal,
 } from '../../utils/format.utils';
-import { debounceTime, distinctUntilChanged, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
+import { debounceTime, distinctUntilChanged, startWith, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { ThemeService } from '../../shared-services/theme.service';
 import { buildConfigurableTooltipFormatter, buildConfigurableAxisLabel } from '../../utils/chart.utils';
+
+import { CapitalCasePipe } from '../../pipes/capital-case.pipe';
 
 @Component({
   selector: 'app-line-column-chart',
   standalone: true,
-  imports: [CommonModule, DataErrorComponent],
+  imports: [CommonModule, CapitalCasePipe, DataErrorComponent],
   templateUrl: './line-column-chart.component.html',
   styleUrl: './line-column-chart.component.scss',
 })
 export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
+  get resolvedHeight(): string {
+    return this.responsiveLayoutService.resolveWidgetHeight(this.data);
+  }
   @Input() data!: any;
   protected responsiveLayoutService = inject(ResponsiveLayoutService);
+  private themeService = inject(ThemeService);
   protected reflowSub?: Subscription;
+  private themeSub?: Subscription;
   protected myChart!: echarts.ECharts;
   public hasError = false;
   public errorMessage = '';
@@ -45,6 +53,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     this.globalFilterService.filter$
       .pipe(
         takeUntil(this.unSubscribe$),
+        startWith(this.globalFilterService.getCurrentFilters()),
         switchMap((filters) => this.loadAndRenderChart(filters)),
       )
       .subscribe({
@@ -81,6 +90,17 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
     });
+
+    // Re-render with fresh theme tokens when the user switches theme at runtime.
+    // Dispose + re-init so ECharts picks up the updated 'dvm' registered theme.
+    this.themeSub = this.themeService.theme$.subscribe(() => {
+      if (!this.chartData || !this.myChart) return;
+      const chartDom = document.getElementById(this.data?.widgetId);
+      if (!chartDom) return;
+      this.myChart.dispose();
+      this.myChart = echarts.init(chartDom, 'dvm');
+      this.renderChart(this.chartData);
+    });
   }
 
   protected loadAndRenderChart(filters?: any): any {
@@ -88,7 +108,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     if (!chartDom) return;
 
     if (!this.myChart) {
-      this.myChart = echarts.init(chartDom);
+      this.myChart = echarts.init(chartDom, 'dvm');
     }
     this.myChart.showLoading();
 
@@ -178,6 +198,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
   protected renderChart(fullData: any): void {
     if (!fullData) return;
 
+    const theme = this.themeService.resolve(this.data?.themeOverrides);
     const xAxisData = this.resolvePath(fullData, this.data.xAxis);
     const barData = this.resolvePath(fullData, this.data.barSeries) || [];
     const lineData = this.resolvePath(fullData, this.data.lineSeries) || [];
@@ -201,17 +222,27 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
     const rightAxisMax = maxBarValue > defaultMax ? maxBarValue * 3 : defaultMax * 2;
 
+    // Responsive font scale — shrinks on tablets (0.85), scales up on TV/4K (> 1)
+    const fs = this.responsiveLayoutService.getFontScale();
+    const sc = (px: number) => Math.max(1, Math.round(px * fs));
+
     const option: echarts.EChartsOption = {
       grid: {
-        top: '15%',
-        left: '2%',
-        right: '4%',
-        bottom: '20%',
+        // percentage strings so the global grid scanner's Math.max preserves them
+        top: '16%',     // room for scrolling legend at top
+        left: '12%',    // room for vertical left-axis name
+        right: '12%',   // room for vertical right-axis name
+        bottom: '12%',
         containLabel: true,
       },
       tooltip: {
         trigger: 'axis',
-        appendToBody: true,
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: {
+          color: theme.tooltip?.textColor || '#333',
+          fontSize: theme.tooltip?.fontSize || 13,
+        },
         axisPointer: { type: 'shadow' },
         formatter: (() => {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
@@ -224,14 +255,18 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
               const formattedValue = isPercentage
                 ? formatStat(p.value, '%')
                 : formatDecimalWithCommas(p.value);
-              return `${p.seriesName}: ${formattedValue}`;
+              return `<div style="text-align:left;"><b>${p.seriesName}:</b> ${formattedValue}</div>`;
             });
-            return items.join('<br/>');
+            return items.join('');
           }) as echarts.TooltipComponentOption['formatter'];
         })(),
       },
       legend: {
         data: this.data.seriesNames || [],
+        type: 'scroll',
+        top: sc(4),
+        textStyle: { fontSize: sc(11) },
+        itemGap: sc(12),
       },
       xAxis: {
         type: 'category',
@@ -239,16 +274,26 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
         splitLine: { show: false },
         axisLine: { show: true },
         axisTick: { show: true },
+        axisLabel: {
+          fontSize: sc(10),
+          hideOverlap: true,
+        },
       },
       yAxis: [
         {
           type: 'value',
           name: this.data.yAxisNames?.[0] || 'Default Left Axis',
           position: 'left',
+          nameLocation: 'middle',     // vertical in middle prevents top cut-off
+          nameRotate: 90,
+          nameGap: sc(44),
+          nameTextStyle: { fontSize: sc(11), fontWeight: 600 },
           splitLine: { show: false },
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
+            fontSize: sc(10),
+            hideOverlap: true,
             formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)?.formatter
               || ((value: number) => formatStat(value)),
           },
@@ -257,12 +302,18 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           type: 'value',
           name: this.data.yAxisNames?.[1] || 'Default Right Axis',
           position: 'right',
+          nameLocation: 'middle',     // vertical in middle prevents top cut-off
+          nameRotate: 90,
+          nameGap: sc(44),
+          nameTextStyle: { fontSize: sc(11), fontWeight: 600 },
           min: -5,
           max: rightAxisMax,
           splitLine: { show: false },
           axisLine: { show: true },
           axisTick: { show: true },
           axisLabel: {
+            fontSize: sc(10),
+            hideOverlap: true,
             formatter: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxisRight)?.formatter
               || ((value: number) => `${Math.round(value)}`),
           },
@@ -278,6 +329,12 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             position: 'top',
+            fontSize: sc(10),
+            color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#333',
+            textBorderColor: 'transparent',
+            textBorderWidth: 0,
+            textShadowBlur: 0,
+            textShadowColor: 'transparent',
             formatter: (params: any) => `${formatStatOneDecimal(+params.value).toLocaleString()}`,
           },
           barWidth: '40%',
@@ -299,8 +356,9 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
           label: {
             show: true,
             position: 'top',
+            fontSize: sc(10),
             backgroundColor: '#cceeff',
-            padding: [2, 4],
+            padding: [sc(2), sc(4)],
             borderRadius: 4,
             color: this.data.lineColor || '#004d00',
             formatter: (params: any) => formatStat(params.value, '%'),
@@ -481,6 +539,7 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.reflowSub?.unsubscribe();
+    this.themeSub?.unsubscribe();
     this.unSubscribe$.next();
     this.unSubscribe$.complete();
     this.myChart?.dispose();
@@ -488,3 +547,4 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
     this.removeInput();
   }
 }
+

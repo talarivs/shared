@@ -1,0 +1,835 @@
+.theme-selector {
+  display: flex;
+  flex-direction: column;
+  width: min(820px, 92vw);
+  // Fixed height sized to comfortably show the "Theme and Layout Templates"
+  // tab without clipping. Other tabs (Custom Theme Builder, Slideshow) use
+  // the same envelope — their longer content scrolls inside .ts-tab-body
+  // instead of resizing the dialog. Capped at 88vh so small viewports don't
+  // overflow the screen.
+  height: min(540px, 88vh);
+  background: var(--dvm-dialog-bg, #ffffff);
+  color: var(--dvm-dialog-body-text, #0a0a0a);
+}
+
+.ts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--dvm-dialog-header-bg, #f9fafb);
+  color: var(--dvm-dialog-header-text, #0a0a0a);
+  border-bottom: 1px solid var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.08));
+}
+
+.ts-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+
+  mat-icon {
+    color: var(--dvm-btn-primary-bg, #043D63);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.ts-tabs {
+  // Grow to fill the dialog between header and footer so short-content tabs
+  // (e.g. standalone "Theme Templates", "Layout Templates") don't leave a
+  // blank band below. min-height:0 lets Material's internal panes shrink so
+  // overflow:auto on .ts-tab-body kicks in for tall content (Custom tab).
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  // Force Material's internal wrappers to fill the available column height
+  // so .ts-tab-body's flex:1 + overflow:auto can size against a real height.
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  ::ng-deep .mat-mdc-tab-body {
+    height: 100%;
+  }
+  ::ng-deep .mat-mdc-tab-body-content {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  // Tab labels — Material's default gray is invisible on dark dialog.
+  // Follow --dvm-dialog-body-text so they turn light on dark themes.
+  ::ng-deep .mat-mdc-tab .mdc-tab__text-label {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 0.85;
+  }
+  ::ng-deep .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label,
+  ::ng-deep .mat-mdc-tab:hover .mdc-tab__text-label {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 1;
+  }
+  ::ng-deep .mdc-tab-indicator__content--underline {
+    border-color: var(--dvm-btn-primary-bg, #043D63) !important;
+  }
+
+  // Pagination chevrons (◀ ▶) — Material gives them a low-contrast default
+  // ink that vanishes on dark dialogs (high contrast / executive dark). Pin
+  // to the dialog body text token + show a subtle hover state so they stay
+  // discoverable on every theme.
+  ::ng-deep .mat-mdc-tab-header-pagination {
+    opacity: 1 !important;
+
+    &.mat-mdc-tab-header-pagination-disabled {
+      opacity: 0.35 !important;
+    }
+  }
+
+  ::ng-deep .mat-mdc-tab-header-pagination-chevron {
+    border-color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 0.85;
+  }
+
+  ::ng-deep .mat-mdc-tab-header-pagination:hover
+    .mat-mdc-tab-header-pagination-chevron {
+    opacity: 1;
+  }
+}
+
+.ts-tab-body {
+  padding: 8px 12px;
+  flex: 1 1 auto;
+  min-height: 0; // allow child to shrink so overflow:auto kicks in correctly
+  overflow: auto;
+
+  // Stroked buttons inside the tab body (e.g. Upload image / Remove) — Material's
+  // default ink is invisible on dark dialog. Follow --dvm-dialog-body-text.
+  ::ng-deep .mat-mdc-outlined-button {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    border-color: var(--dvm-dialog-body-text, rgba(0, 0, 0, 0.2)) !important;
+  }
+
+  // mat-select (Font Family dropdown) — value, arrow, and label
+  ::ng-deep .mat-mdc-select-value,
+  ::ng-deep .mat-mdc-select-value-text,
+  ::ng-deep .mat-mdc-select-arrow,
+  ::ng-deep .mat-mdc-select-placeholder {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+  }
+  ::ng-deep .mat-mdc-form-field-label,
+  ::ng-deep .mdc-floating-label {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    opacity: 0.7;
+  }
+}
+
+.ts-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--dvm-content-text, #505050);
+  opacity: 0.85;
+}
+
+// ─── Templates grid ───
+// Tuned so 7 cards fit per row in the default 820px dialog (content ≈ 796px,
+// 6 gaps × 6px = 36px → ~108px per cell). minmax keeps it responsive on
+// narrower viewports — wraps to fewer columns naturally.
+.ts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+  gap: 6px;
+}
+
+.ts-card {
+  position: relative;
+  text-align: left;
+  padding: 6px;
+  background: var(--dvm-card-bg, #ffffff);
+  border: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  color: inherit;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--dvm-card-hover-shadow, 0 4px 12px rgba(0, 0, 0, 0.1));
+  }
+
+  &.selected {
+    border-color: var(--dvm-btn-primary-bg, #043D63);
+    box-shadow: 0 0 0 2px var(--dvm-btn-primary-bg, #043D63) inset;
+  }
+}
+
+.ts-swatches {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+
+  .sw {
+    flex: 1;
+    height: 18px;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+  }
+}
+
+.ts-card-name {
+  font-weight: 600;
+  font-size: 11px;
+  margin-bottom: 1px;
+  line-height: 1.15;
+}
+
+.ts-card-type {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+.ts-active-pill {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  font-size: 8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  background: var(--dvm-btn-primary-bg, #043D63);
+  color: var(--dvm-btn-primary-text, #ffffff);
+  border-radius: 999px;
+}
+
+// ─── Custom preset section (in Templates tab) ───
+.ts-custom-presets {
+  margin-top: 14px;
+}
+
+// Custom preset card (wrapper around the body-btn + delete-btn). The .ts-card
+// styles (border, hover, selected ring) come from the existing `.ts-card`
+// rules elsewhere — we just relayer to host both buttons.
+.ts-card-with-delete {
+  position: relative;
+  padding: 0 !important; // body button owns the padding
+}
+
+// Inner clickable area that mimics the original .ts-card button content.
+// Stripped of native button chrome so it inherits the parent's styling.
+.ts-card-body-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border-radius: inherit;
+}
+
+// Top-right cross — hidden at rest, revealed on hover to avoid overlapping
+// the swatch row visually. Sits half-outside the card corner so it doesn't
+// crowd the content even when shown.
+.ts-card-delete {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--dvm-dialog-bg, #ffffff);
+  border-radius: 50%;
+  background: var(--dvm-dialog-body-text, #0a0a0a);
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, background 0.15s ease, transform 0.1s ease;
+  z-index: 3;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+  mat-icon {
+    font-size: 12px !important;
+    width: 12px !important;
+    height: 12px !important;
+    line-height: 12px !important;
+  }
+
+  &:hover {
+    background: var(--dvm-form-error-color, #dc2626);
+    transform: scale(1.1);
+  }
+}
+
+// Reveal the delete button on card hover or when the card is focused
+// (keyboard accessibility). pointer-events flips so it becomes clickable.
+.ts-card-with-delete:hover .ts-card-delete,
+.ts-card-with-delete:focus-within .ts-card-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ts-section-header {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+  color: var(--dvm-dialog-body-text, #0a0a0a);
+}
+
+.ts-custom-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 14px; // breathing room before the next section divider
+  flex-wrap: wrap;
+}
+
+// ─── Section dividers (shared across tabs) ───
+// Every section header that's NOT the first one in the tab body gets a top
+// divider + extra spacing — same for `.ts-custom-presets` since it's a
+// section wrapper rather than a bare header. Keeps the combined "Theme and
+// Layout Templates" tab visually separated into Default / Custom / Layout
+// without needing to hand-place dividers in the HTML.
+.ts-tab-body > .ts-section-header ~ .ts-section-header,
+.ts-tab-body > .ts-custom-presets {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid
+    color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 14%, transparent);
+}
+
+.ts-edit-custom-btn,
+.ts-delete-custom-btn {
+  font-size: 11px !important;
+  min-width: 0 !important;
+  padding: 0 12px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  mat-icon {
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+    margin-right: 4px;
+    line-height: 14px !important;
+    vertical-align: middle;
+  }
+
+  // Force Material's internal button surface to honor our compact dimensions
+  // (mat-stroked-button defaults to 36px height + larger horizontal padding,
+  // which made Delete render bulkier than Edit).
+  ::ng-deep .mdc-button__label {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
+
+  ::ng-deep .mat-mdc-button-touch-target {
+    height: 28px !important;
+  }
+}
+
+.ts-delete-custom-btn {
+  color: #c62828 !important;
+  border-color: rgba(198, 40, 40, 0.5) !important;
+
+  ::ng-deep .mat-mdc-button-persistent-ripple::before {
+    background-color: #c62828;
+  }
+
+  &:hover {
+    background-color: rgba(198, 40, 40, 0.08) !important;
+  }
+}
+
+// ─── Custom tab ───
+.ts-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+
+  > label {
+    min-width: 130px;
+    font-weight: 500;
+    font-size: 13px;
+  }
+}
+
+.ts-color-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  input[type="color"] {
+    width: 44px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--dvm-form-input-border, rgba(0, 0, 0, 0.15));
+    border-radius: 6px;
+    cursor: pointer;
+    background: none;
+  }
+
+  .ts-hex {
+    width: 110px;
+    height: 32px;
+    padding: 0 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    border: 1px solid var(--dvm-form-input-border, rgba(0, 0, 0, 0.15));
+    border-radius: 6px;
+    background: var(--dvm-form-input-bg, #ffffff);
+    color: var(--dvm-form-input-text, #0a0a0a);
+  }
+}
+
+.ts-font-select {
+  width: 260px;
+  ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
+}
+
+// ─── Background image upload ───
+.ts-bg-image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.ts-bg-image-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ts-bg-image-btn {
+  font-size: 11px !important;
+  min-width: 0 !important;
+  padding: 0 10px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+
+  mat-icon {
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+}
+
+.ts-bg-image-preview {
+  width: 100%;
+  max-width: 220px;
+  height: 60px;
+  border: 1px solid var(--dvm-form-input-border, rgba(0, 0, 0, 0.15));
+  border-radius: 4px;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+
+.ts-bg-image-warning {
+  font-size: 10px;
+  color: var(--dvm-form-error-color, #dc2626);
+  line-height: 1.3;
+}
+
+// ─── Shared Preview Pane ───
+.ts-preview-wrap {
+  padding: 8px 14px 4px;
+  border-top: 1px dashed var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.1));
+}
+
+.ts-preview-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  margin-bottom: 6px;
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+
+  .ts-preview-name {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    opacity: 0.8;
+  }
+}
+
+// The preview pane itself — all children read the scoped --dvm-* vars
+// that ThemeService.applyThemeTokensTo() sets on this element.
+.ts-preview {
+  border: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: var(--dvm-font-family, inherit);
+
+  .prev-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--dvm-toolbar-bg);
+    color: var(--dvm-toolbar-text);
+    font-size: 11px;
+    font-weight: 600;
+
+    .prev-logo {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--dvm-toolbar-text);
+      opacity: 0.9;
+    }
+
+    .prev-spacer { flex: 1; }
+
+    .prev-user {
+      font-size: 10px;
+      opacity: 0.9;
+    }
+  }
+
+  .prev-body {
+    display: flex;
+    min-height: 100px;
+    background: var(--dvm-content-bg);
+  }
+
+  .prev-sidebar {
+    width: 64px;
+    background: var(--dvm-sidebar-bg);
+    color: var(--dvm-sidebar-text);
+    padding: 5px 4px;
+
+    .prev-nav-item {
+      font-size: 9px;
+      padding: 3px 5px;
+      margin-bottom: 2px;
+      border-radius: 3px;
+
+      &.active {
+        background: var(--dvm-sidebar-active-bg);
+      }
+    }
+  }
+
+  .prev-main {
+    flex: 1;
+    padding: 10px;
+    background: var(--dvm-content-bg);
+    color: var(--dvm-content-text);
+  }
+
+  .prev-card {
+    background: var(--dvm-card-bg);
+    border: 1px solid var(--dvm-card-border-color);
+    border-radius: var(--dvm-card-border-radius, 6px);
+    box-shadow: var(--dvm-card-shadow);
+
+    .prev-card-header {
+      padding: 6px 10px;
+      background: var(--dvm-card-header-bg);
+      color: var(--dvm-card-header-text);
+      font-size: 11px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--dvm-card-border-color);
+    }
+
+    .prev-card-body {
+      padding: 8px 10px;
+    }
+
+    .prev-card-text {
+      font-size: 11px;
+      margin-bottom: 8px;
+      color: var(--dvm-content-text);
+      opacity: 0.9;
+    }
+  }
+
+  .prev-palette {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 8px;
+
+    span {
+      flex: 1;
+      height: 12px;
+      border-radius: 2px;
+    }
+  }
+
+  .prev-btn {
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--dvm-btn-primary-bg);
+    color: var(--dvm-btn-primary-text);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+}
+
+// ─── Footer ───
+.ts-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.08));
+  background: var(--dvm-dialog-bg, #ffffff);
+
+  // Stroked buttons — Material's color="primary"/"warn" uses the azure/red
+  // palette, which disappears on dark dialog bg. Force text/border to follow
+  // --dvm-dialog-body-text so they're light-on-dark / dark-on-light.
+  ::ng-deep .mat-mdc-outlined-button,
+  ::ng-deep .mat-mdc-outlined-button.mat-warn,
+  ::ng-deep .mat-mdc-outlined-button[color='warn'] {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+    border-color: var(--dvm-dialog-body-text, rgba(0, 0, 0, 0.2)) !important;
+  }
+
+  // Flat primary (Save) — pin background + text to theme button tokens.
+  ::ng-deep .mat-mdc-unelevated-button.mat-primary,
+  ::ng-deep .mat-mdc-unelevated-button[color='primary'] {
+    background-color: var(--dvm-btn-primary-bg, #043D63) !important;
+    color: var(--dvm-btn-primary-text, #ffffff) !important;
+  }
+}
+
+.ts-spacer { flex: 1; }
+
+// ─── Custom Layout Templates tab ───
+// Same 7-per-row sizing as the theme grid — wireframe scales down with the
+// card so the row pattern is still readable at a glance.
+.ts-layout-grid {
+  grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+}
+
+.ts-layout-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6px;
+  gap: 4px;
+  // .ts-card's default border (rgba(0,0,0,0.12)) collapses to invisible when
+  // a custom theme makes --dvm-card-bg match the dialog surface. Layer a
+  // theme-agnostic border + soft shadow on top so every card reads as a
+  // distinct tile regardless of the user's color choices. color-mix on
+  // --dvm-dialog-body-text auto-flips polarity for dark/light dialogs.
+  border-color: color-mix(
+    in srgb,
+    var(--dvm-dialog-body-text, #0a0a0a) 18%,
+    transparent
+  ) !important;
+  box-shadow: 0 1px 3px
+    color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 12%, transparent);
+
+  &:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--dvm-dialog-body-text, #0a0a0a) 30%,
+      transparent
+    ) !important;
+    box-shadow: 0 4px 10px
+      color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 18%, transparent);
+  }
+}
+
+.ts-layout-preview {
+  // flex: 1 so the preview fills any extra card height left over after the
+  // grid stretches all cards in the row to match the tallest. Without it,
+  // shorter wireframes leave a visible empty band below.
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 4px;
+  // Tint derived from the foreground text color so the preview area reads
+  // as a soft inset against the card surface in BOTH light and dark themes
+  // (color-mix flips polarity automatically — dark ink on light, light ink
+  // on dark). Neutral rgba is the legacy-browser fallback.
+  background: rgba(127, 127, 127, 0.08);
+  background: color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 8%, transparent);
+  border: 1px solid color-mix(
+    in srgb,
+    var(--dvm-dialog-body-text, #0a0a0a) 14%,
+    transparent
+  );
+  min-height: 56px;
+}
+
+.ts-layout-row {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  min-height: 10px;
+}
+
+.ts-layout-cell {
+  flex: 1;
+  min-height: 10px;
+  border-radius: 2px;
+  // Same color-mix trick — cells render as a clearly visible wireframe block
+  // on both dark and light card surfaces without needing a theme attribute.
+  background: rgba(127, 127, 127, 0.32);
+  background: color-mix(in srgb, var(--dvm-dialog-body-text, #0a0a0a) 30%, transparent);
+}
+
+.ts-layout-card.active .ts-layout-cell {
+  background: var(--dvm-btn-primary-bg, #043D63);
+  opacity: 1;
+}
+
+.ts-layout-card.selected:not(.active) .ts-layout-cell {
+  background: color-mix(
+    in srgb,
+    var(--dvm-btn-primary-bg, #043D63) 60%,
+    transparent
+  );
+}
+
+// ─── Slideshow tab ───
+.ts-slideshow {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+// The "stage" where the current slide is showcased — large, centered, eye-
+// catching so the cycling theme preview is the focal point of the tab.
+.ts-slide-stage {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+
+.ts-slide-card {
+  width: min(360px, 90%);
+  padding: 18px;
+  background: var(--dvm-card-bg, #ffffff);
+  border: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 10px;
+  box-shadow: var(--dvm-card-shadow, 0 4px 12px rgba(0, 0, 0, 0.08));
+  text-align: center;
+}
+
+.ts-slide-swatches {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+
+  .sw {
+    flex: 1;
+    height: 56px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+  }
+}
+
+.ts-slide-name {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--dvm-dialog-body-text, #0a0a0a);
+}
+
+.ts-slide-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.ts-slide-type {
+  text-transform: uppercase;
+  font-weight: 600;
+  opacity: 0.65;
+}
+
+.ts-slide-counter {
+  font-family: 'Courier New', monospace;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+// ─── Transport bar (Prev / Play-Pause / Next + speed) ───
+.ts-slideshow-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px dashed var(--dvm-dialog-border-color, rgba(0, 0, 0, 0.1));
+  padding-top: 12px;
+
+  // Material's icon buttons render with low-contrast ink on dark dialogs.
+  // Pin to body-text token so they stay readable on every theme.
+  ::ng-deep .mat-mdc-icon-button {
+    color: var(--dvm-dialog-body-text, #0a0a0a) !important;
+  }
+}
+
+.ts-slide-play {
+  // Play/Pause is the primary control — render as a filled circle so it
+  // visually stands out from the prev/next chevrons either side of it.
+  background: var(--dvm-btn-primary-bg, #043D63) !important;
+  color: var(--dvm-btn-primary-text, #ffffff) !important;
+  border-radius: 50%;
+
+  // Force the icon ink to follow our token, overriding the generic
+  // "::ng-deep .mat-mdc-icon-button { color: ... }" rule above.
+  ::ng-deep .mat-icon {
+    color: var(--dvm-btn-primary-text, #ffffff) !important;
+  }
+}
+
+.ts-slideshow-speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+
+  > label {
+    font-weight: 500;
+    opacity: 0.8;
+  }
+}
+
+.ts-speed-select {
+  width: 140px;
+  ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
+  ::ng-deep .mat-mdc-form-field-infix { padding-top: 8px; padding-bottom: 8px; min-height: 36px; }
+}

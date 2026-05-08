@@ -1,15 +1,16 @@
 .table-wrapper {
-  height: auto;
+  height: 100%;
   width: 100%;
-  margin-bottom: 5rem;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .tableheader {
   font-size: calc(13px * var(--dvm-font-scale, 1));
-  background: black !important;
-  color: white !important;
+  background: var(--dvm-card-header-bg, black) !important;
+  color: var(--dvm-card-header-text, white) !important;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -24,11 +25,11 @@
 }
 
 .common-background {
-  background-color: #DCEAF7;
+  background-color: var(--dvm-table-common-bg, #DCEAF7);
 }
 
 .non-common-background {
-  background-color: #000000;
+  background-color: var(--dvm-table-non-common-bg, #000000);
 }
 
 .table-spinner-overlay {
@@ -40,7 +41,11 @@
   height: 100%;
   width: 100%;
   margin: auto;
-  background: rgba(255, 255, 255, 0.6);
+  // Dark themes opt into a dark scrim via --dvm-overlay-bg; light themes
+  // fall through to the original semi-transparent white. The previous
+  // fallback (--dvm-table-row-bg) was opaque, hiding rendered content
+  // beneath the spinner — overlay-bg is the right semantic.
+  background: var(--dvm-overlay-bg, rgba(255, 255, 255, 0.6));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -98,11 +103,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.2;
+  color: var(--dvm-content-text, inherit);
 }
 
 ::ng-deep .mat-mdc-row {
   min-height: 28px !important;
   height: 28px !important;
+  // Force locked white bg so rows don't inherit the dark .card-body bg on
+  // dark themes (.even-row/.odd-row classes only apply when configured).
+  background-color: var(--dvm-table-row-bg, #ffffff) !important;
 }
 
 ::ng-deep .mdc-data-table__cell {
@@ -144,7 +153,10 @@
 
   &:hover,
   &:active {
-    background: rgba(255, 255, 255, 0.4);
+    // Sits over the dark default header — fallback keeps the legacy white
+    // tint for themes that don't opt in. Light themes whose header is light
+    // override via --dvm-table-resize-handle-bg so the hover is visible.
+    background: var(--dvm-table-resize-handle-bg, rgba(255, 255, 255, 0.4));
   }
 
   // Visible line indicator
@@ -157,11 +169,11 @@
     bottom: 20%;
     width: 2px;
     border-radius: 1px;
-    background: rgba(255, 255, 255, 0.35);
+    background: var(--dvm-table-resize-handle-line, rgba(255, 255, 255, 0.35));
   }
 
   &:hover::after {
-    background: rgba(255, 255, 255, 0.85);
+    background: var(--dvm-table-resize-handle-line-hover, rgba(255, 255, 255, 0.85));
   }
 }
 
@@ -182,7 +194,7 @@
 }
 
 .legend-item.active {
-  background-color: #02092e1f;
+  background-color: var(--dvm-legend-active-bg, #02092e1f);
   margin-bottom: 1px;
   margin-top: 0;
 }
@@ -191,7 +203,7 @@
   width: calc(15px * var(--dvm-font-scale, 1));
   height: calc(15px * var(--dvm-font-scale, 1));
   margin-right: 5px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--dvm-legend-border-color, #ccc);
 }
 
 // Grouped header table (year row above column headers) — uses real <table>
@@ -201,14 +213,14 @@
   border-collapse: collapse;
   width: max-content;
   min-width: auto;
-  background: #000000;
-  color: #ffffff;
-  border: 1px solid #e0e0e0;
+  background: var(--dvm-card-header-bg, #000000);
+  color: var(--dvm-card-header-text, #ffffff);
+  border: 1px solid var(--dvm-table-border-color, #e0e0e0);
   border-bottom: none;
 }
 
 .grouped-header-cell {
-  color: white;
+  color: var(--dvm-card-header-text, white);
   font-weight: 600;
   font-size: 12px;
   padding: 2px 6px;
@@ -248,35 +260,35 @@
   transition: background-color 0.15s ease;
 
   &:hover {
-    background-color: rgba(90, 122, 154, 0.3);
+    background-color: var(--dvm-table-selected-hover-bg, rgba(90, 122, 154, 0.3));
   }
 }
 
 // Selected header styling
 .selected-header {
-  background-color: #5a7a9a !important;
-  color: white !important;
+  background-color: var(--dvm-table-selected-bg, #5a7a9a) !important;
+  color: var(--dvm-table-selected-text, #ffffff) !important;
 }
 
 // Alternating row colors
 .even-row {
-  background-color: #ffffff;
+  background-color: var(--dvm-table-row-bg, #ffffff) !important;
 }
 
 .odd-row {
-  background-color: #f5f5f5;
+  background-color: var(--dvm-table-alt-row-bg, #f5f5f5) !important;
 }
 
 // Cell selection styling
 .selected-cell {
-  background-color: #5a7a9a !important;
-  color: white !important;
+  background-color: var(--dvm-table-selected-bg, #5a7a9a) !important;
+  color: var(--dvm-table-selected-text, #ffffff) !important;
   cursor: pointer;
 }
 
 // Column highlighting when header is selected
 .highlighted-column {
-  background-color: rgba(90, 122, 154, 0.25) !important;
+  background-color: var(--dvm-table-selected-hover-bg, rgba(90, 122, 154, 0.25)) !important;
 }
 
 // Make cells clickable
@@ -285,23 +297,23 @@
   transition: background-color 0.15s ease;
 
   &:hover {
-    background-color: rgba(90, 122, 154, 0.15);
+    background-color: var(--dvm-table-cell-hover-bg, rgba(90, 122, 154, 0.15));
   }
 }
 
 // Custom table styling
 .custom-table {
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--dvm-table-border-color, #e0e0e0);
 
   ::ng-deep .mat-mdc-header-row {
-    background: black;
+    background: var(--dvm-card-header-bg, black);
   }
 
   ::ng-deep .mat-mdc-row {
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid var(--dvm-table-border-color, #e0e0e0);
 
     &:hover {
-      background-color: rgba(0, 0, 0, 0.04);
+      background-color: var(--dvm-table-hover-bg, rgba(0, 0, 0, 0.04));
     }
   }
 }
@@ -337,10 +349,10 @@
   cursor: pointer !important;
   padding: 2px 0 !important;
   overflow: hidden;
-  background: #1a1a1a !important;
+  background: var(--dvm-table-collapsed-bg, #1a1a1a) !important;
 
   &:hover {
-    background: #333 !important;
+    background: var(--dvm-table-collapsed-hover-bg, #333) !important;
   }
 }
 
@@ -360,8 +372,11 @@
 }
 
 .collapsed-col-cell {
-  background: #fafafa !important;
-  border-right: 1px dashed #ddd;
+  // Light themes keep the original near-white tint via the fallback; dark
+  // themes redirect to a near-black via --dvm-table-collapsed-bg so the
+  // collapsed strip doesn't punch a white gap into the dark grid.
+  background: var(--dvm-table-collapsed-bg, #fafafa) !important;
+  border-right: 1px dashed var(--dvm-table-border-color, #ddd);
 }
 
 .collapse-group-toggle {
@@ -386,7 +401,7 @@
 
 .collapsed-group {
   cursor: pointer !important;
-  background: #1a1a1a !important;
+  background: var(--dvm-table-collapsed-bg, #1a1a1a) !important;
 
   .group-label-text {
     font-size: 10px;
@@ -397,7 +412,7 @@
   }
 
   &:hover {
-    background: #333 !important;
+    background: var(--dvm-table-collapsed-hover-bg, #333) !important;
   }
 }
 
@@ -407,53 +422,64 @@
 
 // Frozen column body cells need opaque backgrounds to prevent see-through on scroll
 ::ng-deep .mat-mdc-cell.frozen-col {
-  background-color: #ffffff;
+  background-color: var(--dvm-table-frozen-bg, #ffffff);
 }
 
 ::ng-deep .mat-mdc-row.even-row .mat-mdc-cell.frozen-col {
-  background-color: #ffffff;
+  background-color: var(--dvm-table-row-bg, #ffffff);
 }
 
 ::ng-deep .mat-mdc-row.odd-row .mat-mdc-cell.frozen-col {
-  background-color: #f5f5f5;
+  background-color: var(--dvm-table-alt-row-bg, #f5f5f5);
 }
 
 ::ng-deep .mat-mdc-row.common-background .mat-mdc-cell.frozen-col {
-  background-color: #DCEAF7;
+  background-color: var(--dvm-table-common-bg, #DCEAF7);
 }
 
 ::ng-deep .mat-mdc-row.non-common-background .mat-mdc-cell.frozen-col {
-  background-color: #000000;
+  background-color: var(--dvm-table-non-common-bg, #000000);
 }
 
 ::ng-deep .mat-mdc-row:hover .mat-mdc-cell.frozen-col {
-  background-color: #f0f0f0;
+  background-color: var(--dvm-table-hover-bg, #f0f0f0);
 }
 
 // Selection / highlight overrides frozen background
 ::ng-deep .mat-mdc-cell.frozen-col.selected-cell {
-  background-color: #5a7a9a !important;
+  background-color: var(--dvm-table-selected-bg, #5a7a9a) !important;
 }
 
 ::ng-deep .mat-mdc-cell.frozen-col.highlighted-column {
-  background-color: rgba(90, 122, 154, 0.25) !important;
+  background-color: var(--dvm-table-selected-hover-bg, rgba(90, 122, 154, 0.25)) !important;
 }
 
 // Frozen header cells (intersection of frozen row + frozen column) — highest z-index
 .tableheader.frozen-col {
   z-index: 4 !important;
-  background-color: black !important;
+  background-color: var(--dvm-card-header-bg, black) !important;
 }
 
 // Frozen grouped header cells
 .grouped-header-cell.frozen-col {
   z-index: 4 !important;
-  background-color: #000000 !important;
+  background-color: var(--dvm-card-header-bg, #000000) !important;
 }
 
 // Visual separator border on last frozen column
 .frozen-col-last {
-  border-right: 2px solid #d0d0d0 !important;
+  border-right: 2px solid var(--dvm-table-frozen-border-color, #d0d0d0) !important;
+}
+
+// ── Configurable column partition lines (UI Standards Point 5) ──
+// Applied via [class.column-divider]="showDivider(column)" on <th> and <td>.
+// Config:
+//   data.showColumnDividers = true   → show between all columns
+//   data.dividerColumns = ['col1']   → show only after specified columns
+::ng-deep .mat-mdc-header-cell.column-divider,
+::ng-deep .mat-mdc-cell.column-divider,
+.tableheader.column-divider {
+  border-right: 2px solid var(--dvm-table-frozen-border-color, #b0b0b0) !important;
 }
 
 // Optional sticky body rows configured via freezeBodyRows/freezeBodyRowCount
