@@ -57,7 +57,6 @@ import { ButtonComponent } from '../global-components/button/button.component';
 import { LandingModuleCardComponent } from '../global-components/landing-module-card/landing-module-card.component';
 import { TextWidgetComponent } from '../global-components/text-widget/text-widget.component';
 
-
 @Injectable({
     providedIn: 'root'
 })
@@ -195,7 +194,7 @@ export class ChartRendererService {
             case 'notes':
                 component = Notes;
                 break;
-            case 'static-screen':
+            case 'image-show':
                 component = ImageShow;
                 break;
             case 'multiselect-toggle':
