@@ -107,7 +107,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     });
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
     if (!chartDom) {
       console.warn('Chart DOM not found:', this.data?.widgetId);
@@ -155,7 +155,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.addResizeListener();
   }
 
-  private initChart(chartData: any): void {
+  protected initChart(chartData: any): void {
     if (!chartData) {
       this.showNoDataMessage();
       return;
@@ -483,7 +483,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
   }
 
-  private hasRenderableData(normalized: NormalizedInputResult): boolean {
+  protected hasRenderableData(normalized: NormalizedInputResult): boolean {
     if (!Array.isArray(normalized.categories) || normalized.categories.length === 0) {
       return false;
     }
@@ -493,7 +493,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     );
   }
 
-  private showNoDataMessage(): void {
+  protected showNoDataMessage(): void {
     if (!this.myChart) return;
 
     const config = this.data?.chartConfig || {};
@@ -529,7 +529,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.hideLoading();
   }
 
-  private setupChartClickEvent(): void {
+  protected setupChartClickEvent(): void {
     if (!this.myChart) return;
     this.myChart.off('click');
     this.myChart.on('click', (params: any) => {
@@ -665,7 +665,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
 
   // ==================== CROSS-FILTERING METHODS ====================
 
-  private handleLabelClick(clickedCategory: string): void {
+  protected handleLabelClick(clickedCategory: string): void {
     if (!clickedCategory || !this.data?.enableLabelClick) return;
     const clickedStr = String(clickedCategory);
     const isMultiSelect = this.data?.isMultiSelect === true;
@@ -694,7 +694,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
   }
 
-  private broadcastCategoryFilter(categories: string[]): void {
+  protected broadcastCategoryFilter(categories: string[]): void {
     const listenerConfig =
       this.data?.labelListener ||
       this.data?.legendListener ||
@@ -725,7 +725,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.loadAndRenderChart(this.globalFilterService.getCurrentFilters());
   }
 
-  private handleExternalLegendSync(filters: any): void {
+  protected handleExternalLegendSync(filters: any): void {
     if (filters.sourceWidgetId === this.data?.widgetId) return;
     if (!this.myChart) return;
 
@@ -747,7 +747,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     }
   }
 
-  private highlightCategories(categories: string[]): void {
+  protected highlightCategories(categories: string[]): void {
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
@@ -774,7 +774,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private resetCategoryHighlight(): void {
+  protected resetCategoryHighlight(): void {
     this.selectedCategories = [];
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
@@ -797,7 +797,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private highlightSeriesByNames(names: string[]): void {
+  protected highlightSeriesByNames(names: string[]): void {
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
@@ -833,7 +833,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private resetSeriesHighlight(): void {
+  protected resetSeriesHighlight(): void {
     if (!this.myChart) return;
     const option = this.myChart.getOption() as any;
     if (!option?.series) return;
@@ -864,12 +864,12 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private extractYear(input: any): string {
+  protected extractYear(input: any): string {
     const match = String(input || '').match(/(19|20)\d{2}/);
     return match ? match[0] : '';
   }
 
-  private normalizeInput(raw: any): NormalizedInputResult {
+  protected normalizeInput(raw: any): NormalizedInputResult {
     const config = this.data?.chartConfig || {};
     const enableFlatArrayResponse =
       (config.enableFlatArrayResponse ?? this.data?.enableFlatArrayResponse) === true;
@@ -979,7 +979,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     };
   }
 
-  private resolveSeriesConfig(
+  protected resolveSeriesConfig(
     explicitSeries: any[],
     yearList: Array<string | number>,
     mode: SeriesMode,
@@ -1012,7 +1012,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     return [];
   }
 
-  private resolveUniqueDimensionValues(
+  protected resolveUniqueDimensionValues(
     recordsByCategory: Record<string, any[]>,
     dimensionField: string,
   ): Array<string | number> {
@@ -1027,7 +1027,7 @@ export class MbarMline implements AfterViewInit, OnDestroy {
     return Array.from(values);
   }
 
-  private addResizeListener(): void {
+  protected addResizeListener(): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
     if (!chartDom) return;
 

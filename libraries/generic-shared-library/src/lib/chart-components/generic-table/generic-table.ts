@@ -294,7 +294,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   }
 
   // Helper to check row equality by content if reference differs
-  private isSameRow(row1: any, row2: any): boolean {
+  protected isSameRow(row1: any, row2: any): boolean {
     if (row1 === row2) return true;
     if (!row1 || !row2) return false;
 
@@ -1059,7 +1059,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private readNumericConfig(keys: string[]): number | null {
+  protected readNumericConfig(keys: string[]): number | null {
     for (const key of keys) {
       const direct = Number(this.data?.[key]);
       if (Number.isFinite(direct)) {
@@ -1158,7 +1158,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private attachResizeListeners(): void {
+  protected attachResizeListeners(): void {
     if (typeof document === 'undefined') return;
     document.addEventListener('mousemove', this.documentMouseMoveHandler);
     document.addEventListener('mouseup', this.documentMouseUpHandler);
@@ -1166,7 +1166,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     document.body.style.userSelect = 'none';
   }
 
-  private detachResizeListeners(): void {
+  protected detachResizeListeners(): void {
     if (typeof document === 'undefined') return;
     document.removeEventListener('mousemove', this.documentMouseMoveHandler);
     document.removeEventListener('mouseup', this.documentMouseUpHandler);

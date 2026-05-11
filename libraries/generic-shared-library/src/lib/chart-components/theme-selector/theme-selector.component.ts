@@ -269,7 +269,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.slideshowSub = this.slideshowService.state$.subscribe((state) => {
       this.slideshowIntervalMs = state.intervalMs;
       if (state.active && this.activeTabIndex === 0) {
-        this.activeTabIndex = 3;
+        this.activeTabIndex = 4;
       }
     });
   }
@@ -280,7 +280,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * slideshow keeps running (if active) regardless of the active tab; the
    * toolbar surfaces controls so users don't need to stay on this tab. */
   onTabChange(event: { index: number }): void {
-    if (event.index !== 1) return;
+    if (event.index !== 2) return;
     if (this.suppressNextCustomReset) {
       this.suppressNextCustomReset = false;
       return;
@@ -300,7 +300,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.editingPresetId = preset.id;
     this.seedCustomFromPreset(preset);
     this.suppressNextCustomReset = true;
-    this.activeTabIndex = 1;
+    this.activeTabIndex = 2;
   }
 
   /** Heading shown above the Custom-tab inputs. */
@@ -326,7 +326,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
 
   // ── Custom-tab seeding & reset ─────────────────────────────────
 
-  private resetCustomInputs(): void {
+  protected resetCustomInputs(): void {
     this.custom = {
       sidebarBg: '#FFFFFF',
       toolbarBg: '#FFFFFF',
@@ -346,7 +346,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.bgImageWarning = '';
   }
 
-  private seedCustomFromPreset(preset: CustomPreset): void {
+  protected seedCustomFromPreset(preset: CustomPreset): void {
     const o = preset.overrides;
     this.custom.sidebarBg = (o.layout?.sidebar?.bg as string) || '#FFFFFF';
     this.custom.toolbarBg = (o.layout?.toolbar?.bg as string) || '#FFFFFF';
@@ -402,7 +402,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     this.custom.layoutId = preset.layoutId || '';
   }
 
-  private nextCustomName(): string {
+  protected nextCustomName(): string {
     const used = this.customPresets
       .map((p) => /^Custom (\d+)$/.exec(p.name))
       .filter((m): m is RegExpExecArray => m !== null)
@@ -484,6 +484,34 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     // by LayoutService.pendingLayout$) commits this when the user is happy.
     this.layoutService.applyLayoutPreview(this.selectedLayoutId);
     this.activeLayoutId = this.selectedLayoutId;
+    this.close();
+  }
+
+  /** Combined Apply for the merged Theme + Layout tab. Applies whichever is
+   *  selected: theme only, layout only, or both. Closes the dialog once at
+   *  the end so the underlying apply* methods don't each trigger their own
+   *  close (which would no-op after the first). */
+  applyCombinedPreview(): void {
+    const hasTheme = !!this.selectedId;
+    const hasLayout = !!this.selectedLayoutId;
+    if (!hasTheme && !hasLayout) return;
+
+    if (hasTheme) {
+      const preset = this.customPresets.find((p) => p.id === this.selectedId);
+      if (preset) {
+        this.themeService.applyCustomPresetPreview(preset);
+        this.activeId = preset.id;
+      } else {
+        this.themeService.applyTemplatePreview(this.selectedId!);
+        this.activeId = this.selectedId;
+      }
+    }
+
+    if (hasLayout) {
+      this.layoutService.applyLayoutPreview(this.selectedLayoutId!);
+      this.activeLayoutId = this.selectedLayoutId;
+    }
+
     this.close();
   }
 
@@ -631,7 +659,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * Uses perceived-brightness (Rec. 601 luma) — same algorithm as the dark/
    * light theme detection in ThemeService.
    */
-  private static contrastingText(bgHex: string): string {
+  protected static contrastingText(bgHex: string): string {
     const hex = (bgHex || '').replace('#', '').slice(0, 6);
     if (hex.length !== 6 || !/^[0-9a-f]{6}$/i.test(hex)) return '#0A0A0A';
     const r = parseInt(hex.slice(0, 2), 16);
@@ -641,7 +669,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
     return brightness < 128 ? '#FFFFFF' : '#0A0A0A';
   }
 
-  private buildCustomOverrides(): DeepPartial<Theme> {
+  protected buildCustomOverrides(): DeepPartial<Theme> {
     const bgImageCss = this.custom.contentBgImageDataUrl
       ? `url("${this.custom.contentBgImageDataUrl}")`
       : 'none';
@@ -709,7 +737,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * one explicitly. Returns the input unchanged for non-hex strings (e.g.
    * named CSS colors, rgba(...)) so we never silently corrupt valid input.
    */
-  private static darkenHex(hex: string, amount = 0.12): string {
+  protected static darkenHex(hex: string, amount = 0.12): string {
     const m = (hex || '').replace('#', '').slice(0, 6);
     if (m.length !== 6 || !/^[0-9a-f]{6}$/i.test(m)) return hex;
     const f = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
@@ -745,7 +773,7 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
    * the saved presets list. This makes Apply & Preview a true preview that
    * the user can walk away from without leaving a saved Custom 1, Custom 2…
    */
-  private upsertEditingPreset(): CustomPreset {
+  protected upsertEditingPreset(): CustomPreset {
     const overrides = this.buildCustomOverrides();
     const baseTemplate =
       this.activeId || this.themeService.currentThemeName || 'default';
@@ -804,20 +832,20 @@ export class ThemeSelectorComponent implements OnInit, AfterViewInit, OnDestroy 
   // ── Preview helpers ──
 
   /** Seed the preview pane with the currently-active resolved theme. */
-  private seedInitialPreview(): void {
+  protected seedInitialPreview(): void {
     const active = this.themeService.resolve();
     if (active && active.chart) this.renderPreview(active);
   }
 
   /** Apply a theme's tokens to the scoped preview pane only (never globally). */
-  private renderPreview(theme: Theme): void {
+  protected renderPreview(theme: Theme): void {
     if (!this.previewPane?.nativeElement) return;
     this.themeService.applyThemeTokensTo(theme, this.previewPane.nativeElement);
     this.previewPalette = (theme.chart?.palette || []).slice(0, 6);
     this.previewThemeName = theme.name || '';
   }
 
-  private seedCustomFromCurrent(): void {
+  protected seedCustomFromCurrent(): void {
     const fallback = FONT_CHOICES[0].stack;
     const saved = this.themeService.getSavedCustomOverrides();
     if (saved) {

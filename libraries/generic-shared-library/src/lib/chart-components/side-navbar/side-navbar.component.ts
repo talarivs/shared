@@ -14,6 +14,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
 import { combineLatest, filter, Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { DashboardTitleService } from '../../shared-services/dashboard-title.service';
 import { ThemeSelectorComponent } from '../theme-selector/theme-selector.component';
 import { ThemeService } from '../../shared-services/theme.service';
 import { LayoutService } from '../../shared-services/layout.service';
@@ -78,7 +79,10 @@ export class SideNavbarComponent implements OnDestroy {
   private pendingPreviewSub?: Subscription;
   private slideshowStateSub?: Subscription;
   private slideshowProgressSub?: Subscription;
+  private dashboardTitleSub?: Subscription;
   isDarkTheme = false;
+  dashboardTitle = '';
+  dashboardTitlePosition: 'top' | 'below' | 'default' = 'default';
 
   /** Drives the toolbar "Save Theme" button visibility — true after the user
    * hits Apply & Preview in the Theme Options dialog and not yet committed. */
@@ -155,6 +159,7 @@ export class SideNavbarComponent implements OnDestroy {
     this.pendingPreviewSub?.unsubscribe();
     this.slideshowStateSub?.unsubscribe();
     this.slideshowProgressSub?.unsubscribe();
+    this.dashboardTitleSub?.unsubscribe();
     // If the user navigates away mid-drag the window listeners would leak
     // and keep firing on a destroyed component — clean them up here.
     if (this.isResizingSidebar) this.endSidebarResize(false);
@@ -191,7 +196,7 @@ export class SideNavbarComponent implements OnDestroy {
 
   /** Tear down the drag — optionally persist the new width and trigger the
    *  same staged reflow used by collapse/expand so chart widgets resize. */
-  private endSidebarResize(commit: boolean): void {
+  protected endSidebarResize(commit: boolean): void {
     this.isResizingSidebar = false;
     this.resizePointerId = null;
     window.removeEventListener('pointermove', this.onResizePointerMove);
@@ -203,14 +208,14 @@ export class SideNavbarComponent implements OnDestroy {
     }
   }
 
-  private clampSidebarWidth(width: number): number {
+  protected clampSidebarWidth(width: number): number {
     return Math.min(
       SideNavbarComponent.SIDEBAR_MAX_WIDTH,
       Math.max(SideNavbarComponent.SIDEBAR_MIN_WIDTH, Math.round(width)),
     );
   }
 
-  private persistSidebarWidth(): void {
+  protected persistSidebarWidth(): void {
     try {
       localStorage.setItem(
         SideNavbarComponent.SIDEBAR_WIDTH_STORAGE_KEY,
@@ -221,7 +226,7 @@ export class SideNavbarComponent implements OnDestroy {
     }
   }
 
-  private loadSidebarWidth(): void {
+  protected loadSidebarWidth(): void {
     try {
       const raw = localStorage.getItem(
         SideNavbarComponent.SIDEBAR_WIDTH_STORAGE_KEY,
@@ -241,7 +246,7 @@ export class SideNavbarComponent implements OnDestroy {
    * Use Case 2: CLIENT_LOGO_SRC provided → show client logo alone.
    * Colors (toolbar/sidebar bg + text) are controlled by ThemeService via CSS variables.
    */
-  private initLogos(): void {
+  protected initLogos(): void {
     const env = environment as any;
     const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
     this.useAltSidenav = useAlt;
@@ -284,6 +289,7 @@ export class SideNavbarComponent implements OnDestroy {
     private responsiveLayoutService: ResponsiveLayoutService,
     private breakpointObserver: BreakpointObserver,
     private dialog: MatDialog,
+    private dashboardTitleService: DashboardTitleService,
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
@@ -331,6 +337,10 @@ export class SideNavbarComponent implements OnDestroy {
     this.slideshowProgressSub = this.slideshowService.progress$.subscribe((p) => {
       this.slideshowProgress = p;
     });
+    this.dashboardTitleSub = this.dashboardTitleService.state$.subscribe((state) => {
+      this.dashboardTitle = state.title;
+      this.dashboardTitlePosition = state.position;
+    });
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       const userDetails = await this.keycloakService.loadUserProfile();
@@ -366,7 +376,7 @@ export class SideNavbarComponent implements OnDestroy {
    * sidebar transition window. Fire staged reflows so late-mounted widgets also
    * recalculate dimensions after expand/collapse.
    */
-  private scheduleDesktopReflow(): void {
+  protected scheduleDesktopReflow(): void {
     // Immediate pass
     this.responsiveLayoutService.triggerReflow();
 

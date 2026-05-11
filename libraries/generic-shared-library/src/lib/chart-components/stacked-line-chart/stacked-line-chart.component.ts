@@ -76,7 +76,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.myChart?.resize();
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId);
     if (!chartDom) return;
 
@@ -108,7 +108,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private renderChart(categories: string[], series: StackedLineSeries[]): void {
+  protected renderChart(categories: string[], series: StackedLineSeries[]): void {
     if (!this.myChart || !categories.length || !series.length) {
       this.myChart?.hideLoading();
       return;
@@ -221,7 +221,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.wrapper.afterRender();
   }
 
-  private extractChartData(
+  protected extractChartData(
     response: any,
   ): { categories: string[]; series: StackedLineSeries[]; rawRows: any[] } | null {
     if (!response) return null;
@@ -281,7 +281,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  private pickArrayData(source: any, dataKey: string): any[] | null {
+  protected pickArrayData(source: any, dataKey: string): any[] | null {
     if (!source) return null;
 
     const candidates = [
@@ -301,7 +301,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     return null;
   }
 
-  private buildRowsFromSeries(categories: string[], series: StackedLineSeries[]): any[] {
+  protected buildRowsFromSeries(categories: string[], series: StackedLineSeries[]): any[] {
     const categoryKey = this.data?.categoryKey || 'category';
     const seriesKey = this.data?.seriesKey || 'series';
     const valueKey = this.data?.valueKey || 'value';
@@ -321,7 +321,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     return rows;
   }
 
-  private getByPath(obj: any, path: string): any {
+  protected getByPath(obj: any, path: string): any {
     if (!obj || !path) return undefined;
     return path.split('.').reduce((acc: any, token: string) => {
       if (acc === null || acc === undefined) return undefined;

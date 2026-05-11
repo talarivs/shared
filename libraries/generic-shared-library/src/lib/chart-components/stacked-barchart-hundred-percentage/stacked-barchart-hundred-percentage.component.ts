@@ -103,7 +103,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
     });
   }
 
-  private initializeChart(): void {
+  protected initializeChart(): void {
     if (!this.chartContainer) {
       console.error('Stacked100Bar: chartContainer still not available');
       return;

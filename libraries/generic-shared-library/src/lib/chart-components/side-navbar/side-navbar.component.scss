@@ -34,6 +34,19 @@
   white-space: nowrap;
 }
 
+.dashboard-title-inline {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--dvm-toolbar-text, rgb(37, 32, 97)) 28%, transparent);
+  font-weight: 700;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
+  color: var(--dvm-toolbar-text, rgb(37, 32, 97));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(36vw, 360px);
+}
+
 .client-icon-wrap {
   display: inline-flex;
   align-items: center;
@@ -277,91 +290,181 @@ button {
   }
 }
 
-// ── Slideshow toolbar controls ─────────────────────────────────────
-// Visible only while the slideshow is running. Sits to the left of the
-// existing Theme Options / Save Theme / theme-toggle / logout cluster so
-// the slideshow buttons read as a related group, not random additions.
-//
-// Rendered as a "floating card" against the toolbar so it stays readable
-// on every theme — without this, bright themes (premium gold, soft blue)
-// made the controls disappear into the toolbar bg. Backdrop and border
-// are derived from --dvm-toolbar-text via color-mix so they always
-// contrast: dark tint over light toolbars, light tint over dark toolbars.
-//
-// Layout: [ prev · play · next ]  | n/m |  [Apply] [Save]  ×
-// — three logical groups separated by a thin divider so the eye groups
-// transport, status, and actions independently.
-.slideshow-toolbar {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 32px;
-  padding: 0 4px 0 4px;
-  border-radius: 8px; // square card, not pill — reads as a discrete widget
-  background: rgba(0, 0, 0, 0.22); // legacy fallback
-  background: color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 18%, transparent);
-  border: 2px solid color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 60%, transparent);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+// While the slideshow is running, push the sidenav and main content area
+// down by the strip's height. The variable is read by the inline `top`
+// and `margin-top` calcs on the sidenav / sidenav-content elements; setting
+// it here cascades automatically through the descendants.
+.nav-bar.is-slideshow-active {
+  --slideshow-strip-h: 56px;
+}
 
-  // ── Transport icon buttons (Prev / Play / Next / Stop) ──
-  // Material's mat-icon-button is tuned for 40px and centers its icon
-  // against THAT box; shrinking only the outer width/height leaves the
-  // icon offset. We pin every inner element (button surface, touch target,
-  // ripple, icon wrapper) to 28px and use flex-centering so the icon sits
-  // at the optical center on every theme.
+// ── Slideshow strip ────────────────────────────────────────────────
+// Full-width banner that sits directly below the top nav while a theme
+// slideshow is running. Renders on the card surface (not the toolbar
+// surface) so it's clearly distinct from the chrome above on every theme.
+//
+// Layout (left → right):
+//   [ icon · "Previewing" · theme name · counter ]   ← meta
+//   [   prev · play · next   ]                       ← transport
+//   [ Apply ] [ Save ]   ×                            ← actions
+.slideshow-strip {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 1000; // below top toolbar (1001) so toolbar shadow lays cleanly on top
+  height: 56px;
+  background: var(--dvm-card-bg, #ffffff);
+  color: var(--dvm-content-text, #0a0a0a);
+  border-bottom: 1px solid var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  // Subtle vertical accent on the leading edge so the strip reads as an
+  // active mode banner, not a decorative gap. Uses theme primary so it
+  // picks up the brand color on every theme.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 3px; // stop above the progress bar so they don't visually fight
+    left: 0;
+    width: 4px;
+    background: var(--dvm-btn-primary-bg, #1F4E79);
+  }
+}
+
+.slideshow-strip-inner {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px 0 28px; // extra left padding for the accent stripe
+  min-height: 0;
+}
+
+// ── Meta cluster (left) ────────────────────────────────────────────
+.slideshow-strip-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0; // allow theme name to ellipsize on narrow viewports
+  flex: 1 1 auto;
+
+  .slideshow-strip-icon {
+    color: var(--dvm-btn-primary-bg, #1F4E79);
+    font-size: 22px !important;
+    width: 22px !important;
+    height: 22px !important;
+    flex: 0 0 auto;
+  }
+
+  .slideshow-strip-label {
+    font-size: calc(11px * var(--dvm-font-scale, 1));
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.65;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .slideshow-strip-name {
+    font-size: calc(15px * var(--dvm-font-scale, 1));
+    font-weight: 700;
+    color: var(--dvm-content-text, #0a0a0a);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .slideshow-strip-counter {
+    flex: 0 0 auto;
+    margin-left: 4px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 8%, transparent);
+    font-size: calc(11px * var(--dvm-font-scale, 1));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+}
+
+// ── Transport cluster (centre) ─────────────────────────────────────
+.slideshow-strip-transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+// ── Actions cluster (right) ────────────────────────────────────────
+.slideshow-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+// ── Transport / stop icon buttons ──────────────────────────────────
+// Material's mat-icon-button defaults to 40px and centers the icon
+// against THAT box; shrinking the wrapper alone leaves the icon
+// off-center. We pin every layer (state-layer, touch-target, ripple,
+// icon wrapper) to 36px and flex-center so the glyph sits dead-center.
+.slideshow-strip {
   .slideshow-btn {
-    color: var(--dvm-toolbar-text, #ffffff);
-    width: 28px !important;
-    height: 28px !important;
+    color: var(--dvm-content-text, #0a0a0a);
+    width: 36px !important;
+    height: 36px !important;
     padding: 0 !important;
-    border-radius: 6px;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background 0.15s ease;
+    transition: background 0.15s ease, transform 0.1s ease;
   }
 
-  // Resize Material's internal layers so the touch target + ripple don't
-  // exceed our 28px box (otherwise they push the icon off-center).
   ::ng-deep .slideshow-btn.mat-mdc-icon-button {
-    --mdc-icon-button-state-layer-size: 28px;
-    --mdc-icon-button-icon-size: 18px;
-    width: 28px !important;
-    height: 28px !important;
+    --mdc-icon-button-state-layer-size: 36px;
+    --mdc-icon-button-icon-size: 20px;
+    width: 36px !important;
+    height: 36px !important;
     padding: 0 !important;
-    line-height: 28px !important;
+    line-height: 36px !important;
   }
   ::ng-deep .slideshow-btn .mat-mdc-button-touch-target {
-    width: 28px !important;
-    height: 28px !important;
+    width: 36px !important;
+    height: 36px !important;
   }
   ::ng-deep .slideshow-btn .mat-mdc-button-persistent-ripple,
   ::ng-deep .slideshow-btn .mat-mdc-focus-indicator {
-    border-radius: 6px;
+    border-radius: 50%;
   }
 
   .slideshow-btn .mat-icon {
-    font-size: 18px !important;
-    width: 18px !important;
-    height: 18px !important;
-    line-height: 18px !important;
+    font-size: 20px !important;
+    width: 20px !important;
+    height: 20px !important;
+    line-height: 20px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     margin: 0 !important;
   }
 
-  // Subtle hover background so users get clear feedback without the icon
-  // jumping color — works on every theme via the same color-mix trick.
+  // Subtle hover background — works on every theme via color-mix tint.
   .slideshow-btn:hover {
-    background: color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 18%, transparent);
+    background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 8%, transparent);
   }
 
-  // Play/Pause = primary transport control. Filled accent so it stands out
-  // among the other transport icons without changing geometry. Uses theme
-  // primary-bg so it picks up the brand color on every theme.
+  // Play/Pause is the primary transport — filled accent circle so it pops
+  // out of the prev/next siblings without changing geometry.
   .slideshow-btn.is-play {
     background: var(--dvm-btn-primary-bg, #1F4E79);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--dvm-btn-primary-bg, #1F4E79) 35%, transparent);
 
     .mat-icon {
       color: var(--dvm-btn-primary-text, #ffffff);
@@ -369,105 +472,112 @@ button {
 
     &:hover {
       background: var(--dvm-btn-primary-hover-bg, var(--dvm-btn-primary-bg, #1F4E79));
-      filter: brightness(1.08); // small lift on hover, theme-agnostic
+      transform: scale(1.05);
     }
   }
 
-  // Counter sits between transport and actions — pad with vertical dividers
-  // so each group reads as its own cluster.
-  .slideshow-counter {
-    font-size: calc(11px * var(--dvm-font-scale, 1));
-    font-weight: 600;
-    color: var(--dvm-toolbar-text, #ffffff);
-    padding: 0 10px;
-    margin: 0 2px;
-    border-left: 1px solid color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 30%, transparent);
-    border-right: 1px solid color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 30%, transparent);
-    white-space: nowrap;
-    letter-spacing: 0.02em;
-    font-variant-numeric: tabular-nums; // keeps "1/8" vs "10/12" the same width
+  // Stop is destructive — separated from Save by a small gap + a thin
+  // divider rendered as a pseudo-element OUTSIDE the button surface so
+  // the button itself stays a clean 36px circle. Muted by default, redens
+  // on hover with a fully-circular tinted background.
+  .slideshow-btn.is-stop {
+    position: relative;
+    margin-left: 12px;
+    border-radius: 50%;
+    opacity: 0.7;
+    transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1px;
+      height: 20px;
+      background: var(--dvm-card-border-color, rgba(0, 0, 0, 0.12));
+    }
+
+    &:hover {
+      opacity: 1;
+      color: var(--dvm-form-error-color, #dc2626) !important;
+      background: color-mix(in srgb, var(--dvm-form-error-color, #dc2626) 12%, transparent) !important;
+
+      .mat-icon {
+        color: var(--dvm-form-error-color, #dc2626);
+      }
+    }
   }
 
-  // Apply / Save — render as compact filled chips so they look like real
-  // actions (not ghost text). Save is the primary intent so it gets the
-  // accent fill; Apply is secondary so it gets the lighter outline fill.
+  // ── Action chips (Apply / Save) ─────────────────────────────────
+  // Compact filled buttons that read as real CTAs. Save is the primary
+  // intent (commits the theme), Apply is secondary (preview-and-keep).
   .slideshow-action {
     min-width: 0 !important;
-    padding: 0 12px !important;
-    font-size: calc(11px * var(--dvm-font-scale, 1)) !important;
+    padding: 0 16px !important;
+    font-size: calc(13px * var(--dvm-font-scale, 1)) !important;
     font-weight: 600 !important;
-    line-height: 24px !important;
-    height: 24px !important;
-    border-radius: 4px !important;
+    line-height: 32px !important;
+    height: 32px !important;
+    border-radius: 6px !important;
     letter-spacing: 0.02em;
-    margin: 0 2px;
-
-    // Strip Material's default outlined-button border + ink — we want our
-    // own filled-chip look that contrasts the toolbar card backdrop.
     border: none !important;
+    transition: filter 0.1s ease, transform 0.1s ease;
+
+    .mat-icon {
+      font-size: 16px !important;
+      width: 16px !important;
+      height: 16px !important;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+
+    &:hover {
+      filter: brightness(1.08);
+    }
+
+    &:active {
+      transform: translateY(1px);
+    }
   }
 
   .slideshow-action.is-apply {
-    background: color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 22%, transparent) !important;
-    color: var(--dvm-toolbar-text, #ffffff) !important;
+    background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 8%, transparent) !important;
+    color: var(--dvm-content-text, #0a0a0a) !important;
 
     &:hover {
-      background: color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 32%, transparent) !important;
+      background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 14%, transparent) !important;
+      filter: none;
     }
   }
 
   .slideshow-action.is-save {
     background: var(--dvm-btn-primary-bg, #1F4E79) !important;
     color: var(--dvm-btn-primary-text, #ffffff) !important;
-
-    &:hover {
-      background: var(--dvm-btn-primary-hover-bg, var(--dvm-btn-primary-bg, #1F4E79)) !important;
-      filter: brightness(1.08);
-    }
-  }
-
-  // Stop button sits after a divider so users don't fat-finger it instead
-  // of an action. Slightly muted so it reads as a destructive secondary.
-  .slideshow-btn.is-stop {
-    margin-left: 6px;
-    padding-left: 6px;
-    border-left: 1px solid color-mix(in srgb, var(--dvm-toolbar-text, #ffffff) 30%, transparent);
-    border-radius: 0 6px 6px 0;
-    opacity: 0.85;
-
-    &:hover {
-      opacity: 1;
-    }
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--dvm-btn-primary-bg, #1F4E79) 30%, transparent);
   }
 }
 
-// ── Slideshow progress bar ─────────────────────────────────────────
-// Fixed under the top toolbar so it stays visible across scroll. Height
-// is small enough to read as ambient progress without stealing real estate.
-.slideshow-progress-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
+// ── Slideshow progress bar (inside the strip) ──────────────────────
+// Pinned to the strip's bottom edge so the cycling visual belongs to
+// the slideshow, not the chrome above it. The fill width is rAF-driven
+// from SlideshowService.progress$ so no CSS transition (would lag on
+// slide-change boundaries).
+.slideshow-strip .slideshow-progress-bar {
+  flex: 0 0 auto;
   height: 3px;
-  z-index: 1002; // one above the toolbar so the bar's color isn't dimmed by it
-  pointer-events: none;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--dvm-content-text, #0a0a0a) 8%, transparent);
   overflow: hidden;
+  pointer-events: none;
 }
 
-.slideshow-progress-fill {
+.slideshow-strip .slideshow-progress-fill {
   height: 100%;
-  // Brand-blue fill — falls back to the theme primary so bright themes
-  // (premium gold, soft blue) get a hue that matches their palette.
-  background: var(--dvm-btn-primary-bg, #2563eb);
-  // The width is bound to the rAF-driven progress value, which already
-  // updates every frame; a CSS transition would only fight that and add
-  // a lag at slide-change boundaries. So no transition here.
+  background: var(--dvm-btn-primary-bg, #1F4E79);
   transition: none;
 
-  // While paused, dim the fill so users have a visual cue that the timer
-  // is on hold (the width itself stops moving but adding the dim makes
-  // the pause state unmistakable).
+  // Paused → dim the fill so the static width reads unambiguously as
+  // "timer paused" instead of "timer broken".
   &.paused {
     opacity: 0.4;
   }

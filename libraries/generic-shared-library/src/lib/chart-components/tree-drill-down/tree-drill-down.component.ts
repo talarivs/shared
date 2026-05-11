@@ -92,7 +92,7 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private loadData(activeFilters: any = {}): void {
+  protected loadData(activeFilters: any = {}): void {
     if (!this.data?.apiUrl) return;
     this.loading = true;
     this.hasError = false;
@@ -119,7 +119,7 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private extractTree(res: any): void {
+  protected extractTree(res: any): void {
     // Support new platform format (dataKey), legacy format (value key), or direct array
     const key = this.data?.dataKey || this.data?.value || 'responseData';
     const list: any[] = res?.[key] ?? (Array.isArray(res) ? res : [res]);

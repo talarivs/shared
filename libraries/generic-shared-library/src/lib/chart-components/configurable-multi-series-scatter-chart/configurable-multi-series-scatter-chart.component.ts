@@ -146,14 +146,14 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
   private reflowSub?: Subscription;
 
   ngAfterViewInit(): void {
-    this.wrapper.attach(this.data, {
+    const initialFilters = this.wrapper.attach(this.data, {
       onReload: (filters) => this.loadAndRenderChart(filters),
       getChart: () => this.myChart,
       getSeriesNames: () => this.allSeriesNames,
       getCategories: () => this.allCategories,
     });
 
-    requestAnimationFrame(() => this.loadAndRenderChart());
+    requestAnimationFrame(() => this.loadAndRenderChart(initialFilters ?? undefined));
 
     this.reflowSub = this.responsiveLayoutService.reflow$.subscribe(() => {
       this.myChart?.resize();
@@ -290,7 +290,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     this.wrapper.afterRender();
   }
 
-  private ensureChartContainerSize(chartDom: HTMLElement): void {
+  protected ensureChartContainerSize(chartDom: HTMLElement): void {
     const configuredBlockSize = this.data?.chartConfig?.blockSize || this.data?.blockSize;
     const configuredHeight = this.data?.height;
 
@@ -310,7 +310,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     return this.data?.chartConfig ?? {};
   }
 
-  private buildXAxisVerticalLines(config: ConfigurableMultiSeriesScatterChartConfig): any {
+  protected buildXAxisVerticalLines(config: ConfigurableMultiSeriesScatterChartConfig): any {
     const xAxisConfig = config.xAxis ?? {};
 
     // By default do not render vertical grid lines below the chart.
@@ -369,7 +369,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     };
   }
 
-  private buildBenchmarkYAxis(
+  protected buildBenchmarkYAxis(
     config: ConfigurableMultiSeriesScatterChartConfig,
     bands: OemBenchmarkBand[],
   ): any {
@@ -458,7 +458,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     };
   }
 
-  private buildAnnotationMarkPoints(annotations: ScatterAnnotation[]): any {
+  protected buildAnnotationMarkPoints(annotations: ScatterAnnotation[]): any {
     if (!annotations.length) {
       return undefined;
     }
@@ -477,7 +477,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     };
   }
 
-  private buildPointLabelOption(config: ConfigurableMultiSeriesScatterChartConfig): any {
+  protected buildPointLabelOption(config: ConfigurableMultiSeriesScatterChartConfig): any {
     if (!config.showPointLabels) {
       return { show: false };
     }
@@ -493,7 +493,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     };
   }
 
-  private buildTooltip(params: any, config: ConfigurableMultiSeriesScatterChartConfig): string {
+  protected buildTooltip(params: any, config: ConfigurableMultiSeriesScatterChartConfig): string {
     const point = params.data || {};
     const tooltipCfg = config.tooltip;
     const fields = tooltipCfg?.fields?.length

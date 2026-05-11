@@ -371,12 +371,12 @@ export class SuperDynamicChartHostComponent implements OnChanges, OnDestroy {
     this.clearRenderedChart();
   }
 
-  private clearRenderedChart(): void {
+  protected clearRenderedChart(): void {
     this.viewContainerRef.clear();
     this.renderedSignature = '';
   }
 
-  private getTargetSignature(target: DynamicChartTarget): string {
+  protected getTargetSignature(target: DynamicChartTarget): string {
     try {
       return JSON.stringify({ type: target.type, data: target.data }) || target.type;
     } catch {
@@ -384,7 +384,7 @@ export class SuperDynamicChartHostComponent implements OnChanges, OnDestroy {
     }
   }
 
-  private cloneObject<T>(value: T): T {
+  protected cloneObject<T>(value: T): T {
     if (Array.isArray(value)) return value.map((item) => this.cloneObject(item)) as T;
     if (value && typeof value === 'object') {
       return Object.keys(value as Record<string, any>).reduce((acc: any, key: string) => {
@@ -638,7 +638,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     this.cdr.markForCheck();
   }
 
-  private applyResolvedTheme(): void {
+  protected applyResolvedTheme(): void {
     const resolvedTheme = this.themeService.resolve(this.data?.themeOverrides);
     if (!this.isResolvedTheme(resolvedTheme)) {
       this.resolvedTheme = null;
@@ -649,11 +649,11 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     this.applySuperTableHeaderTokens(resolvedTheme);
   }
 
-  private isResolvedTheme(theme: Theme | null | undefined): theme is Theme {
+  protected isResolvedTheme(theme: Theme | null | undefined): theme is Theme {
     return !!theme?.layout && !!theme?.card && !!theme?.table && !!theme?.form && !!theme?.button && !!theme?.dialog;
   }
 
-  private applySuperTableHeaderTokens(theme: Theme): void {
+  protected applySuperTableHeaderTokens(theme: Theme): void {
     const tableOverrides = this.data?.themeOverrides?.table;
     const headerBg = tableOverrides?.headerBg || theme.card.headerBg || theme.table.headerBg || '#0f172a';
     const headerText = tableOverrides?.headerText || theme.card.headerText || theme.table.headerText || '#f8fafc';
@@ -1286,7 +1286,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return this.sumMeasuredHeights(this.measuredHeaderRowHeights, rowCount, this.headerRowHeight);
   }
 
-  private getHeaderRowTopOffset(rowIndex: number): number {
+  protected getHeaderRowTopOffset(rowIndex: number): number {
     return this.sumMeasuredHeights(this.measuredHeaderRowHeights, rowIndex, this.headerRowHeight);
   }
 
@@ -1425,12 +1425,12 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     this.applyAutoMergeRules();
   }
 
-  private isBodyCellMergingEnabled(): boolean {
+  protected isBodyCellMergingEnabled(): boolean {
     const configs = [this.data?.cellMerges, this.data?.mergeCells, this.data?.bodyMerges];
     return !configs.some((config) => !!config && !Array.isArray(config) && config.enabled === false);
   }
 
-  private applyCellConfigSpans(): void {
+  protected applyCellConfigSpans(): void {
     this.flatRows.forEach((row, rowIndex) => {
       this.visibleColumns.forEach((column, colIndex) => {
         const cellConfig = this.getCellConfig(row.source, column.key);
@@ -1443,7 +1443,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     });
   }
 
-  private applyConfiguredMergeRanges(): void {
+  protected applyConfiguredMergeRanges(): void {
     for (const range of this.getConfiguredMergeRanges()) {
       const rowIndex = this.resolveMergeStartRowIndex(range);
       const colIndex = this.resolveMergeStartColumnIndex(range);
@@ -1453,7 +1453,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     }
   }
 
-  private applyAutoMergeRules(): void {
+  protected applyAutoMergeRules(): void {
     for (const rule of this.getConfiguredMergeRules()) {
       const direction = rule.direction || 'vertical';
       if (direction !== 'vertical') continue;
@@ -1466,7 +1466,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     }
   }
 
-  private applyVerticalMergeRule(rule: SuperCellMergeRule, colIndex: number): void {
+  protected applyVerticalMergeRule(rule: SuperCellMergeRule, colIndex: number): void {
     const minSpan = Math.max(2, this.resolveSpanCount(rule.minSpan, 2));
     let runStart = -1;
     let runSignature = '';
@@ -1496,7 +1496,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     }
   }
 
-  private getMergeRuleSignature(row: FlatRow, column: RenderColumn, rule: SuperCellMergeRule): string {
+  protected getMergeRuleSignature(row: FlatRow, column: RenderColumn, rule: SuperCellMergeRule): string {
     if (!rule.includeGroupRows && this.isGroupRow(row.source)) return '';
     const keys = Array.isArray(rule.matchBy) && rule.matchBy.length > 0 ? rule.matchBy : [column.key];
     const values = keys.map((key) => this.getValueByPath(row.source, key));
@@ -1505,12 +1505,12 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return `${depthPart}${JSON.stringify(values)}`;
   }
 
-  private isGroupRow(row: any): boolean {
+  protected isGroupRow(row: any): boolean {
     const className = String(this.getRowConfig(row)?.className || '');
     return className.split(/\s+/).includes('row-group');
   }
 
-  private getConfiguredMergeRanges(): SuperCellMergeRange[] {
+  protected getConfiguredMergeRanges(): SuperCellMergeRange[] {
     const ranges: SuperCellMergeRange[] = [];
     for (const config of this.getMergeConfigSources()) {
       if (Array.isArray(config.ranges)) ranges.push(...config.ranges);
@@ -1521,7 +1521,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return ranges;
   }
 
-  private getConfiguredMergeRules(): SuperCellMergeRule[] {
+  protected getConfiguredMergeRules(): SuperCellMergeRule[] {
     const rules: SuperCellMergeRule[] = [];
     for (const config of this.getMergeConfigSources()) {
       if (Array.isArray(config.rules)) rules.push(...config.rules);
@@ -1544,20 +1544,20 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return rules;
   }
 
-  private getMergeConfigSources(): SuperCellMergeConfig[] {
+  protected getMergeConfigSources(): SuperCellMergeConfig[] {
     return [this.data?.cellMerges, this.data?.mergeCells, this.data?.bodyMerges]
       .map((config) => this.normalizeMergeConfig(config))
       .filter((config): config is SuperCellMergeConfig => !!config);
   }
 
-  private normalizeMergeConfig(config: SuperConfig['cellMerges']): SuperCellMergeConfig | null {
+  protected normalizeMergeConfig(config: SuperConfig['cellMerges']): SuperCellMergeConfig | null {
     if (!config) return null;
     if (Array.isArray(config)) return { ranges: config };
     if (typeof config === 'object') return config;
     return null;
   }
 
-  private resolveMergeRuleColumns(rule: SuperCellMergeRule): string[] {
+  protected resolveMergeRuleColumns(rule: SuperCellMergeRule): string[] {
     const columns = Array.isArray(rule.columns) ? rule.columns : [];
     const single = rule.columnKey || rule.key;
     return [...columns, single]
@@ -1565,7 +1565,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
       .filter((key, index, all) => !!key && all.indexOf(key) === index);
   }
 
-  private resolveMergeStartRowIndex(range: SuperCellMergeRange): number {
+  protected resolveMergeStartRowIndex(range: SuperCellMergeRange): number {
     const index = Number(range.startRowIndex ?? range.rowIndex);
     if (Number.isInteger(index) && index >= 0) return index;
 
@@ -1580,7 +1580,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return -1;
   }
 
-  private resolveMergeStartColumnIndex(range: SuperCellMergeRange): number {
+  protected resolveMergeStartColumnIndex(range: SuperCellMergeRange): number {
     const index = Number(range.startColumnIndex ?? range.columnIndex);
     if (Number.isInteger(index) && index >= 0) return index;
 
@@ -1590,13 +1590,13 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return -1;
   }
 
-  private resolveSpanCount(value: any, fallback: number): number {
+  protected resolveSpanCount(value: any, fallback: number): number {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) return fallback;
     return Math.max(1, Math.floor(parsed));
   }
 
-  private addBodyCellSpan(
+  protected addBodyCellSpan(
     rowIndex: number,
     colIndex: number,
     rowSpan: number,
@@ -1711,7 +1711,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     this.setAllRowsSelected(column, checked);
   }
 
-  private setAllRowsSelected(column: RenderColumn, selected: boolean): void {
+  protected setAllRowsSelected(column: RenderColumn, selected: boolean): void {
     const nodes = this.getSelectionNodes();
     for (const node of nodes) {
       this.selectedState[node.id] = selected;
@@ -1726,7 +1726,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     });
   }
 
-  private isSelectionNodeSelected(node: { id: string; source: any }, column: RenderColumn): boolean {
+  protected isSelectionNodeSelected(node: { id: string; source: any }, column: RenderColumn): boolean {
     const fromState = this.selectedState[node.id];
     if (fromState !== undefined) return Boolean(fromState);
     const selectionKey = this.getSelectionKeyForSerialColumn(column);
@@ -1735,7 +1735,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return false;
   }
 
-  private getSelectionNodes(): Array<{ id: string; source: any }> {
+  protected getSelectionNodes(): Array<{ id: string; source: any }> {
     const nodes: Array<{ id: string; source: any }> = [];
     const walk = (rows: any[], depth: number, parentId: string | null): void => {
       rows.forEach((row, index) => {
@@ -1863,7 +1863,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return style;
   }
 
-  private getStickyCellBackground(rowIndex: number): string {
+  protected getStickyCellBackground(rowIndex: number): string {
     const tableTheme = this.resolvedTheme?.table;
     return rowIndex % 2 === 0
       ? `var(--dvm-table-row-bg, ${tableTheme?.rowBg || '#ffffff'})`
@@ -1942,25 +1942,25 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return this.bodyCellSpans.get(this.getBodyCellKey(rowIndex, colIndex)) || { rowSpan: 1, colSpan: 1 };
   }
 
-  private getBodyCellKey(rowIndex: number, colIndex: number): string {
+  protected getBodyCellKey(rowIndex: number, colIndex: number): string {
     return `${rowIndex}:${colIndex}`;
   }
 
-  private getBodyCellWidth(colIndex: number, colSpan: number): number {
+  protected getBodyCellWidth(colIndex: number, colSpan: number): number {
     const count = Math.max(1, colSpan);
     const columns = this.visibleColumns.slice(colIndex, colIndex + count);
     const width = columns.reduce((sum, item) => sum + item.widthPx, 0);
     return width || this.visibleColumns[colIndex]?.widthPx || this.defaultColumnWidth;
   }
 
-  private getBodyCellMinWidth(colIndex: number, colSpan: number): number {
+  protected getBodyCellMinWidth(colIndex: number, colSpan: number): number {
     const count = Math.max(1, colSpan);
     const columns = this.visibleColumns.slice(colIndex, colIndex + count);
     const width = columns.reduce((sum, item) => sum + item.minWidthPx, 0);
     return width || this.visibleColumns[colIndex]?.minWidthPx || this.defaultColumnWidth;
   }
 
-  private getBodyCellHeight(rowIndex: number, rowSpan: number): number {
+  protected getBodyCellHeight(rowIndex: number, rowSpan: number): number {
     const count = Math.max(1, rowSpan);
     let total = 0;
     for (let i = rowIndex; i < Math.min(this.flatRows.length, rowIndex + count); i += 1) {
@@ -1969,7 +1969,7 @@ export class ConfigDrivenSuperTableComponent implements OnInit, AfterViewInit, O
     return total || this.getRowHeightForIndex(rowIndex);
   }
 
-  private isMergedCellFrozenEdge(colIndex: number, span: BodyCellSpan): boolean {
+  protected isMergedCellFrozenEdge(colIndex: number, span: BodyCellSpan): boolean {
     if (span.colSpan <= 1) return false;
     const endIndex = Math.min(this.visibleColumns.length - 1, colIndex + span.colSpan - 1);
     const endColumn = this.visibleColumns[endIndex];

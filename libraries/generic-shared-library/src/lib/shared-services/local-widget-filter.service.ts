@@ -227,6 +227,8 @@ export class LocalWidgetFilterService extends GlobalFilterService implements OnD
 
   private mergeFilterState(base: any, localOverrides: any): any {
     return {
+      ...(base || {}),
+      ...(localOverrides || {}),
       queryParams: {
         ...(base?.queryParams || {}),
         ...(localOverrides?.queryParams || {}),

@@ -242,7 +242,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return value !== null && value !== undefined && value !== '' && !Number.isNaN(Number(value));
   }
 
-  private loadAndRenderChart(filters?: any): void {
+  protected loadAndRenderChart(filters?: any): void {
     const chartDom = document.getElementById(this.data?.widgetId || '');
     if (!chartDom) {
       return;
@@ -286,7 +286,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     });
   }
 
-  private renderChart(rawPayload: any): void {
+  protected renderChart(rawPayload: any): void {
     this.lastRawPayload = rawPayload;
     this.currentTheme = this.themeService.resolve(this.data?.themeOverrides);
     const normalized = this.normalizeChartData(rawPayload);
@@ -511,11 +511,11 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     }
   }
 
-  private getChartConfig(): any {
+  protected getChartConfig(): any {
     return this.data?.chartConfig || {};
   }
 
-  private applyRemoteWidgetOverrides(response: any): void {
+  protected applyRemoteWidgetOverrides(response: any): void {
     if (!response || typeof response !== 'object') {
       return;
     }
@@ -540,7 +540,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     };
   }
 
-  private resolveSeriesConfigs(chartConfig: any, palette: string[]): ComboSeriesConfig[] {
+  protected resolveSeriesConfigs(chartConfig: any, palette: string[]): ComboSeriesConfig[] {
     const resolvedPalette =
       palette.length > 0
         ? palette
@@ -592,7 +592,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     );
   }
 
-  private normalizeSeriesConfig(
+  protected normalizeSeriesConfig(
     source: any,
     fallbackMode: ComboSeriesMode | undefined,
     fallbackColor: string,
@@ -672,7 +672,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     };
   }
 
-  private normalizeChartData(rawPayload: any): NormalizedComboData {
+  protected normalizeChartData(rawPayload: any): NormalizedComboData {
     const chartConfig = this.getChartConfig();
     const rows = this.resolveRows(rawPayload);
     const categoryFields = this.resolveCategoryFields(chartConfig);
@@ -716,7 +716,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     };
   }
 
-  private resolveRows(rawPayload: any): any[] {
+  protected resolveRows(rawPayload: any): any[] {
     const chartConfig = this.getChartConfig();
     const payload = rawPayload?.data ?? rawPayload;
     const dataKey = this.data?.dataKey || chartConfig.dataKey;
@@ -740,7 +740,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return [];
   }
 
-  private resolveCategoryFields(chartConfig: any): string[] {
+  protected resolveCategoryFields(chartConfig: any): string[] {
     const configuredFields = chartConfig.categoryFields || this.data?.categoryFields;
     if (Array.isArray(configuredFields) && configuredFields.length > 0) {
       return configuredFields.map((field: unknown) => String(field));
@@ -750,7 +750,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return [String(categoryField)];
   }
 
-  private resolveMetaInfo(rawPayload: any, rows: any[]): NormalizedComboData['metaInfo'] {
+  protected resolveMetaInfo(rawPayload: any, rows: any[]): NormalizedComboData['metaInfo'] {
     const source = rawPayload?.data && !Array.isArray(rawPayload.data) ? rawPayload.data : rawPayload;
 
     return {
@@ -761,7 +761,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     };
   }
 
-  private buildWrapperSourceRows(normalized: NormalizedComboData): any[] {
+  protected buildWrapperSourceRows(normalized: NormalizedComboData): any[] {
     return normalized.categories.flatMap((category) =>
       (normalized.rowsByCategory[category] || []).map((row) => ({
         ...row,
@@ -772,7 +772,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     );
   }
 
-  private sortCategories(
+  protected sortCategories(
     categories: string[],
     primaryRowByCategory: Record<string, any>,
     categoryMetaByCategory: Record<string, CategoryMetaInfo>,
@@ -819,7 +819,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     });
   }
 
-  private buildYAxisOptions(
+  protected buildYAxisOptions(
     chartConfig: any,
     seriesConfigs: ComboSeriesConfig[],
     axisCount: number,
@@ -906,7 +906,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     });
   }
 
-  private buildSeriesOption(
+  protected buildSeriesOption(
     seriesConfig: ComboSeriesConfig,
     normalized: NormalizedComboData,
     chartConfig: any,
@@ -1082,7 +1082,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     };
   }
 
-  private buildXAxisLabelOptions(
+  protected buildXAxisLabelOptions(
     chartConfig: any,
     sc: (px: number) => number,
     interval: string | number,
@@ -1118,7 +1118,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     };
   }
 
-  private buildLabelLayout(
+  protected buildLabelLayout(
     seriesConfig: ComboSeriesConfig,
     chartConfig: any,
     mode: ComboSeriesMode,
@@ -1166,7 +1166,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     });
   }
 
-  private scaleLabelOffset(value: unknown, sc: (px: number) => number): [number, number] | undefined {
+  protected scaleLabelOffset(value: unknown, sc: (px: number) => number): [number, number] | undefined {
     if (!Array.isArray(value) || value.length < 2) {
       return undefined;
     }
@@ -1184,7 +1184,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return [scaleSigned(value[0]), scaleSigned(value[1])];
   }
 
-  private scaleOptionalDimension(value: unknown, sc: (px: number) => number): string | number | undefined {
+  protected scaleOptionalDimension(value: unknown, sc: (px: number) => number): string | number | undefined {
     if (value === undefined || value === null || value === '') {
       return undefined;
     }
@@ -1197,7 +1197,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return Number.isFinite(numericValue) ? sc(numericValue) : String(value);
   }
 
-  private applyAnnotations(
+  protected applyAnnotations(
     series: echarts.SeriesOption[],
     seriesConfigs: ComboSeriesConfig[],
     normalized: NormalizedComboData,
@@ -1377,7 +1377,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     });
   }
 
-  private buildTooltipContent(
+  protected buildTooltipContent(
     params: any,
     normalized: NormalizedComboData,
     tooltipMetaBySeries: Map<string, TooltipSeriesMeta>,
@@ -1433,7 +1433,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     `;
   }
 
-  private shouldUseQuarterYearAxis(chartConfig: any, normalized: NormalizedComboData): boolean {
+  protected shouldUseQuarterYearAxis(chartConfig: any, normalized: NormalizedComboData): boolean {
     if ((chartConfig.enableQuarterYearAxis ?? this.data?.enableQuarterYearAxis) === false) {
       return false;
     }
@@ -1444,7 +1444,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     });
   }
 
-  private buildYearAxisValues(categories: string[], normalized: NormalizedComboData): string[] {
+  protected buildYearAxisValues(categories: string[], normalized: NormalizedComboData): string[] {
     const values = new Array(categories.length).fill('');
 
     for (let start = 0; start < categories.length;) {
@@ -1466,7 +1466,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return values;
   }
 
-  private applyLegendSelectionFromWrapper(selectedIndices: number[]): void {
+  protected applyLegendSelectionFromWrapper(selectedIndices: number[]): void {
     if (!this.myChart) {
       return;
     }
@@ -1495,7 +1495,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     this.resetSeriesHighlight();
   }
 
-  private buildLegendSelectedState(
+  protected buildLegendSelectedState(
     seriesConfigs?: ComboSeriesConfig[],
     selectedNames?: string[],
   ): Record<string, boolean> {
@@ -1520,7 +1520,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return selectedState;
   }
 
-  private highlightCategories(categories: string[]): void {
+  protected highlightCategories(categories: string[]): void {
     if (!this.myChart) {
       return;
     }
@@ -1561,7 +1561,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private resetCategoryHighlight(): void {
+  protected resetCategoryHighlight(): void {
     if (!this.myChart) {
       return;
     }
@@ -1595,7 +1595,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private highlightSeriesByNames(names: string[]): void {
+  protected highlightSeriesByNames(names: string[]): void {
     if (!this.myChart) {
       return;
     }
@@ -1641,7 +1641,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private resetSeriesHighlight(): void {
+  protected resetSeriesHighlight(): void {
     if (!this.myChart) {
       return;
     }
@@ -1681,7 +1681,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     this.myChart.setOption({ series: updatedSeries }, false);
   }
 
-  private showNoDataMessage(): void {
+  protected showNoDataMessage(): void {
     if (!this.myChart) {
       return;
     }
@@ -1725,12 +1725,12 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     this.myChart.hideLoading();
   }
 
-  private getDefaultPalette(): string[] {
+  protected getDefaultPalette(): string[] {
     const themePalette = this.currentTheme?.chart?.palette;
     return Array.isArray(themePalette) && themePalette.length > 0 ? themePalette : this.fallbackPalette;
   }
 
-  private resolveThemeManagedColor(
+  protected resolveThemeManagedColor(
     configuredColor: unknown,
     themeColor: string | undefined,
     legacyDefaults: string[],
@@ -1746,11 +1746,11 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return normalizedLegacyDefaults.includes(normalizedConfigured) ? themeColor : configuredColor;
   }
 
-  private normalizeColorToken(value: string): string {
+  protected normalizeColorToken(value: string): string {
     return value.replace(/\s+/g, '').toLowerCase();
   }
 
-  private findSeriesRow(rows: any[], seriesConfig: ComboSeriesConfig): any | null {
+  protected findSeriesRow(rows: any[], seriesConfig: ComboSeriesConfig): any | null {
     if (!rows.length) {
       return null;
     }
@@ -1769,7 +1769,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     );
   }
 
-  private resolveTargetSeriesIndex(targetSeriesName: string | undefined, seriesConfigs: ComboSeriesConfig[]): number {
+  protected resolveTargetSeriesIndex(targetSeriesName: string | undefined, seriesConfigs: ComboSeriesConfig[]): number {
     if (!targetSeriesName) {
       return seriesConfigs.length > 0 ? 0 : -1;
     }
@@ -1777,19 +1777,19 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return seriesConfigs.findIndex((seriesConfig) => seriesConfig.name === targetSeriesName);
   }
 
-  private clampAxisIndex(axisIndex: number | undefined, axisCount: number): number {
+  protected clampAxisIndex(axisIndex: number | undefined, axisCount: number): number {
     if (!Number.isFinite(Number(axisIndex))) {
       return 0;
     }
     return Math.min(Math.max(Number(axisIndex), 0), Math.max(axisCount - 1, 0));
   }
 
-  private getSafeScale(scale: number | undefined): number {
+  protected getSafeScale(scale: number | undefined): number {
     const numericScale = Number(scale ?? 1);
     return Number.isFinite(numericScale) && numericScale !== 0 ? numericScale : 1;
   }
 
-  private formatDisplayValue(
+  protected formatDisplayValue(
     rawValue: number,
     scale: number = 1,
     decimals: number = 0,
@@ -1802,7 +1802,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     return this.formatScaledValue(rawValue / this.getSafeScale(scale), decimals, suffix, prefix);
   }
 
-  private formatScaledValue(
+  protected formatScaledValue(
     value: number,
     decimals: number = 0,
     suffix: string = '',
@@ -1818,7 +1818,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
     })}${suffix}`;
   }
 
-  private prettifyLabel(value: string): string {
+  protected prettifyLabel(value: string): string {
     return String(value)
       .replace(/[_-]+/g, ' ')
       .replace(/\s+/g, ' ')
@@ -1826,7 +1826,7 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       .replace(/\b\w/g, (match) => match.toUpperCase());
   }
 
-  private resolvePath(source: any, path: string): any {
+  protected resolvePath(source: any, path: string): any {
     if (!source || !path) {
       return undefined;
     }

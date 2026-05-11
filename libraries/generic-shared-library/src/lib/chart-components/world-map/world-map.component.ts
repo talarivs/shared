@@ -275,7 +275,7 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
     });
   }
 
-  private getCountryCenter(countryName: string): [number, number] | null {
+  protected getCountryCenter(countryName: string): [number, number] | null {
     const norm = countryName.toLowerCase().trim();
     
     // Check hardcoded coordinates first
