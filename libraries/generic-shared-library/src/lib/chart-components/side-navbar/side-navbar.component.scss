@@ -34,6 +34,19 @@
   white-space: nowrap;
 }
 
+.dashboard-title-inline {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--dvm-toolbar-text, rgb(37, 32, 97)) 28%, transparent);
+  font-weight: 700;
+  font-size: calc(14px * var(--dvm-font-scale, 1));
+  color: var(--dvm-toolbar-text, rgb(37, 32, 97));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(36vw, 360px);
+}
+
 .client-icon-wrap {
   display: inline-flex;
   align-items: center;

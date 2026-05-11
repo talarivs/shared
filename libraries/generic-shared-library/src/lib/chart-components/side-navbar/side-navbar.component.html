@@ -8,11 +8,11 @@
       class="d-flex justify-content-between align-items-center px-3 custom-toolbar-shadow"
       style="position: fixed; top: 0; left: 0; right: 0; z-index: 1001; padding: 0.5rem; height: var(--top-toolbar-height); min-height: var(--top-toolbar-height); box-sizing: border-box; background-color: var(--dvm-toolbar-bg, #9ccafb); color: var(--dvm-toolbar-text, rgb(37, 32, 97));">
 
-    <div class="d-flex align-items-center">
-      <button mat-icon-button class="mobile-menu-toggle me-2" *ngIf="isMobileLayout" (click)="toggleSidebar()"
-        style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));" aria-label="Toggle navigation menu">
-        <mat-icon>menu</mat-icon>
-      </button>
+      <div class="d-flex align-items-center">
+        <button mat-icon-button class="mobile-menu-toggle me-2" *ngIf="isMobileLayout" (click)="toggleSidebar()"
+          style="color: var(--dvm-toolbar-text, rgb(37, 32, 97));" aria-label="Toggle navigation menu">
+          <mat-icon>menu</mat-icon>
+        </button>
 
       <!-- Use Case 2a: Client logo image provided → show image alone -->
       <img *ngIf="hasClientLogo && clientLogo"
@@ -30,15 +30,20 @@
       </ng-container>
 
       <!-- Use Case 1: No client logo → show SIM Advisory default branding (logo + company text) -->
-      <ng-container *ngIf="!hasClientLogo">
-        <img [src]="logo" alt="Logo"
-             class="primary-logo"
-             [style.height.px]="useAltSidenav ? 30 : null"
-             [style.width.px]="useAltSidenav ? 40 : null"
-             style="margin-right: 6px;">
-        <span class="fw-bold fs-5 company-text">{{ companyText }}</span>
-      </ng-container>
-    </div>
+        <ng-container *ngIf="!hasClientLogo">
+          <img [src]="logo" alt="Logo"
+               class="primary-logo"
+               [style.height.px]="useAltSidenav ? 30 : null"
+               [style.width.px]="useAltSidenav ? 40 : null"
+               style="margin-right: 6px;">
+          <span class="fw-bold fs-5 company-text">{{ companyText }}</span>
+        </ng-container>
+
+      <span *ngIf="dashboardTitlePosition === 'top' && dashboardTitle"
+            class="dashboard-title-inline">
+        {{ dashboardTitle }}
+      </span>
+      </div>
 
 
     <div class="d-flex align-items-center top-toolbar-right"
