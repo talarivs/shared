@@ -91,6 +91,26 @@ export class GlobalFilterComponent {
 
     this.syncDependentFilters();
 
+    // Clear auto-patched flags when user manually changes any filter
+    this.filters.forEach((filter: any) => {
+      if (!filter?.key) {
+        return;
+      }
+      const control = this.filterForm.get(filter.key);
+      if (!control) {
+        return;
+      }
+      control.valueChanges.subscribe((val: any) => {
+        const isEmpty = this.isEmptyFilterValue(val);
+        if (!isEmpty) {
+          this.autoPatchedKeys.delete(filter.key);
+          this.manualSelection.add(filter.key);
+        } else {
+          this.manualSelection.delete(filter.key);
+        }
+      });
+    });
+
     //  Pre-fetch all static filters and apply defaults
     this.filters.forEach((filter, index) => {
       if (
@@ -184,7 +204,7 @@ export class GlobalFilterComponent {
       const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
       if (apiUrl) {
         this.configService
-          .getDropdownOptions(apiUrl, payload, this.config?.method)
+          .getDropdownOptions(apiUrl, payload, this.config?.method, this.config?.headers)
           .subscribe((res) => {
           let hasAutoSelection = false;
 
@@ -462,7 +482,7 @@ export class GlobalFilterComponent {
     const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
 
     this.configService
-      .getDropdownOptions(this.config.apiUrl, payload, this.config?.method)
+      .getDropdownOptions(this.config.apiUrl, payload, this.config?.method, this.config?.headers)
       .subscribe((res) => {
       this.filters = this.filters.map((filter: any) => {
         if (res.hasOwnProperty(filter.key)) {

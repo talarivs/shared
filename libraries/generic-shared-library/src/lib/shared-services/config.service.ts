@@ -468,7 +468,12 @@ export class ConfigService {
     return request$;
   }
 
-  getDropdownOptions(url: string, payload: any, method: string = 'post'): Observable<any> {
+  getDropdownOptions(
+    url: string,
+    payload: any,
+    method: string = 'post',
+    headers?: Record<string, string>,
+  ): Observable<any> {
     const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
     if (!isLocalAssets) {
       const baseUrl = environment.URL.endsWith('/')
@@ -478,15 +483,16 @@ export class ConfigService {
       url = `${baseUrl}${path}`;
     }
     const normalizedMethod = (method || 'post').toLowerCase();
-    const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}`;
+    const requestHeaders = this.resolveHeaders({ headers });
+    const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}|${JSON.stringify(requestHeaders)}`;
     if (this.inProgressRequests.has(dedupKey)) {
       return this.inProgressRequests.get(dedupKey)!;
     }
 
     const req$ = (
       normalizedMethod === 'get'
-        ? this.http.get<any>(url)
-        : this.http.post<any>(url, payload)
+        ? this.http.get<any>(url, { headers: requestHeaders })
+        : this.http.post<any>(url, payload, { headers: requestHeaders })
     ).pipe(
       map((res) => this.unwrapResponse(res)),
       shareReplay({ bufferSize: 1, refCount: true }),
