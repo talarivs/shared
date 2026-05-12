@@ -1,4 +1,4 @@
-<div class="legend-container" *ngIf="!!dataSource?.length">
+<div class="legend-container" *ngIf="!!dataSource.length">
   <div class="legend-item" (click)="filterByLegend('impact drivers')"
     [class.active]="activeLegend?.toLowerCase() === 'impact drivers'">
     <div class="legend-color-box" style="background-color: var(--dvm-table-common-bg, #DCEAF7);"></div>
@@ -10,14 +10,38 @@
     <span>Non Impact drivers</span>
   </div>
 </div>
-<div class="card  table-wrapper">
+<div class="card  table-wrapper" [style.height]="containerHeight">
   <div class="table-spinner-overlay" *ngIf="isLoading">
     <mat-spinner diameter="40"></mat-spinner>
   </div>
 
+  <div class="tree-table-container" [style.height]="containerHeight" [style.--tree-row-height.px]="treeRowHeightPx" *ngIf="treeLayout as tl">
+    <table class="tree-table" [style.--tree-row-count]="treeRowCount">
+      <tr>
+        <th class="tree-left-header">{{ tl.topLeftLabel }}</th>
+        <th class="tree-top-header" [attr.colspan]="tl.totalLeafColumns">{{ tl.topHeaderValue }}</th>
+      </tr>
+      <tr>
+        <th class="tree-left-header">{{ tl.groupRowLabel }}</th>
+        <th class="tree-sub-header" *ngFor="let grp of tl.groupHeaders" [attr.colspan]="grp.span">{{ grp.label }}</th>
+      </tr>
+      <tr>
+        <th class="tree-left-header">{{ tl.itemRowLabel }}</th>
+        <th class="tree-leaf-header" *ngFor="let item of tl.itemHeaders; let colIdx = index" (click)="onTreeLeafClick(colIdx)">{{ item }}</th>
+      </tr>
+      <tr>
+        <th class="tree-left-header">{{ tl.subItemRowLabel }}</th>
+        <th class="tree-leaf-header" *ngFor="let sub of tl.subItemHeaders; let colIdx = index" (click)="onTreeLeafClick(colIdx)">{{ sub }}</th>
+      </tr>
 
+      <tr *ngFor="let metric of tl.metricRows">
+        <th class="tree-left-header tree-metric-label">{{ metric.label }}</th>
+        <td class="tree-cell" *ngFor="let val of metric.values; let colIdx = index" (click)="onTreeLeafClick(colIdx)">{{ val }}</td>
+      </tr>
+    </table>
+  </div>
 
-  <div [ngClass]="{'table-container': !data?.isPagination, 'freeze-column-enabled': data?.freezeColumn}" *ngIf="!!dataSource?.length">
+  <div [ngClass]="{'table-container': !data?.isPagination, 'freeze-column-enabled': data?.freezeColumn}" [style.height]="containerHeight" *ngIf="!treeLayout && !!dataSource.length">
     <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource">
       <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
         <th class="tableheader" mat-header-cell *matHeaderCellDef
@@ -42,7 +66,8 @@
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.collapsed-col-cell]="isColumnCollapsed(column)"
             [class.column-divider]="showDivider(column)"
-            [style.left.px]="getFrozenColumnLeft(column)">
+            [style.left.px]="getFrozenColumnLeft(column)"
+            (click)="onFlatTableCellClick(row)">
           <span *ngIf="!isColumnCollapsed(column)">{{ row[column] }}</span>
         </td>
       </ng-container>
@@ -59,7 +84,7 @@
       </tr>
 
     </table>
-    @if (!!data?.isPagination && !!dataSource.length ) {
+    @if (!treeLayout && !!data?.isPagination && !!dataSource.length ) {
     <app-paginator (pageChange)="onPageChange($event)" #paginatorComp></app-paginator>
     }
   </div>

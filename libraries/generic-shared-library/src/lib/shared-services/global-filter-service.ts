@@ -220,10 +220,17 @@ export class GlobalFilterService {
       return config?.customPayload === true ? {} : config?.customPayload || {};
     }
 
+    const defaultRequestData =
+      config?.defaultRequestData || config?.defaultRequesData || config?.defaultPayload || {};
+    const includeFiltersInRequestData = config?.includeFiltersInRequestData === true;
+
+    const requestData = {
+      ...defaultRequestData,
+      ...(includeFiltersInRequestData ? { filters: filters } : {}),
+    };
+
     return {
-      requestData: {
-        filters: filters,
-      },
+      requestData,
       responseList: [],
       entity: config?.entity || 'default_entity',
       workflowId: config?.workflowId || 'default_workflow',
