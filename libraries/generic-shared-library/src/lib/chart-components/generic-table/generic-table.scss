@@ -66,14 +66,15 @@
 
 .table-content-wrapper {
   min-width: 100%;
-  width: max-content;
-  display: block;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 ::ng-deep .mat-mdc-table {
   table-layout: fixed; // distribute column widths evenly
-  width: max-content; // fix max-content for stretch inside wrapper
-  min-width: auto;
+  width: 100%;
+  min-width: max-content;
   border-collapse: collapse;
 }
 
@@ -211,8 +212,8 @@
 .grouped-header-table {
   table-layout: fixed;
   border-collapse: collapse;
-  width: max-content;
-  min-width: auto;
+  width: 100%;
+  min-width: max-content;
   background: var(--dvm-card-header-bg, #000000);
   color: var(--dvm-card-header-text, #ffffff);
   border: 1px solid var(--dvm-table-border-color, #e0e0e0);
@@ -425,6 +426,12 @@
   background-color: var(--dvm-table-frozen-bg, #ffffff);
 }
 
+::ng-deep .mat-mdc-cell.first-frozen-col {
+  background-color: var(--dvm-table-first-frozen-bg, var(--dvm-table-frozen-bg, #ffffff)) !important;
+  color: var(--dvm-table-first-frozen-text, inherit) !important;
+  font-weight: 600;
+}
+
 ::ng-deep .mat-mdc-row.even-row .mat-mdc-cell.frozen-col {
   background-color: var(--dvm-table-row-bg, #ffffff);
 }
@@ -460,10 +467,22 @@
   background-color: var(--dvm-card-header-bg, black) !important;
 }
 
+.tableheader.first-frozen-col {
+  z-index: 4 !important;
+  background-color: var(--dvm-table-first-frozen-bg, var(--dvm-card-header-bg, black)) !important;
+  color: var(--dvm-table-first-frozen-text, var(--dvm-card-header-text, #ffffff)) !important;
+}
+
 // Frozen grouped header cells
 .grouped-header-cell.frozen-col {
   z-index: 4 !important;
   background-color: var(--dvm-card-header-bg, #000000) !important;
+}
+
+.grouped-header-cell.first-frozen-col {
+  z-index: 4 !important;
+  background-color: var(--dvm-table-first-frozen-bg, var(--dvm-card-header-bg, #000000)) !important;
+  color: var(--dvm-table-first-frozen-text, var(--dvm-card-header-text, #ffffff)) !important;
 }
 
 // Visual separator border on last frozen column

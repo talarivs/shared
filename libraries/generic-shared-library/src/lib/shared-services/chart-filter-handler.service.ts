@@ -175,9 +175,9 @@ export class ChartFilterHandlerService {
     // Initial trigger — charts already loaded via ngAfterViewInit.
     if (filters?.skipReload) return false;
 
-    if (filters?.filterListener) {
+    const listenerData = filters?.filterListener || filters?.filterListner;
+    if (listenerData) {
       // A targeted event: only reload if this widgetId is explicitly listed.
-      const listenerData = filters.filterListener;
       const listeners = Array.isArray(listenerData)
         ? listenerData
         : listenerData.split(',').map((s: string) => s.trim());
