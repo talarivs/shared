@@ -29,8 +29,6 @@
           <div class="message-content" *ngIf="!msg.type || msg.type === 'option'">
             <app-streaming-text *ngIf="msg.sender === 'agent'" [content]="msg.formattedText || msg.text"></app-streaming-text>
             <div *ngIf="msg.sender === 'user'" [innerHTML]="msg.formattedText || msg.text"></div>
-            <div *ngIf="msg.loading" class="loader"></div>
-            <mat-icon *ngIf="msg.completed" class="completed-icon">check_circle</mat-icon>
           </div>
           <app-dynamic-edit-table *ngIf="msg.type === 'table'" [data]="msg.data" [isChat]="true"></app-dynamic-edit-table>
           <div *ngIf="msg.type === 'json'" class="json-container">
@@ -44,11 +42,20 @@
           <!-- Attached files shown in sent messages -->
           <div *ngIf="msg.files?.length" class="attached-files">
             <div *ngFor="let file of msg.files" class="attached-file">
-              <mat-icon>attach_file</mat-icon>
-              <span>{{ file.name }}</span>
-            </div>
-          </div>
-        </div>
+              <ng-container *ngIf="isImageFile(file); else nonImageAttachment">
+                <div class="attached-image-wrap">
+                  <img class="attached-image" [src]="getFilePreviewUrl(file)" [alt]="file.name" />
+                </div>
+                <span class="attached-file-name">{{ file.name }}</span>
+              </ng-container>
+              <ng-template #nonImageAttachment>
+                <mat-icon>attach_file</mat-icon>
+                <span>{{ file.name }}</span>
+              </ng-template>
+      </div>
+    </div>
+
+  </div>
         <div *ngIf="msg.type === 'option'" class="options-container">
           <button *ngFor="let option of msg.data" class="chat-option-button" (click)="onOptionSelected(option.key)">
             {{ option.label }}
@@ -56,14 +63,6 @@
         </div>
       </div>
 
-      <!-- Typing Indicator -->
-      <div *ngIf="isLoading" class="message-row message-row-agent">
-        <div class="message-bubble agent-message typing-indicator">
-          <div class="dot"></div>
-          <div class="dot"></div>
-          <div class="dot"></div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -82,7 +81,8 @@
           <!-- Uploaded files shown above the text -->
           <div *ngIf="selectedFiles.length > 0" class="file-chips">
             <div *ngFor="let file of selectedFiles" class="file-chip">
-              <mat-icon>insert_drive_file</mat-icon>
+              <img *ngIf="isImageFile(file)" class="file-chip-thumb" [src]="getFilePreviewUrl(file)" [alt]="file.name" />
+              <mat-icon *ngIf="!isImageFile(file)">insert_drive_file</mat-icon>
               <span>{{ file.name }}</span>
               <button mat-icon-button (click)="removeFile(file)" matTooltip="Remove">
                 <mat-icon>close</mat-icon>

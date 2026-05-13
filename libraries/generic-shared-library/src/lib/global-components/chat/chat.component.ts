@@ -7,6 +7,7 @@ import {
   ViewChild,
   ElementRef,
   AfterViewChecked,
+  Renderer2
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +19,6 @@ import { DynamicEditTableComponent } from '../../chart-components/dynamic-edit-t
 import { StreamingTextComponent } from '../streaming-text/streaming-text.component';
 import { ActivatedRoute } from '@angular/router';
 import { ConfigService } from '@shared-lib/shared-services/config.service';
-import { CustomChatApiService } from '../../../../../../../../custom/shared-services/custom-chat-api.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 interface Message {
   text: string;
@@ -48,6 +48,8 @@ interface Message {
   styleUrls: ['./chat.component.scss'],
 })
 export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
+  @HostBinding('class.chat-standalone') isStandaloneChat = false;
+  @Input() data: any;
   @ViewChild(DynamicEditTableComponent) private dynamicEditTable?: DynamicEditTableComponent;
   @ViewChild('chatBody') private chatBody!: ElementRef;
 
@@ -63,23 +65,33 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   private subscriptions = new Subscription();
   private previousMessageCount = 0;
+  private parentCardBodyEl: HTMLElement | null = null;
+  private parentHostContainerEl: HTMLElement | null = null;
+  private parentCardBodyPaddingInline: string | null = null;
+  private parentHostContainerDisplayInline: string | null = null;
+  private parentHostContainerFlexDirectionInline: string | null = null;
+  private parentHostContainerHeightInline: string | null = null;
+  private parentHostContainerMinHeightInline: string | null = null;
+  private objectUrlMap = new Map<File, string>();
 
   constructor(
     private chatApiService:ChatApiService,
     private route: ActivatedRoute,
     private configService: ConfigService,
     private responsiveLayoutService: ResponsiveLayoutService,
+    private hostRef: ElementRef<HTMLElement>,
+    private renderer: Renderer2,
   ) {}
 
   ngOnInit(): void {
+    this.attachChatCardBodyClass();
     // Ensure DPR zoom compensation and CSS variables are set
     // (needed when chat is loaded directly via reload, bypassing DashboardComponent)
     this.responsiveLayoutService.init();
 
-    // 1. Load Config if available
-    const configFile = this.route.snapshot.data['configFile'];
-    if (configFile) {
-      this.configService.getApi(`assets/${configFile}`).subscribe({
+    const configPath = this.resolveConfigPath();
+    if (configPath) {
+      this.configService.getApi(configPath).subscribe({
         next: (config: any) => {
           if (config) {
             this.title = config.title || this.title;
@@ -109,6 +121,32 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       }
       this.initSession();
     }
+  }
+
+  private resolveConfigPath(): string | null {
+    const widgetConfigPath =
+      this.data?.chatConfigPath ??
+      this.data?.configPath ??
+      this.data?.config_path ??
+      this.data?.configFile;
+
+    const routeConfigPath = this.route.snapshot.data['configFile'];
+    const rawPath = widgetConfigPath || routeConfigPath;
+
+    if (!rawPath || typeof rawPath !== 'string') {
+      return null;
+    }
+
+    const trimmedPath = rawPath.trim();
+    if (!trimmedPath) {
+      return null;
+    }
+
+    if (trimmedPath.startsWith('assets/')) {
+      return trimmedPath;
+    }
+
+    return `assets/${trimmedPath}`;
   }
 
   private initSession(): void {
@@ -147,7 +185,75 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   ngOnDestroy(): void {
+    this.detachChatCardBodyClass();
+    this.revokeAllPreviewUrls();
     this.subscriptions.unsubscribe();
+  }
+
+  private attachChatCardBodyClass(): void {
+    this.parentHostContainerEl = this.hostRef.nativeElement.parentElement;
+    if (this.parentHostContainerEl) {
+      this.parentHostContainerDisplayInline = this.parentHostContainerEl.style.display || null;
+      this.parentHostContainerFlexDirectionInline = this.parentHostContainerEl.style.flexDirection || null;
+      this.parentHostContainerHeightInline = this.parentHostContainerEl.style.height || null;
+      this.parentHostContainerMinHeightInline = this.parentHostContainerEl.style.minHeight || null;
+
+      this.renderer.setStyle(this.parentHostContainerEl, 'display', 'flex');
+      this.renderer.setStyle(this.parentHostContainerEl, 'flex-direction', 'column');
+      this.renderer.setStyle(this.parentHostContainerEl, 'height', '100%');
+      this.renderer.setStyle(this.parentHostContainerEl, 'min-height', '0');
+    }
+
+    this.parentCardBodyEl = this.hostRef.nativeElement.closest('.card-body') as HTMLElement | null;
+    this.isStandaloneChat = !this.parentCardBodyEl;
+    if (this.parentCardBodyEl) {
+      this.renderer.addClass(this.parentCardBodyEl, 'dvm-chat-card-body--flush');
+      this.parentCardBodyPaddingInline = this.parentCardBodyEl.style.padding || null;
+      this.renderer.setStyle(this.parentCardBodyEl, 'padding', '0');
+    }
+  }
+
+  private detachChatCardBodyClass(): void {
+    this.isStandaloneChat = false;
+    if (this.parentHostContainerEl) {
+      if (this.parentHostContainerDisplayInline !== null) {
+        this.renderer.setStyle(this.parentHostContainerEl, 'display', this.parentHostContainerDisplayInline);
+      } else {
+        this.renderer.removeStyle(this.parentHostContainerEl, 'display');
+      }
+      if (this.parentHostContainerFlexDirectionInline !== null) {
+        this.renderer.setStyle(this.parentHostContainerEl, 'flex-direction', this.parentHostContainerFlexDirectionInline);
+      } else {
+        this.renderer.removeStyle(this.parentHostContainerEl, 'flex-direction');
+      }
+      if (this.parentHostContainerHeightInline !== null) {
+        this.renderer.setStyle(this.parentHostContainerEl, 'height', this.parentHostContainerHeightInline);
+      } else {
+        this.renderer.removeStyle(this.parentHostContainerEl, 'height');
+      }
+      if (this.parentHostContainerMinHeightInline !== null) {
+        this.renderer.setStyle(this.parentHostContainerEl, 'min-height', this.parentHostContainerMinHeightInline);
+      } else {
+        this.renderer.removeStyle(this.parentHostContainerEl, 'min-height');
+      }
+
+      this.parentHostContainerEl = null;
+      this.parentHostContainerDisplayInline = null;
+      this.parentHostContainerFlexDirectionInline = null;
+      this.parentHostContainerHeightInline = null;
+      this.parentHostContainerMinHeightInline = null;
+    }
+
+    if (this.parentCardBodyEl) {
+      if (this.parentCardBodyPaddingInline !== null) {
+        this.renderer.setStyle(this.parentCardBodyEl, 'padding', this.parentCardBodyPaddingInline);
+      } else {
+        this.renderer.removeStyle(this.parentCardBodyEl, 'padding');
+      }
+      this.renderer.removeClass(this.parentCardBodyEl, 'dvm-chat-card-body--flush');
+      this.parentCardBodyEl = null;
+      this.parentCardBodyPaddingInline = null;
+    }
   }
 
   startNewSession(): void {
@@ -280,6 +386,30 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   removeFile(fileToRemove: File): void {
     this.selectedFiles = this.selectedFiles.filter((file) => file !== fileToRemove);
+  }
+
+  isImageFile(file: File): boolean {
+    return typeof file?.type === 'string' && file.type.startsWith('image/');
+  }
+
+  getFilePreviewUrl(file: File): string | null {
+    if (!this.isImageFile(file)) {
+      return null;
+    }
+
+    const cached = this.objectUrlMap.get(file);
+    if (cached) {
+      return cached;
+    }
+
+    const url = URL.createObjectURL(file);
+    this.objectUrlMap.set(file, url);
+    return url;
+  }
+
+  private revokeAllPreviewUrls(): void {
+    this.objectUrlMap.forEach((url) => URL.revokeObjectURL(url));
+    this.objectUrlMap.clear();
   }
 
   onOptionSelected(option: string): void {

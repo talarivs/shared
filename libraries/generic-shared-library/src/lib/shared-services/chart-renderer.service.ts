@@ -56,6 +56,7 @@ import { MineAssessmentDrilldownDashboardComponent } from '../chart-components/m
 import { ButtonComponent } from '../global-components/button/button.component';
 import { LandingModuleCardComponent } from '../global-components/landing-module-card/landing-module-card.component';
 import { TextWidgetComponent } from '../global-components/text-widget/text-widget.component';
+import { ChatComponent } from '../global-components/chat/chat.component';
 
 @Injectable({
     providedIn: 'root'
@@ -76,7 +77,7 @@ export class ChartRendererService {
         // Enforce a unified height contract for every widget:
         // 1) use JSON-configured height variants when present (heightSm/heightMd/heightLg/height),
         // 2) otherwise fallback to global default widget height.
-        if (chartData && typeof chartData === 'object') {
+        if (chartData && typeof chartData === 'object' && type !== 'chat') {
             chartData.height = this.responsiveLayoutService.resolveWidgetHeight(chartData);
         }
 
@@ -256,6 +257,9 @@ export class ChartRendererService {
             case 'text-widget':
             case 'label':
                 component = TextWidgetComponent;
+                break;
+            case 'chat':
+                component = ChatComponent;
                 break;
 
             default:
