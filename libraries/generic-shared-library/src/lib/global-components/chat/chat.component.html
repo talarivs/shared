@@ -63,6 +63,15 @@
         </div>
       </div>
 
+      <div *ngIf="isLoading" class="message-row message-row-agent">
+        <div class="agent-avatar">A</div>
+        <div class="message-bubble agent-message typing-indicator" aria-live="polite" aria-label="Agent is typing">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+      </div>
+
     </div>
   </div>
 

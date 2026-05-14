@@ -61,7 +61,6 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   title = 'Chat'; // Default title
   welcomeMessage = 'Hello! How can I help you today?';
-  apiUrl = '';
 
   private subscriptions = new Subscription();
   private previousMessageCount = 0;
@@ -91,12 +90,11 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     const configPath = this.resolveConfigPath();
     if (configPath) {
-      this.configService.getApi(configPath).subscribe({
+      this.configService.getApi(configPath, undefined, undefined, 'get').subscribe({
         next: (config: any) => {
           if (config) {
             this.title = config.title || this.title;
             this.welcomeMessage = config.welcomeMessage || this.welcomeMessage;
-            this.apiUrl = config.apiUrl || '';
 
             // Initialize messages AFTER config is loaded to show correct welcome message
             if (this.messages.length === 0) {
@@ -150,7 +148,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private initSession(): void {
-    this.chatApiService.createSession(this.apiUrl).then((observable) => {
+    this.chatApiService.createSession().then((observable) => {
       observable.subscribe({
         next: (response) => console.log('Session created:', response),
         error: (error) => console.error('Error creating session:', error),
@@ -160,6 +158,11 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   ngAfterViewChecked() {
     if (this.messages.length !== this.previousMessageCount) {
+      // Do not auto-scroll on the very first render (initial/welcome state).
+      if (this.previousMessageCount === 0) {
+        this.previousMessageCount = this.messages.length;
+        return;
+      }
       this.scrollToBottom();
       this.previousMessageCount = this.messages.length;
     }
@@ -177,10 +180,20 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   scrollToBottom(): void {
     try {
-      setTimeout(
-        () => (this.chatBody.nativeElement.scrollTop = this.chatBody.nativeElement.scrollHeight),
-        0,
-      );
+      setTimeout(() => {
+        const chatBodyEl = this.chatBody?.nativeElement;
+        if (!chatBodyEl) {
+          return;
+        }
+
+        // Auto-scroll only when content actually overflows the viewport.
+        const hasOverflow = chatBodyEl.scrollHeight > chatBodyEl.clientHeight;
+        if (!hasOverflow) {
+          return;
+        }
+
+        chatBodyEl.scrollTop = chatBodyEl.scrollHeight;
+      }, 0);
     } catch (err) {}
   }
 
@@ -346,7 +359,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     const turnStartIndex = this.messages.length;
     let accumulatedResponse = '';
 
-    (await this.chatApiService.sendMessage(messageToApi, tableData, jsonData, this.apiUrl)).subscribe({
+    (await this.chatApiService.sendMessage(messageToApi, tableData, jsonData, this.data?.apiUrl)).subscribe({
       next: (response: any) => {
         this.isLoading = false;
         // Expecting response format: { message: "..." }
