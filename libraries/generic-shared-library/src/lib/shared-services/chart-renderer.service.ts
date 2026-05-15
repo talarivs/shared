@@ -57,6 +57,7 @@ import { ButtonComponent } from '../global-components/button/button.component';
 import { LandingModuleCardComponent } from '../global-components/landing-module-card/landing-module-card.component';
 import { TextWidgetComponent } from '../global-components/text-widget/text-widget.component';
 import { ChatComponent } from '../global-components/chat/chat.component';
+import { NamedBarChartWithDivisionComponent } from '@shared-lib/chart-components/named-bar-chart-with-division/named-bar-chart-with-division.component';
 
 @Injectable({
     providedIn: 'root'
@@ -261,6 +262,9 @@ export class ChartRendererService {
             case 'chat':
                 component = ChatComponent;
                 break;
+            case 'named-bar-chart-with-division':
+                component = NamedBarChartWithDivisionComponent;
+                break;    
 
             default:
                 console.error(`Unknown chart type: ${type}`);

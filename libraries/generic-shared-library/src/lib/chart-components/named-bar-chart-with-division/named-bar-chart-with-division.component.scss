@@ -1,0 +1,254 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+
+.division-chart-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid #d7d7d7;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1);
+  overflow: hidden !important;
+}
+
+.division-chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.card-title.title-block {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto !important;
+  text-align: left !important;
+}
+
+.card-title.title-block h4 {
+  margin: 0;
+}
+
+.card-title.title-block p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--dvm-card-subtitle-color, #666666);
+}
+
+.view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--dvm-card-border-color, #d7d7d7);
+  border-radius: var(--dvm-btn-border-radius, 999px);
+  background: var(--dvm-surface-muted, #f3f4f6);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.view-tab {
+  min-width: 92px;
+  border: 0;
+  border-radius: var(--dvm-btn-border-radius, 999px);
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--dvm-text-muted, #4b5563);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.view-tab:hover {
+  background: var(--dvm-btn-primary-hover-bg, rgba(15, 23, 42, 0.08));
+  color: var(--dvm-btn-primary-text, #ffffff);
+}
+
+.view-tab.active {
+  background: var(--dvm-btn-primary-bg, #2563eb);
+  color: var(--dvm-btn-primary-text, #ffffff);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+  transform: translateY(-1px);
+}
+
+.chart-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+  overflow: hidden;
+}
+
+.plot-scroll {
+  --plot-min-width: 100%;
+  --category-area-width: 100%;
+  --division-label-width: 96px;
+  --grid-right-width: 28px;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+}
+
+.plot-scroll.fit-to-width {
+  overflow-x: hidden;
+}
+
+.chart-host {
+  width: 100%;
+  min-width: max(100%, var(--plot-min-width));
+  min-height: 180px;
+  flex: 1 1 0;
+}
+
+.plot-scroll.fit-to-width .chart-host {
+  min-width: 100%;
+}
+
+.division-table {
+  min-width: max(100%, var(--plot-min-width));
+  flex: 0 0 auto;
+  border-top: 1px solid var(--dvm-card-border-color, #d7d7d7);
+  box-shadow: inset 0 1px 0 #f6f6f6;
+}
+
+.plot-scroll.fit-to-width .division-table {
+  min-width: 100%;
+}
+
+.division-row {
+  display: grid;
+  grid-template-columns: var(--division-label-width) minmax(0, var(--category-area-width)) var(--grid-right-width);
+  min-height: 34px;
+}
+
+.plot-scroll.fit-to-width .division-row {
+  grid-template-columns: var(--division-label-width) minmax(0, 1fr) var(--grid-right-width);
+}
+
+.division-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  margin: 2px 4px 2px 0;
+  border: 1px solid var(--dvm-btn-primary-bg, #2563eb);
+  border-radius: var(--dvm-btn-border-radius, 8px);
+  background: var(--dvm-btn-primary-bg, #2563eb);
+  color: var(--dvm-btn-primary-text, #ffffff);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.18);
+}
+
+.division-track {
+  display: grid;
+  width: var(--category-area-width);
+  min-width: var(--category-area-width);
+  border-bottom: 1px solid #d7d7d7;
+  background: #f2f2f2;
+}
+
+.plot-scroll.fit-to-width .division-track {
+  width: 100%;
+  min-width: 0;
+}
+
+.division-end-spacer {
+  border-bottom: 1px solid #d7d7d7;
+  background: #f2f2f2;
+}
+
+.division-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 1px solid var(--dvm-card-border-color, #d8dee4);
+  background: linear-gradient(180deg, var(--dvm-division-cell-bg, #ffffff) 0%, var(--dvm-division-cell-bg-end, #e9ecef) 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  color: var(--dvm-text-muted, #555555);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.division-cell:hover,
+.division-cell:focus-visible {
+  border-color: var(--dvm-primary, #00618a);
+  color: var(--dvm-content-text, #111111);
+  outline: none;
+}
+
+.division-cell-label {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.division-cell.compact {
+  overflow: hidden;
+  font-size: 11px;
+}
+
+.division-cell.compact .division-cell-label {
+  max-width: none;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .division-chart-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .view-tabs {
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .view-tab {
+    min-width: 86px;
+  }
+
+  .division-row {
+    grid-template-columns: 72px minmax(0, 1fr);
+    min-height: 31px;
+  }
+
+  .division-label {
+    font-size: 12px;
+  }
+
+  .division-cell {
+    font-size: 11px;
+  }
+}
