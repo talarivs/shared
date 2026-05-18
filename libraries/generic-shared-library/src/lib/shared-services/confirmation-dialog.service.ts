@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
-import { ConfirmationDialogComponent, ConfirmationDialogData } from '../global-components/confirmation-dialog/confirmation-dialog.component';
+import {
+  ConfirmationDialogComponent,
+  ConfirmationDialogData,
+  ConfirmationDialogResult,
+} from '../global-components/confirmation-dialog/confirmation-dialog.component';
 
 
 @Injectable({
@@ -11,7 +15,7 @@ export class ConfirmationDialogService {
 
   constructor(protected dialog: MatDialog) { }
 
-  public open(data: ConfirmationDialogData): Observable<boolean> {
+  public open(data: ConfirmationDialogData): Observable<boolean | ConfirmationDialogResult> {
     const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
       width: '450px',
       data: data,

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfigService } from '../../shared-services/config.service';
+import { ConfirmationDialogService } from '../../shared-services/confirmation-dialog.service';
 
 type FormFieldOption = string | { label: string; value: any };
 type FormFieldType = 'text' | 'number' | 'select' | 'select-checkbox' | 'email' | 'tel' | 'textarea';
@@ -29,6 +30,25 @@ interface FormStepConfig {
   active?: boolean;
 }
 
+interface FormConfirmationConfig {
+  enabled?: boolean;
+  title: string;
+  message: string;
+  showActions?: boolean;
+  isError?: boolean;
+  proceedOnDismiss?: boolean;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  inputs?: Array<{
+    key: string;
+    label?: string;
+    type?: 'text' | 'number' | 'email' | 'tel' | 'textarea';
+    placeholder?: string;
+    required?: boolean;
+    defaultValue?: any;
+  }>;
+}
+
 interface ConfigurableFormConfig {
   title?: string;
   description?: string;
@@ -44,6 +64,8 @@ interface ConfigurableFormConfig {
   submitSuccessMessage?: string;
   submitErrorMessage?: string;
   submitPayload?: any;
+  submitConfirmation?: FormConfirmationConfig;
+  confirmationDialog?: FormConfirmationConfig;
   skipDefaultPayload?: boolean;
   skipDefaultPayloadForSubmit?: boolean;
   headers?: Record<string, string>;
@@ -80,7 +102,10 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
   checkboxSearchTerms: Record<string, string> = {};
   private apiConfigResponse: any;
 
-  constructor(private configService: ConfigService) {}
+  constructor(
+    private configService: ConfigService,
+    private confirmationDialogService: ConfirmationDialogService,
+  ) {}
 
   ngOnInit(): void {
     this.initializeForm();
@@ -175,7 +200,32 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
       return;
     }
     const formValue = this.form.getRawValue();
-    this.submitted.emit(formValue);
+    const confirmationConfig = this.resolveSubmitConfirmation(formValue);
+
+    if (confirmationConfig) {
+      this.confirmationDialogService.open(confirmationConfig).subscribe((result) => {
+        const confirmed = typeof result === 'object' ? result.confirmed : result;
+        const dialogValues = typeof result === 'object' ? result.values || {} : {};
+        if (confirmed || confirmationConfig.proceedOnDismiss === true) {
+          this.submitForm(formValue, dialogValues);
+        }
+      });
+      return;
+    }
+
+    this.submitForm(formValue);
+  }
+
+  private submitForm(
+    formValue: Record<string, any>,
+    dialogValues: Record<string, any> = {},
+  ): void {
+    const payloadValue = {
+      ...formValue,
+      ...dialogValues,
+    };
+
+    this.submitted.emit(payloadValue);
     this.submitMessage = '';
     this.submitError = '';
 
@@ -190,7 +240,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
       method: this.data.submitMethod || this.data.method || 'post',
       customPayload: {
         ...(this.data.submitPayload || {}),
-        ...formValue,
+        ...payloadValue,
       },
       skipDefaultPayload: this.data.skipDefaultPayloadForSubmit ?? this.data.skipDefaultPayload,
     };
@@ -207,6 +257,30 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
           this.isSubmitting = false;
         },
       });
+  }
+
+  private resolveSubmitConfirmation(formValue: Record<string, any>): FormConfirmationConfig | null {
+    const config = this.data?.submitConfirmation || this.data?.confirmationDialog;
+    if (!config || config.enabled === false) {
+      return null;
+    }
+
+    return {
+      ...config,
+      title: this.interpolateTemplate(config.title, formValue),
+      message: this.interpolateTemplate(config.message, formValue),
+      showActions: config.showActions ?? true,
+    };
+  }
+
+  private interpolateTemplate(template: string, values: Record<string, any>): string {
+    return String(template || '').replace(/\{([^}]+)\}/g, (_, key: string) => {
+      const value = values[key.trim()];
+      if (Array.isArray(value)) {
+        return value.join(', ');
+      }
+      return value ?? '';
+    });
   }
 
   private initializeForm(): void {
