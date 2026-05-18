@@ -54,8 +54,16 @@
                 <summary class="checkbox-select-label">
                 {{ field.placeholder || 'Select options' }}
                 </summary>
+                <input
+                  class="checkbox-search"
+                  type="search"
+                  placeholder="Search options"
+                  [value]="checkboxSearchTerms[field.key] || ''"
+                  (click)="$event.stopPropagation()"
+                  (input)="onCheckboxSearchChange(field, $any($event.target).value)"
+                />
                 <div class="checkbox-options">
-                  <label class="checkbox-option" *ngFor="let option of field.options || []">
+                  <label class="checkbox-option" *ngFor="let option of getFilteredCheckboxOptions(field)">
                     <input
                       type="checkbox"
                       [checked]="isOptionSelected(field, option)"
@@ -63,6 +71,9 @@
                     />
                     <span>{{ getOptionLabel(option) }}</span>
                   </label>
+                  <div class="checkbox-empty" *ngIf="getFilteredCheckboxOptions(field).length === 0">
+                    No options found.
+                  </div>
                 </div>
               </details>
               <div class="selected-options" *ngIf="getSelectedOptions(field).length > 0">

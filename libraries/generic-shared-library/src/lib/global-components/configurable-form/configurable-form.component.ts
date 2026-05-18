@@ -77,6 +77,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
   isSubmitting = false;
   submitMessage = '';
   submitError = '';
+  checkboxSearchTerms: Record<string, string> = {};
   private apiConfigResponse: any;
 
   constructor(private configService: ConfigService) {}
@@ -133,6 +134,22 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
       return [];
     }
     return (field.options || []).filter((option) => value.includes(this.getOptionValue(option)));
+  }
+
+  getFilteredCheckboxOptions(field: FormFieldConfig): FormFieldOption[] {
+    const searchTerm = (this.checkboxSearchTerms[field.key] || '').trim().toLowerCase();
+    const options = field.options || [];
+    if (!searchTerm) {
+      return options;
+    }
+
+    return options.filter((option) =>
+      this.getOptionLabel(option).toLowerCase().includes(searchTerm),
+    );
+  }
+
+  onCheckboxSearchChange(field: FormFieldConfig, value: string): void {
+    this.checkboxSearchTerms[field.key] = value;
   }
 
   onCheckboxOptionChange(field: FormFieldConfig, option: FormFieldOption, checked: boolean): void {
@@ -237,6 +254,7 @@ export class ConfigurableFormComponent implements OnInit, OnChanges {
     this.fields = config.fields || [];
     this.steps = config.steps || [];
     this.submitLabel = config.submitLabel || 'Submit';
+    this.checkboxSearchTerms = {};
     this.buildFormGroup();
     this.loadFieldOptions();
   }
