@@ -508,8 +508,78 @@ export class GlobalFilterComponent {
     this.selectedKey = key;
   }
 
+  getFilterItemClass(item: any): any[] {
+    const baseClass =
+      item?.colClass ||
+      (item?.type === 'multiselect-toggle'
+        ? 'col'
+        : item?.key === 'insights'
+          ? 'col-auto d-flex align-items-start'
+          : 'col-auto');
+
+    const configuredClass =
+      item?.filterClass ||
+      item?.itemClass ||
+      item?.className ||
+      item?.class ||
+      item?.cssClass;
+
+    return [baseClass, configuredClass].filter(Boolean);
+  }
+
+  getFilterItemStyle(item: any): Record<string, string> {
+    const style: Record<string, string> = {
+      'margin-top': item?.key === 'insights' ? '24px' : '0',
+    };
+
+    const customStyle = item?.filterStyle || item?.itemStyle || item?.style;
+    if (customStyle && typeof customStyle === 'object' && !Array.isArray(customStyle)) {
+      Object.entries(customStyle).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          style[key] = String(value);
+        }
+      });
+    }
+
+    const width = this.normalizeCssSize(
+      item?.filterWidth ?? item?.itemWidth ?? item?.width ?? item?.controlWidth ?? item?.dropdownWidth,
+    );
+    const minWidth = this.normalizeCssSize(item?.filterMinWidth ?? item?.minWidth);
+    const maxWidth = this.normalizeCssSize(item?.filterMaxWidth ?? item?.maxWidth);
+    const flex = item?.filterFlex ?? item?.itemFlex ?? item?.flex;
+
+    if (width) {
+      style['width'] = width;
+      style['flex-basis'] = width;
+      style['--dvm-filter-control-width'] = width;
+      style['--dvm-filter-control-inner-width'] = width;
+    }
+
+    if (minWidth) {
+      style['min-width'] = minWidth;
+    }
+
+    if (maxWidth) {
+      style['max-width'] = maxWidth;
+    }
+
+    if (flex) {
+      style['flex'] = String(flex);
+    }
+
+    return style;
+  }
+
   isOptionButtonFilter(item: any): boolean {
     return item?.type === 'button' && !!item?.key && !!(item?.options || item?.optionsList);
+  }
+
+  private normalizeCssSize(value: any): string {
+    if (value === undefined || value === null || value === '') {
+      return '';
+    }
+
+    return typeof value === 'number' ? `${value}px` : String(value).trim();
   }
 
   private syncDependentFilters(): void {

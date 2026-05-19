@@ -7,6 +7,9 @@
 .search-wrapper {
   display: flex;
   align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   border: 1px solid var(--dvm-filter-border-color, #ccc);
   border-radius: var(--dvm-filter-radius, 8px);
   padding: 2px 6px;
@@ -24,6 +27,9 @@
   border: none;
   outline: none;
   flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   font-size: calc(var(--dvm-filter-input-font-size, 14px) * var(--dvm-font-scale, 1));
 }
 
@@ -192,7 +198,7 @@
 
 // Search input inside dropdown — same reasoning as the panel options.
 .search-input {
-  background: var(--dvm-filter-bg, #fff);
+  background: transparent;
   color: var(--dvm-form-input-text, #222);
 }
 
