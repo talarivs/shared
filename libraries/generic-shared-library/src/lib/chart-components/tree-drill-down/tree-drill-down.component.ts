@@ -62,6 +62,10 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
     return this.data?.height || this.responsiveLayoutService.getDefaultWidgetHeight();
   }
 
+  get isScoreEditable(): boolean {
+    return this.toBoolean(this.data?.editableBox ?? this.data?.editablebox);
+  }
+
   ngAfterViewInit() {
     // Initial load
     this.loadData({});
@@ -152,6 +156,18 @@ export class TreeDrillDownComponent implements AfterViewInit, OnDestroy {
     if (value == null) return '–';
     const n = Number(value);
     return isNaN(n) ? String(value) : n % 1 === 0 ? String(n) : n.toFixed(2);
+  }
+
+  onScoreInput(node: any, value: string): void {
+    if (!node) {
+      return;
+    }
+
+    node.score = value === '' ? null : Number(value);
+  }
+
+  private toBoolean(value: any): boolean {
+    return value === true || String(value).toLowerCase() === 'true';
   }
 
   toggleNode(node: any): void {
