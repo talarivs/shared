@@ -17,6 +17,7 @@ import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services
 import { ConfigService } from '../../shared-services/config.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ThemeService } from '../../shared-services/theme.service';
+import { formatValueLabel } from '../../utils/chart.utils';
 
 type SeriesMode = 'bar' | 'line';
 
@@ -354,7 +355,7 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
         color: axis.labelColor || config.yAxisLabelColor || '#333333',
         fontSize: Number(axis.fontSize ?? config.yAxisFontSize ?? 11),
         margin: Number(axis.labelMargin ?? config.yAxisLabelMargin ?? 8),
-        formatter: (value: number) => this.formatValue(value, axis.decimals ?? 0, axis.prefix ?? '', axis.suffix ?? ''),
+        formatter: (value: number) => config.abbreviateValues ? formatValueLabel(value) : this.formatValue(value, axis.decimals ?? 0, axis.prefix ?? '', axis.suffix ?? ''),
       },
       nameTextStyle: {
         color: axis.nameColor || config.yAxisNameColor || '#111111',
@@ -407,12 +408,14 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
         fontSize: Number(chartConfig.labelFontSize ?? 11),
         fontWeight: chartConfig.labelFontWeight ?? 700,
         formatter: (params: any) =>
-          this.formatValue(
-            Number(params.value),
-            config.valueDecimals ?? chartConfig.valueDecimals ?? 0,
-            config.valuePrefix ?? '',
-            config.valueSuffix ?? '',
-          ),
+          chartConfig.abbreviateValues
+            ? formatValueLabel(Number(params.value))
+            : this.formatValue(
+                Number(params.value),
+                config.valueDecimals ?? chartConfig.valueDecimals ?? 0,
+                config.valuePrefix ?? '',
+                config.valueSuffix ?? '',
+              ),
       },
       emphasis: { focus: 'series' },
     };
