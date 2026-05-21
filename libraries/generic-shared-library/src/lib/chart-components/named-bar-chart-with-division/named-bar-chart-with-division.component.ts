@@ -248,7 +248,7 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       return;
     }
 
-    const seriesConfigs = this.resolveSeriesConfigs(rows);
+    const seriesConfigs = this.resolveSeriesConfigs(limitedRawRows);
     this.allSeriesNames = seriesConfigs.map((series) => series.name);
     this.wrapper.setSourceData(
       rows,
@@ -362,7 +362,7 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       triggerEvent: true,
       position: axis.position || (index === 1 ? 'right' : 'left'),
       min: axis.min,
-      max: axis.max,
+      max: this.resolveYAxisMax(axis, config, index),
       interval: axis.interval,
       splitLine: {
         show: axis.splitLine !== false && index === 0,
@@ -448,7 +448,7 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
     categories: string[],
     chartConfig: any,
   ): any[] {
-    if (!this.isStackSeriesEnabled(chartConfig) || !this.isTruthy(chartConfig.showStackTotalLabels)) {
+    if (!this.shouldShowStackTotalLabels(chartConfig)) {
       return [];
     }
 
@@ -463,21 +463,22 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
         const value = row ? Number(this.resolvePath(row, series.valueField)) : Number.NaN;
         return Number.isFinite(value) ? sum + value : sum;
       }, 0);
-      return Number.isFinite(total) ? total : null;
+      return { value: Number.isFinite(total) ? total : null };
     });
 
     return [
       {
         name: chartConfig.stackTotalSeriesName || '__stackTotal',
-        type: 'line',
+        type: 'bar',
         data,
         yAxisIndex: 0,
-        symbol: 'none',
-        smooth: false,
+        barGap: '-100%',
+        barWidth: chartConfig.stackTotalBarWidth ?? chartConfig.barWidth ?? undefined,
+        barMaxWidth: chartConfig.stackTotalBarMaxWidth ?? chartConfig.barMaxWidth ?? 28,
+        clip: false,
         silent: true,
         tooltip: { show: false },
-        lineStyle: { opacity: 0 },
-        itemStyle: { opacity: 0 },
+        itemStyle: { color: 'rgba(0, 0, 0, 0)' },
         label: {
           show: true,
           position: chartConfig.stackTotalLabelPosition || 'top',
@@ -485,17 +486,67 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
           color: chartConfig.stackTotalLabelColor || '#202020',
           fontSize: Number(chartConfig.stackTotalLabelFontSize ?? 12),
           fontWeight: chartConfig.stackTotalLabelFontWeight ?? 700,
-          formatter: (params: any) =>
-            this.formatValue(
-              Number(params.value),
-              Number(chartConfig.stackTotalValueDecimals ?? chartConfig.valueDecimals ?? 0),
-              chartConfig.stackTotalValuePrefix ?? '',
-              chartConfig.stackTotalValueSuffix ?? '',
-            ),
+          formatter: (params: any) => {
+            const value = this.numericValue(params?.value);
+            if (!Number.isFinite(value) || (value === 0 && chartConfig.showZeroStackTotalLabels !== true)) {
+              return '';
+            }
+            return this.formatStackTotalValue(value, chartConfig);
+          },
         },
+        labelLayout: { hideOverlap: false },
         emphasis: { disabled: true },
+        z: Number(chartConfig.stackTotalZ ?? 20),
       },
     ];
+  }
+
+  private shouldShowStackTotalLabels(config: any): boolean {
+    return this.isStackSeriesEnabled(config) && this.isTruthy(config.showStackTotalLabels);
+  }
+
+  private resolveYAxisMax(axis: any, config: any, index: number): any {
+    if (axis.max !== undefined && axis.max !== null && axis.max !== '') {
+      return axis.max;
+    }
+
+    if (index !== 0 || !this.shouldShowStackTotalLabels(config)) {
+      return undefined;
+    }
+
+    const headroom = Number(config.stackTotalYAxisHeadroom ?? config.totalLabelYAxisHeadroom ?? 1.12);
+    if (!Number.isFinite(headroom) || headroom <= 1) {
+      return undefined;
+    }
+
+    return (value: { max: number }) => {
+      const max = Number(value?.max);
+      return Number.isFinite(max) && max > 0 ? max * headroom : value?.max;
+    };
+  }
+
+  private formatStackTotalValue(value: number, chartConfig: any): string {
+    const decimals = Number(chartConfig.stackTotalValueDecimals ?? chartConfig.valueDecimals ?? 0);
+    const prefix = chartConfig.stackTotalValuePrefix ?? '';
+    const suffix = chartConfig.stackTotalValueSuffix ?? '';
+
+    if (this.isTruthy(chartConfig.abbreviateStackTotalValues ?? chartConfig.abbreviateValues)) {
+      const formatted =
+        Math.abs(value) < 1000 ? this.formatValue(value, decimals, '', '') : formatValueLabel(value);
+      return `${prefix}${formatted}${suffix}`;
+    }
+
+    return this.formatValue(value, decimals, prefix, suffix);
+  }
+
+  private numericValue(value: any): number {
+    if (Array.isArray(value)) {
+      return Number(value[1] ?? value[0]);
+    }
+    if (value && typeof value === 'object') {
+      return Number(value.value ?? value.val);
+    }
+    return Number(value);
   }
 
   private resolveSeriesConfigs(rows: any[]): NormalizedSeriesConfig[] {
