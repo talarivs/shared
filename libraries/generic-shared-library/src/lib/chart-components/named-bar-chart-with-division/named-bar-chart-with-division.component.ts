@@ -267,8 +267,10 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       },
       legend: {
         show: config.showLegend !== false,
+        data: seriesConfigs.map((series) => series.name),
         top: Number(config.legendTop ?? 4),
         left: config.legendLeft ?? 'center',
+        orient: config.legendOrient || config.legendOrientation || 'horizontal',
         type: config.legendType ?? 'scroll',
         itemWidth: Number(config.legendItemWidth ?? 15),
         itemHeight: Number(config.legendItemHeight ?? 10),
@@ -306,7 +308,10 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
         },
       },
       yAxis: this.buildYAxis(config),
-      series: seriesConfigs.map((series) => this.buildSeries(series, rows, categories, config)),
+      series: [
+        ...seriesConfigs.map((series) => this.buildSeries(series, rows, categories, config)),
+        ...this.buildStackTotalSeries(seriesConfigs, rows, categories, config),
+      ],
       dataZoom: config.enableDataZoom
         ? [
             { type: 'inside', xAxisIndex: 0 },
@@ -395,7 +400,7 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
     return {
       name: config.name,
       type: config.mode,
-      stack: config.mode === 'bar' && chartConfig.stackSeries ? chartConfig.stackName || 'engineModel' : undefined,
+      stack: config.mode === 'bar' && this.isStackSeriesEnabled(chartConfig) ? chartConfig.stackName || 'stack' : undefined,
       yAxisIndex: config.yAxisIndex,
       data,
       barWidth: config.mode === 'bar' ? config.barWidth ?? chartConfig.barWidth ?? 18 : undefined,
@@ -430,6 +435,62 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       },
       emphasis: { focus: 'series' },
     };
+  }
+
+  private buildStackTotalSeries(
+    seriesConfigs: NormalizedSeriesConfig[],
+    rows: any[],
+    categories: string[],
+    chartConfig: any,
+  ): any[] {
+    if (!this.isStackSeriesEnabled(chartConfig) || !this.isTruthy(chartConfig.showStackTotalLabels)) {
+      return [];
+    }
+
+    const barSeries = seriesConfigs.filter((series) => series.mode === 'bar');
+    if (!barSeries.length) {
+      return [];
+    }
+
+    const data = categories.map((_category, index) => {
+      const row = rows[index];
+      const total = barSeries.reduce((sum, series) => {
+        const value = row ? Number(this.resolvePath(row, series.valueField)) : Number.NaN;
+        return Number.isFinite(value) ? sum + value : sum;
+      }, 0);
+      return Number.isFinite(total) ? total : null;
+    });
+
+    return [
+      {
+        name: chartConfig.stackTotalSeriesName || '__stackTotal',
+        type: 'line',
+        data,
+        yAxisIndex: 0,
+        symbol: 'none',
+        smooth: false,
+        silent: true,
+        tooltip: { show: false },
+        lineStyle: { opacity: 0 },
+        itemStyle: { opacity: 0 },
+        label: {
+          show: true,
+          position: chartConfig.stackTotalLabelPosition || 'top',
+          distance: Number(chartConfig.stackTotalLabelDistance ?? 8),
+          color: chartConfig.stackTotalLabelColor || '#202020',
+          fontSize: Number(chartConfig.stackTotalLabelFontSize ?? 12),
+          fontWeight: chartConfig.stackTotalLabelFontWeight ?? 700,
+          formatter: (params: any) =>
+            this.formatValue(
+              Number(params.value),
+              Number(chartConfig.stackTotalValueDecimals ?? chartConfig.valueDecimals ?? 0),
+              chartConfig.stackTotalValuePrefix ?? '',
+              chartConfig.stackTotalValueSuffix ?? '',
+            ),
+        },
+        emphasis: { disabled: true },
+      },
+    ];
   }
 
   private resolveSeriesConfigs(rows: any[]): NormalizedSeriesConfig[] {
@@ -554,16 +615,37 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       const seriesName = String(this.resolvePath(row, seriesKey) ?? '');
       const value = this.resolvePath(row, this.valueKey());
       const existing = groupedRows.get(category) || { ...row, __seriesValue: {} };
+      const existingValue = Number(existing.__seriesValue?.[seriesName] ?? 0);
+      const numericValue = Number(value);
+      const lineSeriesKey = this.resolveSingleLineSeriesKey(this.getConfig());
+      const lineValue = lineSeriesKey ? Number(this.resolvePath(row, lineSeriesKey)) : Number.NaN;
+      const existingLineValue = lineSeriesKey ? Number(existing[lineSeriesKey] ?? 0) : Number.NaN;
       groupedRows.set(category, {
         ...existing,
+        ...(lineSeriesKey && Number.isFinite(lineValue)
+          ? { [lineSeriesKey]: (Number.isFinite(existingLineValue) ? existingLineValue : 0) + lineValue }
+          : {}),
         __seriesValue: {
           ...(existing.__seriesValue || {}),
-          [seriesName]: value,
+          [seriesName]: Number.isFinite(numericValue) ? existingValue + numericValue : value,
         },
       });
     });
 
     return Array.from(groupedRows.values());
+  }
+
+  private isStackSeriesEnabled(config: any): boolean {
+    return this.isTruthy(
+      config.stackSeries ??
+        config.stackVisible ??
+        config.stackBarVisible ??
+        config.stackedBar ??
+        this.data?.stackSeries ??
+        this.data?.stackVisible ??
+        this.data?.stackBarVisible ??
+        this.data?.stackedBar,
+    );
   }
 
   private limitRows(rows: any[]): any[] {
