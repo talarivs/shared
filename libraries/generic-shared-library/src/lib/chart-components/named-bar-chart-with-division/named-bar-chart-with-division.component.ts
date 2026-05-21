@@ -693,9 +693,12 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
     }
 
     return configuredRows.map((rowConfig: any) => {
+      const valueKey = String(rowConfig.valueKey || rowConfig.key || '');
       const explicitSegments = Array.isArray(rowConfig.segments)
         ? rowConfig.segments
-        : this.compressSegments(rows, categories, String(rowConfig.valueKey || rowConfig.key || ''));
+        : rowConfig.mergeSameValues === false
+          ? this.buildUnmergedSegments(rows, categories, valueKey)
+          : this.compressSegments(rows, categories, valueKey);
 
       return {
         label: String(rowConfig.label || rowConfig.name || rowConfig.valueKey || ''),
@@ -736,6 +739,20 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
     }
 
     return segments;
+  }
+
+  private buildUnmergedSegments(rows: any[], categories: string[], key: string): any[] {
+    if (!key) {
+      return [];
+    }
+
+    const categoryToRow = new Map(rows.map((row, index) => [this.categoryLabel(row, index), row]));
+
+    return categories.map((category, index) => ({
+      label: String(this.resolvePath(categoryToRow.get(category), key) ?? ''),
+      startIndex: index,
+      endIndex: index,
+    }));
   }
 
   private normalizeSegment(segment: any, categories: string[], valueKey: string): DivisionSegment | null {
