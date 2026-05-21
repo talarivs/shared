@@ -56,6 +56,7 @@ interface NormalizedSeriesConfig {
   barWidth?: number | string;
   lineWidth?: number;
   smooth?: boolean;
+  connectNulls?: boolean;
   symbol?: string;
   symbolSize?: number;
   showLabel?: boolean;
@@ -338,7 +339,18 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
   }
 
   private buildYAxis(config: any): any[] {
-    const yAxes = Array.isArray(config.yAxes) && config.yAxes.length ? config.yAxes : [{ name: config.yAxisName }];
+    const yAxes = Array.isArray(config.yAxes) && config.yAxes.length ? [...config.yAxes] : [{ name: config.yAxisName }];
+    if (this.shouldShowSingleLineSeries(config) && yAxes.length < 2) {
+      yAxes.push({
+        name: config.lineYAxisName || config.lineSeriesName || config.lineName || '',
+        position: 'right',
+        splitLine: false,
+        decimals: config.lineValueDecimals ?? config.lineDecimals ?? 0,
+        prefix: config.lineValuePrefix ?? '',
+        suffix: config.lineValueSuffix ?? '',
+      });
+    }
+
     return yAxes.map((axis: any, index: number) => ({
       type: 'value',
       name: axis.name,
@@ -390,6 +402,8 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       barWidth: config.mode === 'bar' ? config.barWidth ?? chartConfig.barWidth ?? 18 : undefined,
       barMaxWidth: config.mode === 'bar' ? chartConfig.barMaxWidth ?? 28 : undefined,
       smooth: config.mode === 'line' ? config.smooth ?? chartConfig.lineSmooth ?? false : undefined,
+      connectNulls:
+        config.mode === 'line' ? config.connectNulls ?? chartConfig.lineConnectNulls ?? true : undefined,
       symbol: config.mode === 'line' ? config.symbol ?? chartConfig.lineSymbol ?? 'circle' : undefined,
       symbolSize: config.mode === 'line' ? Number(config.symbolSize ?? chartConfig.lineSymbolSize ?? 7) : undefined,
       lineStyle:
@@ -428,9 +442,10 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
       ...(Array.isArray(config.series) ? config.series : []),
       ...(Array.isArray(config.lineSeries) ? config.lineSeries.map((item: any) => ({ ...item, mode: 'line' })) : []),
     ];
+    let seriesConfigs: NormalizedSeriesConfig[] = [];
 
     if (configured.length) {
-      return configured.map((item: any, index: number) => ({
+      seriesConfigs = configured.map((item: any, index: number) => ({
         mode: String(item.mode || item.type || 'bar').toLowerCase() === 'line' ? 'line' : 'bar',
         name: String(item.name || item.label || item.valueField || `Series ${index + 1}`),
         valueField: String(item.valueField || item.key || this.valueKey()),
@@ -439,6 +454,7 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
         barWidth: item.barWidth,
         lineWidth: item.lineWidth,
         smooth: item.smooth,
+        connectNulls: item.connectNulls,
         symbol: item.symbol,
         symbolSize: item.symbolSize,
         showLabel: item.showLabel,
@@ -447,11 +463,10 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
         valueSuffix: item.valueSuffix ?? item.suffix,
         valueDecimals: item.valueDecimals ?? item.decimals,
       }));
-    }
-
-    const seriesKey = config.seriesKey || this.data?.seriesKey;
-    if (seriesKey) {
-      return Array.from(new Set(rows.map((row) => String(this.resolvePath(row, seriesKey))).filter(Boolean))).map(
+    } else {
+      const seriesKey = config.seriesKey || this.data?.seriesKey;
+      if (seriesKey) {
+        seriesConfigs = Array.from(new Set(rows.map((row) => String(this.resolvePath(row, seriesKey))).filter(Boolean))).map(
         (name, index) => ({
           mode: 'bar',
           name,
@@ -460,17 +475,70 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
           yAxisIndex: 0,
         }),
       );
+      } else {
+        seriesConfigs = [
+          {
+            mode: 'bar',
+            name: String(config.seriesName || this.data?.seriesName || 'Value'),
+            valueField: this.valueKey(),
+            color: palette[0],
+            yAxisIndex: 0,
+          },
+        ];
+      }
     }
 
-    return [
-      {
-        mode: 'bar',
-        name: String(config.seriesName || this.data?.seriesName || 'Value'),
-        valueField: this.valueKey(),
-        color: palette[0],
-        yAxisIndex: 0,
-      },
-    ];
+    const singleLineKey = this.resolveSingleLineSeriesKey(config);
+    const hasSingleLineSeries = seriesConfigs.some(
+      (series) => series.mode === 'line' && series.valueField === singleLineKey,
+    );
+    if (this.shouldShowSingleLineSeries(config) && singleLineKey && !hasSingleLineSeries) {
+      seriesConfigs.push({
+        mode: 'line',
+        name: config.lineSeriesName || config.lineName || singleLineKey,
+        valueField: singleLineKey,
+        color: config.lineColor || palette[seriesConfigs.length % palette.length],
+        yAxisIndex: Number(config.lineYAxisIndex ?? 1),
+        lineWidth: config.lineWidth,
+        smooth: config.lineSmooth,
+        connectNulls: config.lineConnectNulls,
+        symbol: config.lineSymbol,
+        symbolSize: config.lineSymbolSize,
+        showLabel: config.showLineLabels ?? config.lineShowLabel,
+        labelRotate: config.lineLabelRotate,
+        valuePrefix: config.lineValuePrefix,
+        valueSuffix: config.lineValueSuffix,
+        valueDecimals: config.lineValueDecimals ?? config.lineDecimals,
+      });
+    }
+
+    return seriesConfigs;
+  }
+
+  private shouldShowSingleLineSeries(config: any): boolean {
+    return this.isTruthy(config.lineVisible ?? config.linevisible ?? this.data?.lineVisible ?? this.data?.linevisible);
+  }
+
+  private resolveSingleLineSeriesKey(config: any): string {
+    const lineSeriesValue = Array.isArray(config.lineSeries) ? '' : config.lineSeries;
+    const dataLineSeriesValue = Array.isArray(this.data?.lineSeries) ? '' : this.data?.lineSeries;
+    return String(
+      config.lineSeriesKey ||
+        config.lineSeriesValueKey ||
+        config.lineValueKey ||
+        config.lineKey ||
+        lineSeriesValue ||
+        this.data?.lineSeriesKey ||
+        this.data?.lineSeriesValueKey ||
+        this.data?.lineValueKey ||
+        this.data?.lineKey ||
+        dataLineSeriesValue ||
+        '',
+    );
+  }
+
+  private isTruthy(value: any): boolean {
+    return value === true || String(value).toLowerCase() === 'true';
   }
 
   private buildCategories(rows: any[]): string[] {
