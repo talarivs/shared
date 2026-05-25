@@ -102,7 +102,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     const raw = chartData;
     const clusterCount = this.data.clusterCount || 4;
     const symbolSize = this.data.symbolSize || 15;
-    const points: number[][] = [
+    const points: any[] = [
       ...this.buildQuadrantPoints(raw?.q1 ?? [], 0),
       ...this.buildQuadrantPoints(raw?.q2 ?? [], 1),
       ...this.buildQuadrantPoints(raw?.q3 ?? [], 2),
@@ -113,7 +113,6 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     const COLOR_ALL = ['#37A2DA', '#e06343', '#37a354', '#b55dba', '#b5bd48', '#8378EA', '#96BFFF'];
 
     const option: echarts.EChartsOption = {
-      dataset: [{ source: points }],
       tooltip: {
         trigger: 'item',
         backgroundColor: theme.tooltip?.bg || '#fff',
@@ -126,18 +125,24 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
           const tooltipCfg = this.data?.chartConfig?.tooltip;
           if (tooltipCfg?.fields?.length) {
             return (params: any) => {
-              const d = params.data;
+              const d = params.data || {};
               const lines: string[] = [];
               for (const field of tooltipCfg.fields) {
                 const label = getTooltipLabel(field, tooltipCfg.autoCapitalizeKeys !== false);
                 const idx = parseInt(field.key, 10);
-                const rawValue = !isNaN(idx) ? d[idx] : d[field.key];
+                const rawValue = !isNaN(idx)
+                  ? (d?.value?.[idx] ?? d?.[field.key])
+                  : (d?.[field.key] ?? d?.value?.[idx]);
                 lines.push(`<b>${label}:</b> ${formatTooltipValue(rawValue, field)}`);
               }
               return lines.join('<br/>');
             };
           }
-          return (params: any) => `x: ${params.data[0]}, y: ${params.data[1]}`;
+          return (params: any) => {
+            const d = params.data || {};
+            const rawValue = d.value || [];
+            return `x: ${d.x ?? rawValue[0] ?? '-'}, y: ${d.y ?? rawValue[1] ?? '-'}`;
+          };
         })(),
       },
       visualMap: {
@@ -153,7 +158,7 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
         textStyle: { fontSize: sc(11) },
         pieces: Array.from({ length: clusterCount }, (_, i) => ({
           value: i,
-          label: `Cluster ${i}`,
+          label: `Cluster ${i + 1}`,
           color: COLOR_ALL[i],
         })),
       },
@@ -177,9 +182,12 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
       series: [
         {
           type: 'scatter',
-          datasetIndex: 0,
+          data: points,
           encode: { x: 0, y: 1, tooltip: [0, 1] },
-          symbolSize,
+          symbolSize: (value: any) => {
+            const bubbleSize = Array.isArray(value) ? value[3] : undefined;
+            return Number(bubbleSize || symbolSize);
+          },
           itemStyle: { borderColor: 'transparent' },
           markArea: {
             silent: true,
@@ -194,8 +202,42 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     this.setupBubbleClickEvent();
   }
 
-  protected buildQuadrantPoints(points: number[][], quadrantIndex: number): number[][] {
-    return points.map((point) => [point[0], point[1], quadrantIndex]);
+  protected buildQuadrantPoints(points: any[], quadrantIndex: number): any[] {
+    return points.map((point, index) => this.normalizeQuadrantPoint(point, quadrantIndex, index));
+  }
+
+  protected normalizeQuadrantPoint(point: any, quadrantIndex: number, index: number): any {
+    const quadrant = `Q${quadrantIndex + 1}`;
+    const isArrayPoint = Array.isArray(point);
+    const x = Number(isArrayPoint ? point[0] : point?.x ?? point?.value?.[0] ?? 0);
+    const y = Number(isArrayPoint ? point[1] : point?.y ?? point?.value?.[1] ?? 0);
+    const key = String(
+      point?.key ??
+        point?.id ??
+        point?.name ??
+        point?.label ??
+        `${quadrant.toLowerCase()}-${index + 1}`,
+    );
+    const label = String(point?.label ?? point?.name ?? point?.title ?? key);
+    const size = Number(
+      point?.size ??
+        point?.symbolSize ??
+        (isArrayPoint ? point?.[2] : point?.value?.[3]) ??
+        this.data?.symbolSize ??
+        15,
+    );
+
+    return {
+      name: label,
+      key,
+      label,
+      quadrant,
+      quadrantIndex,
+      x,
+      y,
+      size,
+      value: [x, y, quadrantIndex, size],
+    };
   }
 
   protected getQuadrantAreas(): any[] {
@@ -236,19 +278,29 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
     this.chart.on('click', (params: any) => {
       if (params?.componentType !== 'series') return;
 
-      const raw = Array.isArray(params?.data?.value) ? params.data.value : params.data;
-      const quadrantIndex = Number(raw?.[2]);
-      const quadrant = Number.isFinite(quadrantIndex) ? `Q${quadrantIndex + 1}` : '';
+      const point = params?.data || {};
+      const raw = Array.isArray(point?.value) ? point.value : point?.value ?? point;
+      const quadrantIndex = Number(point?.quadrantIndex ?? raw?.[2]);
+      const quadrant = String(point?.quadrant ?? (Number.isFinite(quadrantIndex) ? `Q${quadrantIndex + 1}` : ''));
       const filterKey = String(this.data?.filterKey || 'quadrant').trim();
       if (!filterKey || !quadrant) return;
 
+      const payload = {
+        [filterKey]: quadrant,
+        key: point?.key ?? point?.name,
+        label: point?.label ?? point?.name,
+        x: point?.x ?? raw?.[0],
+        y: point?.y ?? raw?.[1],
+        quadrant,
+        quadrantIndex,
+      };
+
       this.chartFilterHandler.updateFilterSelection(
         this.data,
-        { [filterKey]: quadrant },
+        payload,
         {
-          quadrant,
-          x: raw?.[0],
-          y: raw?.[1],
+          ...point,
+          ...payload,
           cluster: quadrantIndex,
         },
       );
