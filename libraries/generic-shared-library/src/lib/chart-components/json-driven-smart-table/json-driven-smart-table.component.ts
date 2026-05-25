@@ -279,7 +279,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const rowsUrl = config.mockDataUrl;
+    const rowsUrl = config.apiUrl || config.mockDataUrl;
     if (!rowsUrl) {
       this.rows = [];
       this.loading = false;
@@ -668,7 +668,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       }
     }
 
-    const directRows = source?.rows || source?.data || source?.tableData;
+    const directRows = source?.tableRows || source?.rows || source?.data || source?.tableData;
     if (Array.isArray(directRows)) {
       return this.cloneObject(directRows);
     }
