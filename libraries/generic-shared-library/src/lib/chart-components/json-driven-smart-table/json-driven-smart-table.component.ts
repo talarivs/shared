@@ -8,14 +8,69 @@ import {
   OnDestroy,
   OnInit,
 } from '@angular/core';
-import { catchError, debounceTime, EMPTY, filter, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { catchError, debounceTime, filter, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { DeepPartial, Theme } from '../../shared-services/theme.types';
 import { ThemeService } from '../../shared-services/theme.service';
 
-type SmartTableColumnType = 'text' | 'number' | 'currency' | 'slider' | 'progress' | 'status';
+type SmartTableColumnType =
+  | 'text'
+  | 'number'
+  | 'currency'
+  | 'slider'
+  | 'progress'
+  | 'status'
+  | 'dropdown'
+  | 'action';
 type SmartTableAlign = 'left' | 'center' | 'right';
+type SmartTableScope = 'main' | 'popup';
+
+interface SmartTableOption {
+  label: string;
+  value: any;
+  disabled?: boolean;
+}
+
+interface SmartTablePopupConfig {
+  title?: string;
+  apiUrl?: string;
+  method?: string;
+  rows?: any[];
+  rowsPath?: string;
+  dataKey?: string;
+  responsePath?: string;
+  columns?: SmartTableColumn[];
+  columnBindings?: Record<string, Partial<SmartTableColumn>>;
+  headerValues?: Record<string, string>;
+  tableHeight?: string | number;
+  emptyStateMessage?: string;
+  requestPayloadMode?: 'auto' | 'custom' | 'merge' | 'none';
+  requestPayload?: any;
+  queryParams?: Record<string, any>;
+}
+
+interface SmartTableRowPopupConfig extends SmartTablePopupConfig {
+  enabled?: boolean;
+  rowIndexes?: Array<number | 'n' | 'N'>;
+  rowIds?: Array<string | number>;
+  rowIdKey?: string;
+  matchKey?: string;
+  matchValue?: any;
+  matchValues?: any[];
+}
+
+interface SmartTableSubmitActionConfig {
+  label?: string;
+  apiUrl?: string;
+  method?: string;
+  requestPayload?: any;
+  queryParams?: Record<string, any>;
+  successMessage?: string;
+  errorMessage?: string;
+  responseMessagePath?: string;
+  align?: 'start' | 'center' | 'end';
+}
 
 interface SmartTableColumn {
   key: string;
@@ -43,6 +98,18 @@ interface SmartTableColumn {
   progressColorKey?: string;
   statusColor?: string;
   statusColorKey?: string;
+  options?: any[];
+  dropdownApiUrl?: string;
+  dropdownMethod?: string;
+  dropdownResponsePath?: string;
+  dropdownLabelKey?: string;
+  dropdownValueKey?: string;
+  dropdownDisabledKey?: string;
+  dropdownPlaceholder?: string;
+  dropdownRequestPayload?: any;
+  dropdownQueryParams?: Record<string, any>;
+  actionLabel?: string;
+  popup?: SmartTablePopupConfig;
 }
 
 interface SmartTableFormulaConfig {
@@ -62,10 +129,18 @@ interface SmartTableRecalculationConfig {
     columns?: string[];
     bindingKeys?: string[];
   };
+  watchColumns?: string[];
   apiUrl?: string;
   method?: string;
   responsePath?: string;
   formula?: SmartTableFormulaConfig;
+  inputKeys?: {
+    confidence?: string;
+    priceLift?: string;
+    risk?: string;
+    resourceLoad?: string;
+    baseRevenue?: string;
+  };
   scoreKey?: string;
   scoreColorKey?: string;
   projectionKey?: string;
@@ -73,6 +148,15 @@ interface SmartTableRecalculationConfig {
   statusColorKey?: string;
   syncKey?: string;
   syncColorKey?: string;
+  outputKeys?: {
+    score?: string;
+    scoreColor?: string;
+    projection?: string;
+    status?: string;
+    statusColor?: string;
+    syncState?: string;
+    syncColor?: string;
+  };
   syncStateColors?: {
     pending?: string;
     success?: string;
@@ -83,6 +167,7 @@ interface SmartTableRecalculationConfig {
 interface SmartTableConfig {
   widgetId?: string;
   apiUrl?: string;
+  method?: string;
   configUrl?: string;
   mockDataUrl?: string;
   columnBindings?: Record<string, Partial<SmartTableColumn>>;
@@ -93,8 +178,10 @@ interface SmartTableConfig {
   headerValues?: Record<string, string>;
   tableHeight?: string | number;
   emptyStateMessage?: string;
+  rowPopup?: SmartTableRowPopupConfig;
   themeOverrides?: DeepPartial<Theme>;
   recalculation?: SmartTableRecalculationConfig;
+  submitAction?: SmartTableSubmitActionConfig;
 }
 
 interface RecalculationBand {
@@ -112,6 +199,24 @@ interface RecalculationRules {
   statusBands?: RecalculationBand[];
 }
 
+interface SmartTableViewState {
+  scope: SmartTableScope;
+  title: string;
+  columns: SmartTableColumn[];
+  rows: any[];
+  loading: boolean;
+  errorMessage: string;
+  tableHeight: string;
+  emptyStateMessage: string;
+  headerValues?: Record<string, string>;
+}
+
+interface SmartTableTemplateContext {
+  row?: any;
+  column?: SmartTableColumn;
+  event?: any;
+}
+
 @Component({
   selector: 'app-json-driven-smart-table',
   standalone: true,
@@ -125,6 +230,8 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   private readonly recalculationTrigger$ = new Subject<void>();
   private initialized = false;
   private inputData: SmartTableConfig | null = null;
+  private readonly dropdownOptionsCache = new Map<string, SmartTableOption[]>();
+  private readonly dropdownLoadingKeys = new Set<string>();
 
   @Input() set data(value: SmartTableConfig | null) {
     this.inputData = value;
@@ -146,6 +253,13 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   rows: any[] = [];
   widgetConfig: SmartTableConfig | null = null;
   editedCellKeys = new Set<string>();
+
+  popupOpen = false;
+  popupTable: SmartTableViewState = this.createEmptyTableState('popup');
+
+  submitInFlight = false;
+  submitMessage = '';
+  submitErrorMessage = '';
 
   constructor(
     private configService: ConfigService,
@@ -219,7 +333,26 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return this.widgetConfig?.emptyStateMessage || 'No table rows available.';
   }
 
-  trackByColumn = (_: number, column: SmartTableColumn): string => column.key;
+  get hasSubmitAction(): boolean {
+    return !!this.widgetConfig?.submitAction;
+  }
+
+  get submitButtonLabel(): string {
+    return this.widgetConfig?.submitAction?.label || 'Submit';
+  }
+
+  get submitButtonAlignClass(): string {
+    const align = this.widgetConfig?.submitAction?.align || 'end';
+    return `align-${align}`;
+  }
+
+  getRowClasses(scope: SmartTableScope, row: any, rowIndex: number): Record<string, boolean> {
+    return {
+      'clickable-row': this.hasRowPopup(scope, row, rowIndex),
+    };
+  }
+
+  trackByColumn = (_: number, column: SmartTableColumn): string => column.bindingKey || column.key;
   trackByRow = (_: number, row: any): string => this.getRowId(row, _);
 
   initializeComponent(): void {
@@ -230,8 +363,15 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.errorMessage = '';
     this.syncMessage = '';
+    this.submitMessage = '';
+    this.submitErrorMessage = '';
+    this.submitInFlight = false;
     this.columns = [];
     this.rows = [];
+    this.popupOpen = false;
+    this.popupTable = this.createEmptyTableState('popup');
+    this.dropdownOptionsCache.clear();
+    this.dropdownLoadingKeys.clear();
     this.editedCellKeys.clear();
     this.cdr.markForCheck();
 
@@ -289,7 +429,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     }
 
     this.configService
-      .getConfig(rowsUrl, config, undefined, this.resolveMethod(rowsUrl))
+      .getConfig(rowsUrl, config, undefined, this.resolveMethod(rowsUrl, config.method))
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
@@ -306,9 +446,10 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       });
   }
 
-  getHeaderLabel(column: SmartTableColumn): string {
+  getHeaderLabel(column: SmartTableColumn, scope: SmartTableScope = 'main'): string {
     const headerKey = column.headerKey || '';
-    const configuredHeader = headerKey ? this.widgetConfig?.headerValues?.[headerKey] : '';
+    const headerValues = scope === 'popup' ? this.popupTable.headerValues : this.widgetConfig?.headerValues;
+    const configuredHeader = headerKey ? headerValues?.[headerKey] : '';
     return configuredHeader || column.header || this.humanize(column.key);
   }
 
@@ -324,8 +465,24 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return column.type === 'status';
   }
 
+  isDropdownColumn(column: SmartTableColumn): boolean {
+    return column.type === 'dropdown';
+  }
+
+  isActionColumn(column: SmartTableColumn): boolean {
+    return column.type === 'action';
+  }
+
+  hasPopup(column: SmartTableColumn): boolean {
+    return !!column.popup;
+  }
+
   isEditableColumn(column: SmartTableColumn): boolean {
     return column.editable === true;
+  }
+
+  isPopupTriggerColumn(column: SmartTableColumn): boolean {
+    return this.hasPopup(column);
   }
 
   getCellAlignment(column: SmartTableColumn): SmartTableAlign {
@@ -342,6 +499,9 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       'slider-column': this.isSliderColumn(column),
       'progress-column': this.isProgressColumn(column),
       'status-column': this.isStatusColumn(column),
+      'dropdown-column': this.isDropdownColumn(column),
+      'action-column': this.isActionColumn(column),
+      'popup-trigger-column': this.isPopupTriggerColumn(column),
     };
   }
 
@@ -352,7 +512,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   getDisplayValue(row: any, column: SmartTableColumn): string {
     const value = this.getValueByPath(row, column.key);
     if (value === undefined || value === null || value === '') {
-      return '—';
+      return '-';
     }
 
     if (column.type === 'currency') {
@@ -374,19 +534,226 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return value as string | number;
   }
 
-  onInputChange(rowIndex: number, row: any, column: SmartTableColumn, event: Event): void {
+  onInputChange(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn, event: Event): void {
     const input = event.target as HTMLInputElement;
     const nextValue = this.isNumberLikeColumn(column)
       ? this.normalizeNumericColumnValue(this.parseNumber(input.value), column)
       : input.value;
     row[column.key] = nextValue;
-    this.registerEdit(rowIndex, row, column);
   }
 
-  onSliderChange(rowIndex: number, row: any, column: SmartTableColumn, event: Event): void {
+  onInputCommit(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn): void {
+    this.registerEdit(scope, rowIndex, row, column);
+  }
+
+  onSliderChange(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn, event: Event): void {
     const input = event.target as HTMLInputElement;
     row[column.key] = this.normalizeNumericColumnValue(this.parseNumber(input.value), column);
-    this.registerEdit(rowIndex, row, column);
+  }
+
+  onSliderCommit(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn): void {
+    this.registerEdit(scope, rowIndex, row, column);
+  }
+
+  onDropdownFocus(rowIndex: number, row: any, column: SmartTableColumn): void {
+    this.ensureDropdownOptions(rowIndex, row, column);
+  }
+
+  onDropdownChange(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    row[column.key] = this.resolveDropdownValue(select.value, rowIndex, row, column);
+    this.registerEdit(scope, rowIndex, row, column);
+  }
+
+  getDropdownOptions(rowIndex: number, row: any, column: SmartTableColumn): SmartTableOption[] {
+    const staticOptions = this.extractStaticOptions(column);
+    if (staticOptions.length > 0) {
+      return staticOptions;
+    }
+
+    const cacheKey = this.buildDropdownCacheKey(rowIndex, row, column);
+    return this.dropdownOptionsCache.get(cacheKey) || [];
+  }
+
+  isDropdownLoading(rowIndex: number, row: any, column: SmartTableColumn): boolean {
+    const cacheKey = this.buildDropdownCacheKey(rowIndex, row, column);
+    return this.dropdownLoadingKeys.has(cacheKey);
+  }
+
+  getDropdownValue(row: any, column: SmartTableColumn): string {
+    const value = this.getValueByPath(row, column.key);
+    return value === undefined || value === null ? '' : String(value);
+  }
+
+  getActionLabel(row: any, column: SmartTableColumn): string {
+    const configured = this.resolveDynamicValue(column.actionLabel, { row, column });
+    if (configured !== undefined && configured !== null && configured !== '') {
+      return String(configured);
+    }
+
+    if (this.isActionColumn(column)) {
+      return 'Open';
+    }
+
+    return this.getDisplayValue(row, column);
+  }
+
+  hasRowPopup(scope: SmartTableScope, row: any, rowIndex: number): boolean {
+    return !!this.resolveRowPopupConfig(scope, row, rowIndex);
+  }
+
+  onRowClick(scope: SmartTableScope, row: any, rowIndex: number, event: Event): void {
+    const popupConfig = this.resolveRowPopupConfig(scope, row, rowIndex);
+    if (!popupConfig || this.isInteractiveTarget(event.target)) {
+      return;
+    }
+
+    this.openPopupFromConfig(row, undefined, popupConfig, event);
+  }
+
+  openPopup(row: any, column: SmartTableColumn, event?: Event): void {
+    const popupConfig = column.popup;
+    if (!popupConfig) {
+      return;
+    }
+
+    this.openPopupFromConfig(row, column, popupConfig, event);
+  }
+
+  private openPopupFromConfig(
+    row: any,
+    column: SmartTableColumn | undefined,
+    popupConfig: SmartTablePopupConfig,
+    event?: Event,
+  ): void {
+    event?.stopPropagation();
+
+    const popupColumns = this.normalizeColumns({
+      columns: popupConfig.columns || [],
+      columnBindings: popupConfig.columnBindings || {},
+    });
+
+    this.popupOpen = true;
+    this.popupTable = {
+      scope: 'popup',
+      title: String(this.resolveDynamicValue(popupConfig.title || this.getHeaderLabel(column || { key: 'details' } as SmartTableColumn), { row, column }) || ''),
+      columns: popupColumns,
+      rows: [],
+      loading: true,
+      errorMessage: '',
+      tableHeight: this.normalizeCssSize(popupConfig.tableHeight || '22rem'),
+      emptyStateMessage: popupConfig.emptyStateMessage || 'No popup rows available.',
+      headerValues: popupConfig.headerValues,
+    };
+    this.cdr.markForCheck();
+
+    const inlineRows = this.extractRowsFromSource(popupConfig.rows, popupConfig);
+    if (inlineRows.length > 0) {
+      this.popupTable = {
+        ...this.popupTable,
+        rows: inlineRows,
+        loading: false,
+      };
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const rawApiUrl = popupConfig.apiUrl || '';
+    if (!rawApiUrl) {
+      this.popupTable = {
+        ...this.popupTable,
+        loading: false,
+        errorMessage: popupColumns.length === 0 ? 'No popup columns were configured.' : '',
+      };
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const apiUrl = String(this.resolveDynamicValue(rawApiUrl, { row, column }) || '');
+    const method = this.resolveMethod(apiUrl, popupConfig.method);
+    const responsePath = String(this.resolveDynamicValue(popupConfig.responsePath, { row, column }) || '');
+    const queryParams = this.resolveDynamicValue(popupConfig.queryParams, { row, column });
+    const requestPayload = this.resolvePopupRequestPayload(apiUrl, popupConfig, row, column);
+    const filters = this.buildRequestFilters(requestPayload, queryParams);
+
+    this.configService
+      .getConfig(apiUrl, popupConfig, filters, method)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (response) => {
+          const source = responsePath ? this.getValueByPath(response, responsePath) : response;
+          this.popupTable = {
+            ...this.popupTable,
+            rows: this.extractRowsFromSource(source, popupConfig),
+            loading: false,
+            errorMessage:
+              popupColumns.length === 0
+                ? 'No popup columns were configured.'
+                : '',
+          };
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.popupTable = {
+            ...this.popupTable,
+            loading: false,
+            errorMessage: 'Unable to load popup table rows.',
+          };
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  closePopup(): void {
+    this.popupOpen = false;
+    this.popupTable = this.createEmptyTableState('popup');
+    this.cdr.markForCheck();
+  }
+
+  submitTable(): void {
+    const submitAction = this.widgetConfig?.submitAction;
+    if (!submitAction?.apiUrl || this.submitInFlight) {
+      return;
+    }
+
+    const apiUrl = String(this.resolveDynamicValue(submitAction.apiUrl, {}) || '');
+    const method = this.resolveMethod(apiUrl, submitAction.method);
+    const requestPayload = this.resolveDynamicValue(submitAction.requestPayload, {});
+    const queryParams = this.resolveDynamicValue(submitAction.queryParams, {});
+    const filters = this.buildRequestFilters(
+      requestPayload ?? {
+        editedCellCount: this.editedCellCount,
+        rows: this.cloneObject(this.rows),
+      },
+      queryParams,
+    );
+
+    this.submitInFlight = true;
+    this.submitMessage = '';
+    this.submitErrorMessage = '';
+    this.cdr.markForCheck();
+
+    this.configService
+      .getConfig(apiUrl, submitAction, filters, method)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (response) => {
+          const responseMessagePath = String(
+            this.resolveDynamicValue(submitAction.responseMessagePath, {}) || '',
+          );
+          const messageFromResponse = responseMessagePath ? this.getValueByPath(response, responseMessagePath) : '';
+          this.submitInFlight = false;
+          this.submitMessage = String(messageFromResponse || submitAction.successMessage || 'Submitted successfully.');
+          this.submitErrorMessage = '';
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.submitInFlight = false;
+          this.submitMessage = '';
+          this.submitErrorMessage = submitAction.errorMessage || 'Submit failed.';
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   getSliderMin(row: any, column: SmartTableColumn): number {
@@ -415,7 +782,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(value)) {
       return '0%';
     }
-    return `${Math.round(value)}%`;
+    return `${this.formatNumericValue(value, { ...column, type: 'number' })}`;
   }
 
   getProgressColor(row: any, column: SmartTableColumn): string {
@@ -440,20 +807,20 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       return of<RecalculationRules | null>(null);
     }
 
+    const method = this.resolveMethod(apiUrl, recalculation.method);
+
     this.apiSyncing = true;
     this.syncMessage = 'Syncing derived columns...';
     this.updateSyncStateColumns('Syncing...', this.getConfiguredSyncStateColor('pending'));
     this.cdr.markForCheck();
 
     const requestPayload = {
-      requestParams: {
-        editedCellCount: this.editedCellCount,
-        rows: this.cloneObject(this.rows),
-      },
+      editedCellCount: this.editedCellCount,
+      rows: this.cloneObject(this.rows),
     };
 
     return this.configService
-      .getConfig(apiUrl, this.widgetConfig, requestPayload, this.resolveMethod(apiUrl))
+      .getConfig(apiUrl, recalculation, { requestParams: requestPayload }, method)
       .pipe(
         catchError(() => {
           this.apiSyncing = false;
@@ -478,12 +845,13 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
 
     const rules = this.extractRecalculationRules(response, recalculation.responsePath);
     const weights = rules.weights || {};
-    const formula = recalculation.formula || {};
-    const scoreKey = recalculation.scoreKey || 'healthScore';
-    const scoreColorKey = recalculation.scoreColorKey || 'healthColor';
-    const projectionKey = recalculation.projectionKey || 'projectedRevenue';
-    const statusKey = recalculation.statusKey || 'autoStatus';
-    const statusColorKey = recalculation.statusColorKey || 'autoStatusColor';
+    const formula = this.resolveFormulaKeys(recalculation);
+    const outputs = this.resolveOutputKeys(recalculation);
+    const scoreKey = outputs.score || 'healthScore';
+    const scoreColorKey = outputs.scoreColor || 'healthColor';
+    const projectionKey = outputs.projection || 'projectedRevenue';
+    const statusKey = outputs.status || 'autoStatus';
+    const statusColorKey = outputs.statusColor || 'autoStatusColor';
     const syncMessage = rules.syncMessage || `Synced after ${this.editedCellCount} edits`;
 
     this.rows = this.rows.map((row) => {
@@ -526,8 +894,9 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   }
 
   private updateSyncStateColumns(message: string, color: string): void {
-    const syncKey = this.widgetConfig?.recalculation?.syncKey || 'syncState';
-    const syncColorKey = this.widgetConfig?.recalculation?.syncColorKey || 'syncColor';
+    const outputs = this.resolveOutputKeys(this.widgetConfig?.recalculation);
+    const syncKey = outputs.syncState || 'syncState';
+    const syncColorKey = outputs.syncColor || 'syncColor';
     this.rows = this.rows.map((row) => ({
       ...row,
       [syncKey]: message,
@@ -554,7 +923,11 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return String(this.widgetConfig?.recalculation?.syncStateColors?.[state] || '');
   }
 
-  private registerEdit(rowIndex: number, row: any, column: SmartTableColumn): void {
+  private registerEdit(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn): void {
+    if (scope !== 'main') {
+      return;
+    }
+
     if (!this.shouldTrackColumnForRecalculation(column)) {
       return;
     }
@@ -570,7 +943,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   private shouldTrackColumnForRecalculation(column: SmartTableColumn): boolean {
     const trackedColumns = this.getTriggerColumnKeys();
     if (trackedColumns.length === 0) {
-      return this.isEditableColumn(column);
+      return this.isEditableColumn(column) || this.isDropdownColumn(column);
     }
 
     const candidates = [column.bindingKey, column.key]
@@ -581,33 +954,34 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   }
 
   private getTriggerColumnKeys(): string[] {
-    const triggerConfig = this.widgetConfig?.recalculation?.triggerAfterChanges;
-    if (!triggerConfig) {
-      return [];
+    const recalculation = this.widgetConfig?.recalculation;
+    const triggerConfig = recalculation?.triggerAfterChanges;
+    if (triggerConfig) {
+      if (typeof triggerConfig === 'string') {
+        return [triggerConfig.trim()].filter((value) => !!value);
+      }
+
+      if (Array.isArray(triggerConfig)) {
+        return triggerConfig.map((value) => String(value || '').trim()).filter((value) => !!value);
+      }
+
+      if (typeof triggerConfig === 'object') {
+        const raw =
+          triggerConfig.columnKeys ||
+          triggerConfig.keys ||
+          triggerConfig.columns ||
+          triggerConfig.bindingKeys ||
+          [];
+
+        return Array.isArray(raw)
+          ? raw.map((value) => String(value || '').trim()).filter((value) => !!value)
+          : [];
+      }
     }
 
-    if (typeof triggerConfig === 'string') {
-      return [triggerConfig.trim()].filter((value) => !!value);
-    }
-
-    if (Array.isArray(triggerConfig)) {
-      return triggerConfig.map((value) => String(value || '').trim()).filter((value) => !!value);
-    }
-
-    if (typeof triggerConfig === 'object') {
-      const raw =
-        triggerConfig.columnKeys ||
-        triggerConfig.keys ||
-        triggerConfig.columns ||
-        triggerConfig.bindingKeys ||
-        [];
-
-      return Array.isArray(raw)
-        ? raw.map((value) => String(value || '').trim()).filter((value) => !!value)
-        : [];
-    }
-
-    return [];
+    return Array.isArray(recalculation?.watchColumns)
+      ? recalculation!.watchColumns!.map((value) => String(value || '').trim()).filter((value) => !!value)
+      : [];
   }
 
   private getPendingSyncMessage(): string {
@@ -619,8 +993,8 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return `${remaining} more editable ${remaining === 1 ? 'change' : 'changes'} needed before recalculation.`;
   }
 
-  private normalizeColumns(config: SmartTableConfig): SmartTableColumn[] {
-    const inputColumns = Array.isArray(this.inputData?.columns) ? this.inputData!.columns! : [];
+  private normalizeColumns(config: Pick<SmartTableConfig | SmartTablePopupConfig, 'columns' | 'columnBindings'>): SmartTableColumn[] {
+    const inputColumns = Array.isArray(this.inputData?.columns) && config === this.widgetConfig ? this.inputData!.columns! : [];
     const configColumns = Array.isArray(config.columns) ? config.columns : [];
     const sourceColumns = inputColumns.length > 0 ? inputColumns : configColumns;
     if (sourceColumns.length === 0) {
@@ -655,7 +1029,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return merged;
   }
 
-  private extractRowsFromSource(source: any, config: SmartTableConfig): any[] {
+  private extractRowsFromSource(source: any, config: Pick<SmartTableConfig | SmartTablePopupConfig, 'rowsPath' | 'dataKey'>): any[] {
     if (Array.isArray(source)) {
       return this.cloneObject(source);
     }
@@ -685,7 +1059,9 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       columnBindings: this.mergePlainObjects(remote.columnBindings, inputConfig.columnBindings),
       rows: Array.isArray(inputConfig.rows) && inputConfig.rows.length > 0 ? inputConfig.rows : remote.rows,
       headerValues: this.mergePlainObjects(remote.headerValues, inputConfig.headerValues),
+      rowPopup: this.mergePlainObjects(remote.rowPopup, inputConfig.rowPopup),
       recalculation: this.mergePlainObjects(remote.recalculation, inputConfig.recalculation),
+      submitAction: this.mergePlainObjects(remote.submitAction, inputConfig.submitAction),
       themeOverrides: this.mergePlainObjects(remote.themeOverrides, inputConfig.themeOverrides),
     };
   }
@@ -724,7 +1100,10 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     this.themeService.applyThemeTokensTo(resolvedTheme, this.hostElement.nativeElement);
   }
 
-  private resolveMethod(url: string): string {
+  private resolveMethod(url: string, explicitMethod?: string): string {
+    if (explicitMethod) {
+      return explicitMethod;
+    }
     return String(url).endsWith('.json') ? 'get' : 'post';
   }
 
@@ -832,6 +1211,10 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   }
 
   private getValueByPath(source: any, path: string): any {
+    if (!path) {
+      return source;
+    }
+
     return String(path)
       .split('.')
       .reduce((value: any, part: string) => (value == null ? undefined : value[part]), source);
@@ -859,5 +1242,394 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     }
 
     return value;
+  }
+
+  private ensureDropdownOptions(rowIndex: number, row: any, column: SmartTableColumn): void {
+    const staticOptions = this.extractStaticOptions(column);
+    if (staticOptions.length > 0 || !column.dropdownApiUrl) {
+      return;
+    }
+
+    const cacheKey = this.buildDropdownCacheKey(rowIndex, row, column);
+    if (this.dropdownOptionsCache.has(cacheKey) || this.dropdownLoadingKeys.has(cacheKey)) {
+      return;
+    }
+
+    const apiUrl = String(this.resolveDynamicValue(column.dropdownApiUrl, { row, column }) || '');
+    if (!apiUrl) {
+      return;
+    }
+
+    const method = this.resolveMethod(apiUrl, column.dropdownMethod);
+    const requestPayload = this.resolveDynamicValue(column.dropdownRequestPayload, { row, column });
+    const queryParams = this.resolveDynamicValue(column.dropdownQueryParams, { row, column });
+    const filters = this.buildRequestFilters(requestPayload, queryParams);
+    const responsePath = String(this.resolveDynamicValue(column.dropdownResponsePath, { row, column }) || '');
+
+    this.dropdownLoadingKeys.add(cacheKey);
+
+    this.configService
+      .getConfig(apiUrl, column, filters, method)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (response) => {
+          const source = responsePath ? this.getValueByPath(response, responsePath) : response;
+          this.dropdownOptionsCache.set(cacheKey, this.normalizeDropdownOptions(source, column));
+          this.dropdownLoadingKeys.delete(cacheKey);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.dropdownLoadingKeys.delete(cacheKey);
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  private extractStaticOptions(column: SmartTableColumn): SmartTableOption[] {
+    return this.normalizeDropdownOptions(column.options || [], column);
+  }
+
+  private normalizeDropdownOptions(source: any, column: SmartTableColumn): SmartTableOption[] {
+    const candidate = Array.isArray(source)
+      ? source
+      : source?.options || source?.dropdownOptions || source?.items || source?.data || [];
+
+    if (!Array.isArray(candidate)) {
+      return [];
+    }
+
+    const labelKey = column.dropdownLabelKey || 'label';
+    const valueKey = column.dropdownValueKey || 'value';
+    const disabledKey = column.dropdownDisabledKey || 'disabled';
+
+    return candidate.map((item) => {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const label = item[labelKey] ?? item[valueKey] ?? item['name'] ?? item['title'] ?? '';
+        const value = item[valueKey] ?? item[labelKey] ?? label;
+        return {
+          label: String(label),
+          value,
+          disabled: Boolean(item[disabledKey]),
+        };
+      }
+
+      return {
+        label: String(item),
+        value: item,
+        disabled: false,
+      };
+    });
+  }
+
+  private buildDropdownCacheKey(rowIndex: number, row: any, column: SmartTableColumn): string {
+    const rowKey = column.dropdownRequestPayload || column.dropdownQueryParams ? this.getRowId(row, rowIndex) : 'shared';
+    return `${column.bindingKey || column.key}::${rowKey}`;
+  }
+
+  private resolveDropdownValue(rawValue: string, rowIndex: number, row: any, column: SmartTableColumn): any {
+    const options = this.getDropdownOptions(rowIndex, row, column);
+    const matched = options.find((option) => String(option.value) === rawValue);
+    return matched ? matched.value : rawValue;
+  }
+
+  private buildRequestFilters(requestPayload: any, queryParams: any): any {
+    const filters: any = {};
+
+    if (requestPayload !== undefined && requestPayload !== null && requestPayload !== '') {
+      filters.requestParams = requestPayload;
+    }
+
+    if (queryParams && typeof queryParams === 'object' && !Array.isArray(queryParams)) {
+      filters.queryParams = queryParams;
+    }
+
+    return Object.keys(filters).length > 0 ? filters : undefined;
+  }
+
+  private resolvePopupRequestPayload(
+    apiUrl: string,
+    popupConfig: SmartTablePopupConfig,
+    row: any,
+    column?: SmartTableColumn,
+  ): any {
+    const configuredPayload = this.resolveDynamicValue(popupConfig.requestPayload, { row, column });
+    const defaultPayload = this.getDefaultPopupRequestPayload(apiUrl, row, column);
+    const mode = String(popupConfig.requestPayloadMode || '').trim().toLowerCase();
+
+    if (mode === 'none') {
+      return undefined;
+    }
+
+    if (mode === 'custom') {
+      return configuredPayload;
+    }
+
+    if (mode === 'merge') {
+      return this.mergePayloadValues(defaultPayload, configuredPayload);
+    }
+
+    if (mode === 'auto') {
+      return defaultPayload;
+    }
+
+    return configuredPayload ?? defaultPayload;
+  }
+
+  private getDefaultPopupRequestPayload(apiUrl: string, row: any, column?: SmartTableColumn): any {
+    if (!apiUrl || this.isLocalAssetUrl(apiUrl)) {
+      return undefined;
+    }
+
+    const clickedRow = this.cloneObject(row);
+    const payload: Record<string, any> = {
+      ...clickedRow,
+      clickedRow,
+      clickedRowId: this.getRowId(row, 0),
+    };
+
+    if (column?.key) {
+      payload['clickedColumnKey'] = column.key;
+      payload['clickedColumnValue'] = this.getValueByPath(row, column.key);
+      payload[column.key] = this.getValueByPath(row, column.key);
+    }
+
+    return payload;
+  }
+
+  private mergePayloadValues(base: any, override: any): any {
+    if (base == null) {
+      return override;
+    }
+    if (override == null) {
+      return base;
+    }
+
+    if (
+      base &&
+      typeof base === 'object' &&
+      !Array.isArray(base) &&
+      override &&
+      typeof override === 'object' &&
+      !Array.isArray(override)
+    ) {
+      return {
+        ...base,
+        ...override,
+      };
+    }
+
+    return override;
+  }
+
+  private resolveFormulaKeys(recalculation?: SmartTableRecalculationConfig): SmartTableFormulaConfig {
+    const formula = recalculation?.formula || {};
+    const inputKeys = recalculation?.inputKeys || {};
+
+    return {
+      confidenceKey: formula.confidenceKey || inputKeys.confidence,
+      priceLiftKey: formula.priceLiftKey || inputKeys.priceLift,
+      riskKey: formula.riskKey || inputKeys.risk,
+      resourceLoadKey: formula.resourceLoadKey || inputKeys.resourceLoad,
+      baseValueKey: formula.baseValueKey || inputKeys.baseRevenue,
+    };
+  }
+
+  private resolveOutputKeys(recalculation?: SmartTableRecalculationConfig): {
+    score?: string;
+    scoreColor?: string;
+    projection?: string;
+    status?: string;
+    statusColor?: string;
+    syncState?: string;
+    syncColor?: string;
+  } {
+    const outputKeys = recalculation?.outputKeys || {};
+    return {
+      score: outputKeys.score || recalculation?.scoreKey,
+      scoreColor: outputKeys.scoreColor || recalculation?.scoreColorKey,
+      projection: outputKeys.projection || recalculation?.projectionKey,
+      status: outputKeys.status || recalculation?.statusKey,
+      statusColor: outputKeys.statusColor || recalculation?.statusColorKey,
+      syncState: outputKeys.syncState || recalculation?.syncKey,
+      syncColor: outputKeys.syncColor || recalculation?.syncColorKey,
+    };
+  }
+
+  private createEmptyTableState(scope: SmartTableScope): SmartTableViewState {
+    return {
+      scope,
+      title: '',
+      columns: [],
+      rows: [],
+      loading: false,
+      errorMessage: '',
+      tableHeight: scope === 'main' ? this.tableHeight : '22rem',
+      emptyStateMessage: scope === 'main' ? this.emptyStateMessage : 'No popup rows available.',
+      headerValues: undefined,
+    };
+  }
+
+  private resolveRowPopupConfig(scope: SmartTableScope, row: any, rowIndex: number): SmartTableRowPopupConfig | null {
+    if (scope !== 'main') {
+      return null;
+    }
+
+    const config = this.widgetConfig?.rowPopup;
+    if (!config || config.enabled === false) {
+      return null;
+    }
+
+    const rowIndexes = Array.isArray(config.rowIndexes) ? config.rowIndexes : [];
+    if (this.matchesRowIndexSelector(rowIndexes, rowIndex)) {
+      return config;
+    }
+
+    const rowIds = Array.isArray(config.rowIds) ? config.rowIds.map((value) => String(value)) : [];
+    if (rowIds.length > 0) {
+      const rowIdKey = config.rowIdKey || 'id';
+      const candidateId = this.getValueByPath(row, rowIdKey);
+      if (candidateId !== undefined && candidateId !== null && rowIds.includes(String(candidateId))) {
+        return config;
+      }
+    }
+
+    if (config.matchKey) {
+      const rowValue = this.getValueByPath(row, config.matchKey);
+      if (Array.isArray(config.matchValues) && config.matchValues.some((value) => String(value) === String(rowValue))) {
+        return config;
+      }
+      if (config.matchValue !== undefined && String(config.matchValue) === String(rowValue)) {
+        return config;
+      }
+    }
+
+    return rowIndexes.length === 0 && rowIds.length === 0 && !config.matchKey ? config : null;
+  }
+
+  private matchesRowIndexSelector(indexes: Array<number | 'n' | 'N'>, rowIndex: number): boolean {
+    if (indexes.length === 0) {
+      return false;
+    }
+
+    const normalized = indexes
+      .map((value) => this.normalizeRowIndexValue(value))
+      .filter((value): value is number => Number.isFinite(value));
+
+    if (normalized.includes(rowIndex)) {
+      return true;
+    }
+
+    if (normalized.length === 2) {
+      const [start, end] = normalized;
+      const rangeStart = Math.min(start, end);
+      const rangeEnd = Math.max(start, end);
+      return rowIndex >= rangeStart && rowIndex <= rangeEnd;
+    }
+
+    return false;
+  }
+
+  private normalizeRowIndexValue(value: number | 'n' | 'N'): number {
+    if (value === 'n' || value === 'N') {
+      return Math.max(0, this.rows.length - 1);
+    }
+
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) ? numericValue : NaN;
+  }
+
+  private isLocalAssetUrl(url: string): boolean {
+    return url.startsWith('assets') || url.startsWith('/assets');
+  }
+
+  private isInteractiveTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) {
+      return false;
+    }
+
+    return !!target.closest('button, input, select, textarea, a, label');
+  }
+
+  private resolveDynamicValue(value: any, context: SmartTableTemplateContext): any {
+    if (Array.isArray(value)) {
+      return value.map((item) => this.resolveDynamicValue(item, context));
+    }
+
+    if (value && typeof value === 'object') {
+      return Object.keys(value).reduce((acc: Record<string, any>, key: string) => {
+        acc[key] = this.resolveDynamicValue(value[key], context);
+        return acc;
+      }, {});
+    }
+
+    if (typeof value !== 'string') {
+      return value;
+    }
+
+    if (value.startsWith('$row.')) {
+      return this.getValueByPath(context.row, value.slice(5));
+    }
+    if (value === '$row') {
+      return context.row;
+    }
+    if (value.startsWith('$column.')) {
+      return this.getValueByPath(context.column, value.slice(8));
+    }
+    if (value === '$column') {
+      return context.column;
+    }
+    if (value === '$rows') {
+      return this.cloneObject(this.rows);
+    }
+    if (value === '$editedCellCount') {
+      return this.editedCellCount;
+    }
+
+    const exactMatch = value.match(/^\{\{\s*([^}]+)\s*\}\}$/);
+    if (exactMatch) {
+      return this.resolveDynamicToken(exactMatch[1], context);
+    }
+
+    return value.replace(/\{\{\s*([^}]+)\s*\}\}/g, (_match, token: string) => {
+      const resolved = this.resolveDynamicToken(token, context);
+      return resolved === undefined || resolved === null ? '' : String(resolved);
+    });
+  }
+
+  private resolveDynamicToken(token: string, context: SmartTableTemplateContext): any {
+    const normalized = token.trim();
+
+    if (normalized === 'row') {
+      return context.row;
+    }
+    if (normalized.startsWith('row.')) {
+      return this.getValueByPath(context.row, normalized.slice(4));
+    }
+    if (normalized === 'column') {
+      return context.column;
+    }
+    if (normalized.startsWith('column.')) {
+      return this.getValueByPath(context.column, normalized.slice(7));
+    }
+    if (normalized === 'rows') {
+      return this.cloneObject(this.rows);
+    }
+    if (normalized === 'editedCellCount') {
+      return this.editedCellCount;
+    }
+    if (normalized === 'widget') {
+      return this.widgetConfig;
+    }
+    if (normalized.startsWith('widget.')) {
+      return this.getValueByPath(this.widgetConfig, normalized.slice(7));
+    }
+    if (normalized === 'event') {
+      return context.event;
+    }
+    if (normalized.startsWith('event.')) {
+      return this.getValueByPath(context.event, normalized.slice(6));
+    }
+
+    return '';
   }
 }
