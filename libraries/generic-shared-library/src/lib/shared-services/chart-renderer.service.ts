@@ -58,6 +58,8 @@ import { LandingModuleCardComponent } from '../global-components/landing-module-
 import { TextWidgetComponent } from '../global-components/text-widget/text-widget.component';
 import { ChatComponent } from '../global-components/chat/chat.component';
 import { NamedBarChartWithDivisionComponent } from '@shared-lib/chart-components/named-bar-chart-with-division/named-bar-chart-with-division.component';
+import { AxisDriversComponent } from '@shared-lib/global-components/axis-drivers/axis-drivers.component';
+import { PricingLeverSliderComponent } from '@shared-lib/global-components/pricing-lever-slider/pricing-lever-slider.component';
 
 @Injectable({
     providedIn: 'root'
@@ -264,6 +266,12 @@ export class ChartRendererService {
                 break;
             case 'named-bar-chart-with-division':
                 component = NamedBarChartWithDivisionComponent;
+                break;    
+            case 'axis-drivers':
+                component = AxisDriversComponent;
+                break;
+            case 'pricing-lever-slider':
+                component = PricingLeverSliderComponent;
                 break;    
 
             default:
