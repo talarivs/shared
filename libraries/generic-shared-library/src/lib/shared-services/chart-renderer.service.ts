@@ -58,6 +58,7 @@ import { LandingModuleCardComponent } from '../global-components/landing-module-
 import { TextWidgetComponent } from '../global-components/text-widget/text-widget.component';
 import { ChatComponent } from '../global-components/chat/chat.component';
 import { NamedBarChartWithDivisionComponent } from '@shared-lib/chart-components/named-bar-chart-with-division/named-bar-chart-with-division.component';
+import { JsonDrivenSmartTableComponent } from '@shared-lib/chart-components/json-driven-smart-table/json-driven-smart-table.component';
 
 @Injectable({
     providedIn: 'root'
@@ -132,8 +133,12 @@ export class ChartRendererService {
              case 'multi-series-bar-line-combo-chart':
                 component = MultiSeriesBarLineComboChartComponent;
                 break;
-             case 'config-driven-super-table':
+            case 'config-driven-super-table':
                 component = ConfigDrivenSuperTableComponent;
+                break;
+            case 'json-driven-smart-table':
+            case 'scenario-planner-table':
+                component = JsonDrivenSmartTableComponent;
                 break;
              case 'range-bidirectional-slider':
                 component = RangeBidirectionalSliderComponent;

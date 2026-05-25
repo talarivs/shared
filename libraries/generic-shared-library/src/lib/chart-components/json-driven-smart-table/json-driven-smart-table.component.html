@@ -1,0 +1,86 @@
+<div class="smart-table">
+  
+
+  <div class="table-shell">
+    <div class="table-state" *ngIf="loading">Loading table...</div>
+    <div class="table-state error" *ngIf="!loading && errorMessage">{{ errorMessage }}</div>
+    <div class="table-state" *ngIf="!loading && !errorMessage && rows.length === 0">{{ emptyStateMessage }}</div>
+
+    <div class="table-scroll" *ngIf="!loading && !errorMessage && rows.length > 0" [style.max-height]="tableHeight">
+      <table class="smart-table-grid">
+        <thead>
+          <tr>
+            <th *ngFor="let column of columns; trackBy: trackByColumn" [style.width]="getColumnWidth(column)">
+              {{ getHeaderLabel(column) }}
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let row of rows; let rowIndex = index; trackBy: trackByRow">
+            <td *ngFor="let column of columns; trackBy: trackByColumn" [ngClass]="getCellClasses(column)">
+              <ng-container *ngIf="isSliderColumn(column); else standardCell">
+                <div class="slider-cell">
+                  <div class="slider-metadata">
+                    <span class="slider-current">{{ getDisplayValue(row, column) }}</span>
+                    <span class="slider-range">
+                      {{ getSliderMin(row, column) }} - {{ getSliderMax(row, column) }}
+                    </span>
+                  </div>
+                  <input
+                    class="slider-input"
+                    type="range"
+                    [min]="getSliderMin(row, column)"
+                    [max]="getSliderMax(row, column)"
+                    [step]="getSliderStep(row, column)"
+                    [value]="getInputValue(row, column)"
+                    (input)="onSliderChange(rowIndex, row, column, $event)"
+                  />
+                </div>
+              </ng-container>
+
+              <ng-template #standardCell>
+                <ng-container *ngIf="isProgressColumn(column); else nonProgressCell">
+                  <div class="progress-cell">
+                    <div class="progress-track">
+                      <span
+                        class="progress-fill"
+                        [style.width.%]="getProgressPercent(row, column)"
+                        [style.background]="getProgressColor(row, column)"
+                      ></span>
+                    </div>
+                    <span class="progress-label">{{ getProgressLabel(row, column) }}</span>
+                  </div>
+                </ng-container>
+
+                <ng-template #nonProgressCell>
+                  <ng-container *ngIf="isStatusColumn(column); else editableOrDisplayCell">
+                    <span class="status-pill" [style.background]="getStatusColor(row, column)">
+                      {{ getStatusLabel(row, column) }}
+                    </span>
+                  </ng-container>
+
+                  <ng-template #editableOrDisplayCell>
+                    <ng-container *ngIf="isEditableColumn(column); else displayCell">
+                      <input
+                        class="cell-input"
+                        [type]="isNumberLikeColumn(column) ? 'number' : 'text'"
+                        [placeholder]="column.placeholder || ''"
+                        [value]="getInputValue(row, column)"
+                        (input)="onInputChange(rowIndex, row, column, $event)"
+                      />
+                    </ng-container>
+
+                    <ng-template #displayCell>
+                      <span class="cell-value">{{ getDisplayValue(row, column) }}</span>
+                    </ng-template>
+                  </ng-template>
+                </ng-template>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
