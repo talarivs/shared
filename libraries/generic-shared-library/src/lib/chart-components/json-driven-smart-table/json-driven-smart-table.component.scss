@@ -4,7 +4,7 @@
 
 .smart-table {
   display: grid;
-  gap: 12px;
+  gap: 1px;
   color: var(--dvm-content-text, #0f172a);
 }
 
@@ -91,7 +91,7 @@
 }
 
 .smart-table-grid td {
-  padding: 12px 14px;
+  padding: 1px 14px;
 }
 
 .align-left {
@@ -222,8 +222,8 @@
 
 .table-footer {
   display: grid;
-  gap: 12px;
-  padding: 16px 18px 18px;
+  gap: 6px;
+  padding: 8px 18px 10px;
   border-top: 1px solid var(--dvm-table-border-color, #e2e8f0);
   background: color-mix(in srgb, var(--dvm-card-body-bg, #ffffff) 90%, #e2e8f0 10%);
 }
@@ -232,6 +232,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px 18px;
+}
+
+.table-feedback:empty {
+  display: none;
 }
 
 .table-actions {
@@ -252,9 +256,9 @@
 
 .submit-button,
 .popup-close {
-  min-width: 132px;
-  min-height: 44px;
-  padding: 10px 18px;
+  min-width: 13px;
+  min-height: 40px;
+  padding: 1px 18px;
   border: none;
   border-radius: 12px;
   background: var(--dvm-btn-primary-bg, #4b5563);
@@ -317,7 +321,7 @@
   }
 
   .table-footer {
-    padding: 14px;
+    padding: 8px 12px;
   }
 
   .popup-backdrop {

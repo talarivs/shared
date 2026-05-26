@@ -253,6 +253,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   rows: any[] = [];
   widgetConfig: SmartTableConfig | null = null;
   editedCellKeys = new Set<string>();
+  lastEditedRow: any = null;
 
   popupOpen = false;
   popupTable: SmartTableViewState = this.createEmptyTableState('popup');
@@ -373,6 +374,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     this.dropdownOptionsCache.clear();
     this.dropdownLoadingKeys.clear();
     this.editedCellKeys.clear();
+    this.lastEditedRow = null;
     this.cdr.markForCheck();
 
     const hasInlineConfig = Array.isArray(this.inputData.columns) || Array.isArray(this.inputData.rows);
@@ -935,6 +937,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     const trackedKey = column.bindingKey || column.key;
     const editKey = `${this.getRowId(row, rowIndex)}::${trackedKey}`;
     this.editedCellKeys.add(editKey);
+    this.lastEditedRow = this.cloneObject(row);
     this.syncMessage = this.getPendingSyncMessage();
     this.recalculationTrigger$.next();
     this.cdr.markForCheck();
@@ -1581,6 +1584,9 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     if (value === '$rows') {
       return this.cloneObject(this.rows);
     }
+    if (value === '$editedRow') {
+      return this.cloneObject(this.lastEditedRow);
+    }
     if (value === '$editedCellCount') {
       return this.editedCellCount;
     }
@@ -1613,6 +1619,12 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     }
     if (normalized === 'rows') {
       return this.cloneObject(this.rows);
+    }
+    if (normalized === 'editedRow') {
+      return this.cloneObject(this.lastEditedRow);
+    }
+    if (normalized.startsWith('editedRow.')) {
+      return this.getValueByPath(this.lastEditedRow, normalized.slice(10));
     }
     if (normalized === 'editedCellCount') {
       return this.editedCellCount;
