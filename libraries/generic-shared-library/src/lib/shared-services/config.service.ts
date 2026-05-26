@@ -32,6 +32,21 @@ export class ConfigService {
     return providedHeaders;
   }
 
+  private resolveRequestUrl(url: string): string {
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    const isAbsoluteUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(url);
+
+    if (isLocalAssets || isAbsoluteUrl) {
+      return url;
+    }
+
+    const baseUrl = environment.URL.endsWith('/')
+      ? environment.URL.slice(0, -1)
+      : environment.URL;
+    const path = url.startsWith('/') ? url : `/${url}`;
+    return `${baseUrl}${path}`;
+  }
+
   constructor(protected http: HttpClient) { }
 
   /** Exclude internal keys (UI state, widget records) from API request params */
@@ -275,15 +290,8 @@ export class ConfigService {
       // Table specific logic if needed in future
     }
 
-    // Prepend Base URL if relative (skip for local assets)
-    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
-      const baseUrl = environment.URL.endsWith('/')
-        ? environment.URL.slice(0, -1)
-        : environment.URL;
-      const path = url.startsWith('/') ? url : `/${url}`;
-      url = `${baseUrl}${path}`;
-    }
+    // Prepend Base URL only for relative API paths.
+    url = this.resolveRequestUrl(url);
 
     // Determine HTTP Method
     const requestMethod = method || data?.method || 'post';
@@ -437,15 +445,8 @@ export class ConfigService {
       }
     }
 
-    // Prepend Base URL if relative (skip for local assets)
-    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
-      const baseUrl = environment.URL.endsWith('/')
-        ? environment.URL.slice(0, -1)
-        : environment.URL;
-      const path = url.startsWith('/') ? url : `/${url}`;
-      url = `${baseUrl}${path}`;
-    }
+    // Prepend Base URL only for relative API paths.
+    url = this.resolveRequestUrl(url);
 
     // API Call
     const cacheKey = `${method}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
@@ -474,14 +475,7 @@ export class ConfigService {
     method: string = 'post',
     headers?: Record<string, string>,
   ): Observable<any> {
-    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
-      const baseUrl = environment.URL.endsWith('/')
-        ? environment.URL.slice(0, -1)
-        : environment.URL;
-      const path = url.startsWith('/') ? url : `/${url}`;
-      url = `${baseUrl}${path}`;
-    }
+    url = this.resolveRequestUrl(url);
     const normalizedMethod = (method || 'post').toLowerCase();
     const requestHeaders = this.resolveHeaders({ headers });
     const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}|${JSON.stringify(requestHeaders)}`;
