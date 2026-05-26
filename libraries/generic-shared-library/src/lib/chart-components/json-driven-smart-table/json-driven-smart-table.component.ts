@@ -98,6 +98,11 @@ interface SmartTableColumn {
   progressColorKey?: string;
   statusColor?: string;
   statusColorKey?: string;
+  compactFormat?: boolean;
+  compactFormatKey?: string;
+  compactUnit?: 'auto' | 'k' | 'm';
+  compactUnitKey?: string;
+  compactDecimals?: number;
   options?: any[];
   dropdownApiUrl?: string;
   dropdownMethod?: string;
@@ -518,11 +523,11 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     }
 
     if (column.type === 'currency') {
-      return this.formatCurrencyValue(value, column);
+      return this.formatCurrencyValue(value, column, row);
     }
 
     if (column.type === 'number' || this.isNumberLikeColumn(column)) {
-      return this.formatNumericValue(value, column);
+      return this.formatNumericValue(value, column, row);
     }
 
     return `${column.prefix || ''}${String(value)}${column.suffix || ''}`;
@@ -784,7 +789,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(value)) {
       return '0%';
     }
-    return `${this.formatNumericValue(value, { ...column, type: 'number' })}`;
+    return `${this.formatNumericValue(value, { ...column, type: 'number' }, undefined)}`;
   }
 
   getProgressColor(row: any, column: SmartTableColumn): string {
@@ -1159,16 +1164,125 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return explicitId !== undefined && explicitId !== null ? String(explicitId) : `row-${rowIndex}`;
   }
 
-  private formatCurrencyValue(value: any, column: SmartTableColumn): string {
+  private formatCurrencyValue(value: any, column: SmartTableColumn, row?: any): string {
+    const compact = this.formatCompactNumber(value, column, row);
+    if (compact) {
+      return `${column.prefix || '$'}${compact}${column.suffix || ''}`;
+    }
+
     const decimals = this.getColumnDecimals(column, 2);
     const numericValue = this.toFiniteNumber(value);
     return `${column.prefix || '$'}${numericValue.toFixed(decimals)}${column.suffix || ''}`;
   }
 
-  private formatNumericValue(value: any, column: SmartTableColumn): string {
+  private formatNumericValue(value: any, column: SmartTableColumn, row?: any): string {
+    const compact = this.formatCompactNumber(value, column, row);
+    if (compact) {
+      return `${column.prefix || ''}${compact}${column.suffix || ''}`;
+    }
+
     const numericValue = this.toFiniteNumber(value);
     const decimals = this.getColumnDecimals(column, 0);
     return `${column.prefix || ''}${numericValue.toFixed(decimals)}${column.suffix || ''}`;
+  }
+
+  private formatCompactNumber(value: any, column: SmartTableColumn, row?: any): string | null {
+    const numericValue = this.toFiniteNumber(value);
+    const unit = this.resolveCompactUnit(column, numericValue, row);
+    if (!unit) {
+      return null;
+    }
+
+    const divisor = unit === 'm' ? 1_000_000 : 1_000;
+    const scaled = numericValue / divisor;
+    const configuredDecimals = Number(column.compactDecimals);
+    const decimals = Number.isFinite(configuredDecimals) && configuredDecimals >= 0
+      ? Math.floor(configuredDecimals)
+      : 1;
+
+    return `${this.trimTrailingZeros(scaled.toFixed(decimals))}${unit.toUpperCase()}`;
+  }
+
+  private resolveCompactUnit(column: SmartTableColumn, numericValue: number, row?: any): 'k' | 'm' | null {
+    if (!this.shouldUseCompactFormat(column, row)) {
+      return null;
+    }
+
+    const fromRow = column.compactUnitKey
+      ? this.normalizeCompactUnit(this.getValueByPath(row, column.compactUnitKey))
+      : null;
+    const configuredUnit = this.normalizeCompactUnit(column.compactUnit);
+    const unit = fromRow || configuredUnit || 'auto';
+
+    if (unit === 'k' || unit === 'm') {
+      return unit;
+    }
+
+    const absolute = Math.abs(numericValue);
+    if (absolute >= 1_000_000) {
+      return 'm';
+    }
+
+    if (absolute >= 1_000) {
+      return 'k';
+    }
+
+    return null;
+  }
+
+  private shouldUseCompactFormat(column: SmartTableColumn, row?: any): boolean {
+    const fromRow = column.compactFormatKey
+      ? this.toBooleanFlag(this.getValueByPath(row, column.compactFormatKey))
+      : null;
+    if (fromRow !== null) {
+      return fromRow;
+    }
+
+    if (typeof column.compactFormat === 'boolean') {
+      return column.compactFormat;
+    }
+
+    return !!column.compactUnit || !!column.compactUnitKey;
+  }
+
+  private normalizeCompactUnit(value: unknown): 'auto' | 'k' | 'm' | null {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'k' || normalized === 'm' || normalized === 'auto') {
+      return normalized;
+    }
+
+    return null;
+  }
+
+  private toBooleanFlag(value: unknown): boolean | null {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+
+    if (typeof value === 'number') {
+      if (value === 1) return true;
+      if (value === 0) return false;
+      return null;
+    }
+
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (['true', '1', 'yes', 'y', 'on'].includes(normalized)) {
+        return true;
+      }
+
+      if (['false', '0', 'no', 'n', 'off'].includes(normalized)) {
+        return false;
+      }
+    }
+
+    return null;
+  }
+
+  private trimTrailingZeros(value: string): string {
+    return value
+      .replace(/(\.\d*?[1-9])0+$/, '$1')
+      .replace(/\.0+$/, '');
   }
 
   private normalizeNumericColumnValue(value: number, column: SmartTableColumn): number {
