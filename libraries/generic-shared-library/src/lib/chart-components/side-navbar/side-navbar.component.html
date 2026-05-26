@@ -40,7 +40,8 @@
         </ng-container>
 
       <span *ngIf="dashboardTitlePosition === 'top' && dashboardTitle"
-            class="dashboard-title-inline">
+            class="dashboard-title-inline"
+            [style.font-size]="dashboardTitleFontSize || null">
         {{ dashboardTitle }}
       </span>
       </div>
