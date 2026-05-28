@@ -141,7 +141,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
     this.onChangeFn(this.selected);
     this.onTouchedFn();
 
-    const valueToEmit = this.data?.isMultiSelect ? this.selected : [this.selected];
+    const valueToEmit = this.data?.isMultiSelect ? this.selected : this.selected;
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data.key;
@@ -170,7 +170,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
     this.onChangeFn(this.selected);
     this.onTouchedFn();
 
-    const valueToEmit = this.data?.isMultiSelect ? this.selected : [this.selected];
+    const valueToEmit = this.data?.isMultiSelect ? this.selected : this.selected;
 
     if (this.data?.key) {
       this.globalFilterService.activeFilter = this.data?.key;
@@ -200,7 +200,7 @@ export class GlobalDropdownComponent implements ControlValueAccessor, OnChanges 
         this.onChangeFn(this.selected);
         this.onTouchedFn();
 
-        const valueToEmit = [this.selected];
+        const valueToEmit = this.selected;
 
         if (this.data?.key) {
           this.globalFilterService.activeFilter = this.data?.key;

@@ -26,14 +26,47 @@ import { paginate } from './../../utils/data-transform.utils';
 import {
   isFrozenColumn as _isFrozenColumn,
   isLastFrozenColumn as _isLastFrozenColumn,
+  isFirstFrozenColumn as _isFirstFrozenColumn,
   getFrozenColumnLeft as _getFrozenColumnLeft,
   isFrozenGroup as _isFrozenGroup,
+  isFirstFrozenGroup as _isFirstFrozenGroup,
   getFrozenGroupLeft as _getFrozenGroupLeft,
   isFrozenBodyRow as _isFrozenBodyRow,
   getFrozenBodyRowTop as _getFrozenBodyRowTop,
   getFrozenBodyRowBottom as _getFrozenBodyRowBottom,
 } from './../../utils/table-freeze.utils';
 import { formatDisplayText } from './../../utils/text-case.utils';
+
+type TableHeaderGroupInput = {
+  key?: string;
+  label?: string;
+  columns?: Array<string | { key?: string; label?: string }>;
+  children?: TableHeaderGroupInput[];
+  className?: string;
+};
+
+type TableHeaderGroupNode = {
+  id: string;
+  key?: string;
+  label: string;
+  className?: string;
+  columns: string[];
+  children: TableHeaderGroupNode[];
+};
+
+type TableHeaderCell = {
+  id: string;
+  groupId: string;
+  label: string;
+  className?: string;
+  colspan: number;
+  rowspan: number;
+  depth: number;
+  columns: string[];
+  frozen: boolean;
+  leftOffset: number | null;
+  hasChildren: boolean;
+};
 
 @Component({
   selector: 'generic-table',
@@ -103,7 +136,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
   selectedCells: { row: any; column: string }[] = [];
 
   // Grouped header properties
-  headerGroups: { key: string; label: string; colspan: number; columns: string[] }[] = [];
+  headerGroups: TableHeaderGroupNode[] = [];
+  headerGroupRows: TableHeaderCell[][] = [];
+  protected headerGroupNodeMap = new Map<string, TableHeaderGroupNode>();
   groupHeaderDisplayedColumns: string[] = [];
   hasGroupedHeaders = false;
 
@@ -156,6 +191,10 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     return /^\d{4}$/.test(label) && cols.length === 1;
   }
 
+  public isFirstFrozenColumn(column: string): boolean {
+    return _isFirstFrozenColumn(this.data, this.displayedColumns, column);
+  }
+
   public getGroupWidthPx(group: { columns?: string[] } | null | undefined): number {
     const cols = group?.columns || [];
     if (!cols.length) return this.DEFAULT_COL_WIDTH;
@@ -191,11 +230,21 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  protected resolveFilterListeners(source: { filterListener?: string | string[]; filterListner?: string | string[] } | null | undefined): string[] {
+    const listener = source?.filterListener ?? source?.filterListner;
+
+    if (!listener) {
+      return [];
+    }
+
+    const listeners = Array.isArray(listener) ? listener : String(listener).split(',');
+    return listeners.map((s: string) => s.trim()).filter(Boolean);
+  }
+
   // Renamed from subscribeToCrossFilterEvents logic
   protected handleLegendSync(filters: any): void {
     // Build event object for handleExternalLegendFilter
-    const filterListener = filters.filterListener || '';
-    const listeners = filterListener.split(',').map((s: string) => s.trim());
+    const listeners = this.resolveFilterListeners(filters);
 
     // Get legend names from indices if not provided directly
     let selectedLegends = filters.selectedLegends || [];
@@ -239,14 +288,15 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.setPagedData();
     }
 
-    this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    this.displayedColumns = this.getDisplayedColumnsFromResponse(this.data, tableData);
     // Per UI Standards (Point 4): headers in Capital Case unless overridden via data.textCase
     const headerCase = (this.data?.textCase || 'capital') as any;
+    const labelMap = this.getLabelMapFromResponse(this.data);
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [
-        col.key,
-        formatDisplayText(col.label || col.key, headerCase),
-      ]) || [],
+      this.displayedColumns.map((key) => [
+        key,
+        labelMap.get(key) || formatDisplayText(key, headerCase),
+      ]),
     );
 
     this.initColumnWidths();
@@ -263,27 +313,136 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }, 200);
   }
 
-  // Initialize grouped headers from config
+  protected getConfiguredHeaderGroupInputs(): TableHeaderGroupInput[] {
+    const groups = this.data?.columnGroups || this.data?.headerGroups || [];
+    return Array.isArray(groups) ? groups : [];
+  }
+
+  protected normalizeHeaderGroupNode(
+    group: TableHeaderGroupInput,
+    path: string,
+  ): TableHeaderGroupNode | null {
+    if (!group || typeof group !== 'object') return null;
+
+    const directColumns = Array.isArray(group.columns)
+      ? group.columns
+          .map((col: any) => {
+            if (typeof col === 'string') return col.trim();
+            if (col && typeof col === 'object') return String(col.key || '').trim();
+            return '';
+          })
+          .filter(Boolean)
+      : [];
+
+    const children = Array.isArray(group.children)
+      ? group.children
+          .map((child: TableHeaderGroupInput, index: number) =>
+            this.normalizeHeaderGroupNode(child, `${path}-child-${index}`),
+          )
+          .filter((child): child is TableHeaderGroupNode => !!child)
+      : [];
+
+    const childColumns = children.flatMap((child) => child.columns);
+    const columns = Array.from(new Set([...directColumns, ...childColumns]));
+    if (columns.length === 0) return null;
+
+    const label = String(group.label || group.key || '').trim();
+
+    return {
+      id: path,
+      key: group.key,
+      label: label || formatDisplayText(group.key || path, this.data?.textCase || 'capital'),
+      className: group.className || '',
+      columns,
+      children,
+    };
+  }
+
+  protected normalizeHeaderGroupTree(groups: TableHeaderGroupInput[]): TableHeaderGroupNode[] {
+    return groups
+      .map((group: TableHeaderGroupInput, index: number) =>
+        this.normalizeHeaderGroupNode(group, `group-${index}`),
+      )
+      .filter((group): group is TableHeaderGroupNode => !!group);
+  }
+
+  protected collectHeaderGroupNodes(groups: TableHeaderGroupNode[]): TableHeaderGroupNode[] {
+    const nodes: TableHeaderGroupNode[] = [];
+    const visit = (node: TableHeaderGroupNode): void => {
+      nodes.push(node);
+      node.children.forEach((child: TableHeaderGroupNode) => visit(child));
+    };
+    groups.forEach(visit);
+    return nodes;
+  }
+
+  protected getHeaderGroupDepth(node: TableHeaderGroupNode): number {
+    if (!node.children?.length) return 1;
+    return 1 + Math.max(...node.children.map((child) => this.getHeaderGroupDepth(child)));
+  }
+
+  protected buildHeaderGroupRows(groups: TableHeaderGroupNode[]): TableHeaderCell[][] {
+    if (!Array.isArray(groups) || groups.length === 0) return [];
+
+    const maxDepth = Math.max(...groups.map((group) => this.getHeaderGroupDepth(group)));
+    const rows: TableHeaderCell[][] = Array.from({ length: maxDepth }, () => []);
+
+    const visit = (node: TableHeaderGroupNode, depth: number): void => {
+      const columns = node.columns || [];
+      const frozen = _isFrozenGroup(this.data, this.displayedColumns, { columns });
+      const leftOffset = frozen
+        ? _getFrozenGroupLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, {
+            columns,
+          })
+        : null;
+
+      rows[depth].push({
+        id: `${node.id}-${depth}`,
+        groupId: node.id,
+        label: node.label,
+        className: node.className || '',
+        colspan: Math.max(columns.length, 1),
+        rowspan: node.children?.length ? 1 : maxDepth - depth,
+        depth,
+        columns,
+        frozen,
+        leftOffset,
+        hasChildren: node.children.length > 0,
+      });
+
+      node.children.forEach((child) => visit(child, depth + 1));
+    };
+
+    groups.forEach((group) => visit(group, 0));
+    return rows;
+  }
+
+  // Initialize grouped headers from config / response tree
   protected initGroupedHeaders(): void {
-    if (this.data?.headerGroups && Array.isArray(this.data.headerGroups)) {
+    const configuredGroups = this.getConfiguredHeaderGroupInputs();
+    if (configuredGroups.length > 0) {
       this.hasGroupedHeaders = true;
-      this.headerGroups = this.data.headerGroups.map((group: any, index: number) => ({
-        key: `group-${index}`,
-        label: group.label,
-        colspan: group.columns?.length || 1,
-        columns: group.columns || [],
-      }));
-      this.groupHeaderDisplayedColumns = this.headerGroups.map((g) => g.key);
+      this.headerGroups = this.normalizeHeaderGroupTree(configuredGroups);
+      this.headerGroupNodeMap = new Map(
+        this.collectHeaderGroupNodes(this.headerGroups).map((node) => [node.id, node]),
+      );
+      this.headerGroupRows = this.buildHeaderGroupRows(this.headerGroups);
+      this.groupHeaderDisplayedColumns = this.headerGroups.flatMap((g) => g.columns);
       console.log(
         '[Base GenericTableComponent] initGroupedHeaders - widgetId:',
         this.widgetId,
         'headerGroups:',
         this.headerGroups,
+        'headerGroupRows:',
+        this.headerGroupRows,
         'hasGroupedHeaders:',
         this.hasGroupedHeaders,
       );
     } else {
       this.hasGroupedHeaders = false;
+      this.headerGroups = [];
+      this.headerGroupRows = [];
+      this.headerGroupNodeMap.clear();
       this.groupHeaderDisplayedColumns = [];
       console.log(
         '[Base GenericTableComponent] initGroupedHeaders - widgetId:',
@@ -291,6 +450,139 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         'NO headerGroups configured. hasGroupedHeaders set to false.',
       );
     }
+  }
+
+  protected applyResponseTableConfig(res: any): void {
+    if (!res || !this.data) return;
+
+    const responseConfigKeys = [
+      'freezeColumn',
+      'freezeColumns',
+      'freezeColumnCount',
+      'freezeColumnIndexes',
+      'freezeColumnWidth',
+      'freezeColumnBg',
+      'freezeColumnColor',
+      'freezeFirstColumnBg',
+      'freezeFirstColumnTextColor',
+      'freezeColumnTextColor',
+      'freezeRow',
+      'freezeBodyRows',
+      'freezeBodyRowIndexes',
+      'freezeRows',
+      'freezeBodyRowCount',
+      'freezeBodyRowHeight',
+      'freezeHeaderHeight',
+      'headerColumns',
+      'headerGroups',
+      'columnGroups',
+      'columnWidths',
+      'columnFilterKeyMap',
+      'textCase',
+      'showColumnDividers',
+      'dividerColumns',
+      'labelKey',
+      'legendKey',
+      'doublexAxisKey',
+    ] as const;
+
+    responseConfigKeys.forEach((key) => {
+      if (res[key] !== undefined && res[key] !== null) {
+        this.data[key] = res[key];
+      }
+    });
+  }
+
+  protected getDisplayedColumnsFromResponse(response: any, rows: any[]): string[] {
+    const groupColumns: string[] = [];
+    const groupColumnSet = new Set<string>();
+
+    const collectGroupColumns = (group: any): void => {
+      if (!group || typeof group !== 'object') return;
+
+      if (Array.isArray(group.columns)) {
+        for (const col of group.columns) {
+          const key = typeof col === 'string' ? col : col?.key;
+          if (key && !groupColumnSet.has(key)) {
+            groupColumnSet.add(key);
+            groupColumns.push(key);
+          }
+        }
+      }
+
+      if (Array.isArray(group.children)) {
+        group.children.forEach((child: any) => collectGroupColumns(child));
+      }
+    };
+
+    const configuredGroups = response?.columnGroups || response?.headerGroups;
+    if (Array.isArray(configuredGroups)) {
+      configuredGroups.forEach((group: any) => collectGroupColumns(group));
+    }
+
+    const rowKeys = new Set<string>();
+    if (Array.isArray(rows)) {
+      rows.forEach((row: any) => {
+        if (row && typeof row === 'object' && !Array.isArray(row)) {
+          Object.keys(row).forEach((key: string) => {
+            if (!groupColumnSet.has(key)) {
+              rowKeys.add(key);
+            }
+          });
+        }
+      });
+    }
+
+    if (groupColumns.length > 0) {
+      return [...groupColumns, ...Array.from(rowKeys)];
+    }
+
+    if (Array.isArray(response?.headerColumns)) {
+      return response.headerColumns
+        .map((col: any) => (typeof col === 'string' ? col : col?.key))
+        .filter(Boolean);
+    }
+
+    return Array.from(rowKeys);
+  }
+
+  protected getLabelMapFromResponse(response: any): Map<string, string> {
+    const labelMap = new Map<string, string>();
+
+    if (Array.isArray(response?.headerColumns)) {
+      response.headerColumns.forEach((col: any) => {
+        const key = typeof col === 'string' ? col : col?.key;
+        const label = typeof col === 'string' ? col : col?.label || col?.key;
+        if (key) {
+          labelMap.set(key, label);
+        }
+      });
+    }
+
+    const configuredGroups = response?.columnGroups || response?.headerGroups;
+    if (Array.isArray(configuredGroups)) {
+      const visit = (group: any): void => {
+        if (!group || typeof group !== 'object') return;
+
+        if (Array.isArray(group.columns)) {
+          group.columns.forEach((col: any) => {
+            const key = typeof col === 'string' ? col : col?.key;
+            const label = typeof col === 'string' ? col : col?.label || col?.key;
+            if (key && !labelMap.has(key)) {
+              labelMap.set(key, label);
+            }
+          });
+        }
+
+        if (Array.isArray(group.children)) {
+          group.children.forEach((child: any) => visit(child));
+        }
+      };
+
+      configuredGroups.forEach((group: any) => visit(group));
+    }
+
+    return labelMap;
   }
 
   // Helper to check row equality by content if reference differs
@@ -365,8 +657,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     if (!this.data?.filterKey) return;
 
     const columnFilterKeyMap: { [col: string]: string } = this.data?.columnFilterKeyMap || {};
-    const listener = this.data?.filterListener || this.data?.filterListner;
-    const listenerStr = Array.isArray(listener) ? listener.join(',') : listener || '';
+    const listeners = this.resolveFilterListeners(this.data);
+    const listenerStr = listeners.join(',');
     const widgetId = this.data?.widgetId;
 
     // All possible API keys this table manages (for cleanup)
@@ -501,27 +793,31 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     );
   }
 
+  protected getHeaderGroupNode(groupId: string): TableHeaderGroupNode | undefined {
+    return this.headerGroupNodeMap.get(groupId);
+  }
+
   // Group header click handler (e.g., 2023, 2024, 2025)
   onGroupHeaderClick(
-    group: { label: string; colspan: number; columns: string[] },
+    group: TableHeaderCell,
     event: MouseEvent,
   ): void {
-    if (!group.label) return; // Don't handle empty labels
+    if (!group?.groupId) return;
 
     if (event.ctrlKey || event.metaKey) {
       // Ctrl+click: toggle selection
-      if (this.selectedGroupHeaders.has(group.label)) {
-        this.selectedGroupHeaders.delete(group.label);
+      if (this.selectedGroupHeaders.has(group.groupId)) {
+        this.selectedGroupHeaders.delete(group.groupId);
       } else {
-        this.selectedGroupHeaders.add(group.label);
+        this.selectedGroupHeaders.add(group.groupId);
       }
     } else {
       // Normal click: single selection
-      if (this.selectedGroupHeaders.size === 1 && this.selectedGroupHeaders.has(group.label)) {
+      if (this.selectedGroupHeaders.size === 1 && this.selectedGroupHeaders.has(group.groupId)) {
         this.selectedGroupHeaders.clear();
       } else {
         this.selectedGroupHeaders.clear();
-        this.selectedGroupHeaders.add(group.label);
+        this.selectedGroupHeaders.add(group.groupId);
       }
     }
 
@@ -533,8 +829,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     this.emitHeaderFilter();
   }
 
-  isGroupHeaderSelected(label: string): boolean {
-    return this.selectedGroupHeaders.has(label);
+  isGroupHeaderSelected(groupId: string): boolean {
+    return this.selectedGroupHeaders.has(groupId);
   }
 
   // Column header click handler (e.g., Q4, Q1, Q2)
@@ -581,8 +877,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
 
     // Check if column belongs to a selected group header
-    for (const groupLabel of Array.from(this.selectedGroupHeaders)) {
-      const group = this.headerGroups.find((g) => g.label === groupLabel);
+    for (const groupId of Array.from(this.selectedGroupHeaders)) {
+      const group = this.getHeaderGroupNode(groupId);
       if (group && group.columns && group.columns.includes(column)) {
         return true;
       }
@@ -609,17 +905,17 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     return this.collapsedColumns.has(column);
   }
 
-  toggleGroupCollapse(group: { label: string; columns: string[] }, event: MouseEvent): void {
+  toggleGroupCollapse(group: TableHeaderCell, event: MouseEvent): void {
     event.stopPropagation();
-    if (!group.label) return;
-    if (this.collapsedGroups.has(group.label)) {
-      this.collapsedGroups.delete(group.label);
+    if (!group.groupId) return;
+    if (this.collapsedGroups.has(group.groupId)) {
+      this.collapsedGroups.delete(group.groupId);
       group.columns.forEach((col) => {
         this.collapsedColumns.delete(col);
         this.columnWidths[col] = this.preCollapseWidths[col] || this.DEFAULT_COL_WIDTH;
       });
     } else {
-      this.collapsedGroups.add(group.label);
+      this.collapsedGroups.add(group.groupId);
       group.columns.forEach((col) => {
         this.preCollapseWidths[col] = this.columnWidths[col] || this.DEFAULT_COL_WIDTH;
         this.collapsedColumns.add(col);
@@ -628,9 +924,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  isGroupCollapsed(group: { label: string; columns: string[] }): boolean {
-    if (!group.label || !group.columns?.length) return false;
-    return this.collapsedGroups.has(group.label);
+  isGroupCollapsed(group: TableHeaderCell): boolean {
+    if (!group.groupId || !group.columns?.length) return false;
+    return this.collapsedGroups.has(group.groupId);
   }
 
   /**
@@ -647,8 +943,8 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
     // For group headers, expand to all normalized column names under the group
     // e.g. clicking "2025" → sends ["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025"]
-    this.selectedGroupHeaders.forEach((label) => {
-      const group = this.headerGroups.find((g) => g.label === label);
+    this.selectedGroupHeaders.forEach((groupId) => {
+      const group = this.getHeaderGroupNode(groupId);
       if (group?.columns) {
         group.columns.forEach((col) => {
           const normalizedCol = col.replace(/_/g, ' ');
@@ -677,7 +973,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
   // Emit legend filter to other widgets (charts and tables)
   protected emitLegendFilter(selectedLegends: string[]): void {
-    const filterListeners = this.data?.filterListner || this.data?.filterListener || [];
+    const filterListeners = this.resolveFilterListeners(this.data);
     if (filterListeners.length === 0) return;
 
     const widgetId = this.data?.widgetId;
@@ -690,7 +986,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     // Use utility for category-based filter
     if (isCategoryFilter) {
       const labelKey = this.data?.labelKey || this.data?.legendKey || this.data?.filterKey;
-      const listenerStr = Array.isArray(filterListeners) ? filterListeners.join(',') : filterListeners;
+      const listenerStr = filterListeners.join(',');
 
       // Set filter values in requestParams so listening charts include them in API payload
       if (selectedLegends.length > 0) {
@@ -708,7 +1004,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
 
         // For group header clicks, also set doublexAxisKey with the group values (e.g., "2025")
         if (this.selectedGroupHeaders.size > 0 && this.data?.doublexAxisKey) {
-          const groupValues = Array.from(this.selectedGroupHeaders);
+          const groupValues = Array.from(this.selectedGroupHeaders)
+            .map((groupId) => this.getHeaderGroupNode(groupId)?.label)
+            .filter(Boolean) as string[];
           this.globalFilterService.updateFilterSelection(
             this.data.doublexAxisKey,
             groupValues,
@@ -737,7 +1035,9 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
           requestParams[labelKey] = selectedLegends;
         }
         if (this.selectedGroupHeaders.size > 0 && this.data?.doublexAxisKey) {
-          requestParams[this.data.doublexAxisKey] = Array.from(this.selectedGroupHeaders);
+          requestParams[this.data.doublexAxisKey] = Array.from(this.selectedGroupHeaders)
+            .map((groupId) => this.getHeaderGroupNode(groupId)?.label)
+            .filter(Boolean);
         }
       }
       (filterData as any).requestParams = requestParams;
@@ -745,7 +1045,6 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       (this.globalFilterService as any).filterSubject.next(filterData);
     } else {
       // Regular cell-based filter
-      const listener = Array.isArray(filterListeners) ? filterListeners.join(',') : filterListeners;
       const filterData = {
         legendSync: true,
         selectedLegends: selectedLegends,
@@ -753,7 +1052,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         selectedColors: [],
         seriesNames: [],
         sourceWidgetId: widgetId,
-        filterListener: listener,
+        filterListener: filterListeners.join(','),
         isCategoryFilter: false,
       };
       (this.globalFilterService as any).filterSubject.next(filterData);
@@ -822,11 +1121,11 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       // Auto-select group header only when ALL its columns are matched
       // e.g. clicking year "2025" sends Q1-Q4 2025 → all 4 columns match → highlight "2025" group
       // but clicking "Q1 2025" sends only 1 → not all columns → don't highlight "2025" group
-      for (const group of this.headerGroups) {
+      for (const group of this.collectHeaderGroupNodes(this.headerGroups)) {
         if (!group.label || !group.columns?.length) continue;
         const allColumnsMatched = group.columns.every((col) => matchingColumns.includes(col));
         if (allColumnsMatched) {
-          this.selectedGroupHeaders.add(group.label);
+          this.selectedGroupHeaders.add(group.id);
         }
       }
 
@@ -840,7 +1139,7 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     // Filter table data based on selected legends using crossFilterColumns config
     const crossFilterColumns: string[] = this.data?.crossFilterColumns || [];
 
-    const filteredData = this.originalDataSource.filter((row) => {
+    const filteredData = this.originalDataSource.filter((row: any) => {
       // Get values from all configured crossFilterColumns
       const rowValues = crossFilterColumns.map((colKey) =>
         (row[colKey] || '').toString().trim().toUpperCase(),
@@ -935,8 +1234,12 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       res ? Object.keys(res) : null,
     );
 
+    this.applyResponseTableConfig(res);
+
     const dataKey = this.data?.dataKey;
-    if (dataKey && Array.isArray(res?.[dataKey])) {
+    if (Array.isArray(res?.tableRows)) {
+      tableData = res.tableRows;
+    } else if (dataKey && Array.isArray(res?.[dataKey])) {
       tableData = res[dataKey];
     }
     // Handle new nested structure with pivoting
@@ -960,13 +1263,19 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
         }
       });
 
-      tableData = Array.from(map.values()).map((row) => {
+      tableData = Array.from(map.values()).map((row: any) => {
         row['TOTAL'] = this.formatCurrency(row._total);
         delete row._total;
         return row;
       });
+    } else if (Array.isArray(res?.options)) {
+      tableData = res.options;
+    } else if (Array.isArray(res?.data)) {
+      tableData = res.data;
+    } else if (Array.isArray(res)) {
+      tableData = res;
     } else {
-      tableData = res?.options || res?.data || res || [];
+      tableData = [];
     }
 
     this.isLoading = false;
@@ -988,14 +1297,15 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
       this.setPagedData();
     }
 
-    this.displayedColumns = this.data?.headerColumns?.map((col: any) => col.key) || [];
+    this.displayedColumns = this.getDisplayedColumnsFromResponse(this.data, tableData);
     // Per UI Standards (Point 4): headers in Capital Case unless overridden via data.textCase
     const headerCase = (this.data?.textCase || 'capital') as any;
+    const labelMap = this.getLabelMapFromResponse(this.data);
     this.columnLabels = Object.fromEntries(
-      this.data?.headerColumns?.map((col: any) => [
-        col.key,
-        formatDisplayText(col.label || col.key, headerCase),
-      ]) || [],
+      this.displayedColumns.map((key) => [
+        key,
+        labelMap.get(key) || formatDisplayText(key, headerCase),
+      ]),
     );
 
     this.initColumnWidths();
@@ -1113,11 +1423,18 @@ export class GenericTableComponent implements AfterViewInit, OnDestroy {
     return _getFrozenColumnLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, column);
   }
 
-  isFrozenGroup(group: { columns?: string[] }): boolean {
+  isFrozenGroup(group: { columns?: string[] } | null | undefined): boolean {
+    if (!group?.columns?.length) return false;
     return _isFrozenGroup(this.data, this.displayedColumns, group);
   }
 
-  getFrozenGroupLeft(group: { columns?: string[] }): number | null {
+  isFirstFrozenGroup(group: { columns?: string[] } | null | undefined): boolean {
+    if (!group?.columns?.length) return false;
+    return _isFirstFrozenGroup(this.data, this.displayedColumns, group);
+  }
+
+  getFrozenGroupLeft(group: { columns?: string[] } | null | undefined): number | null {
+    if (!group?.columns?.length) return null;
     return _getFrozenGroupLeft(this.data, this.displayedColumns, this.columnWidths, this.DEFAULT_COL_WIDTH, group);
   }
 

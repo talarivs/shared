@@ -23,7 +23,13 @@
 // ─── Config Readers ──────────────────────────────────────────────────────────
 
 export function isFreezeColumnEnabled(data: any): boolean {
-  return data?.freezeColumn === true || Array.isArray(data?.freezeColumn);
+  return (
+    data?.freezeColumn === true ||
+    Array.isArray(data?.freezeColumn) ||
+    Array.isArray(data?.freezeColumns) ||
+    Number(data?.freezeColumnCount) > 0 ||
+    Array.isArray(data?.freezeColumnIndexes)
+  );
 }
 
 export function isFreezeRowDisabled(data: any): boolean {
@@ -137,6 +143,18 @@ export function isFrozenColumn(
   return getFrozenColumnIndexes(data, displayedColumns).includes(idx);
 }
 
+export function isFirstFrozenColumn(
+  data: any,
+  displayedColumns: string[],
+  column: string,
+): boolean {
+  if (!isFreezeColumnEnabled(data)) return false;
+  const idx = displayedColumns.indexOf(column);
+  if (idx < 0) return false;
+  const frozenIndexes = getFrozenColumnIndexes(data, displayedColumns);
+  return frozenIndexes.length > 0 && frozenIndexes[0] === idx;
+}
+
 export function isLastFrozenColumn(
   data: any,
   displayedColumns: string[],
@@ -192,6 +210,17 @@ export function getFrozenGroupLeft(
   if (!isFreezeColumnEnabled(data) || !group.columns?.length) return null;
   if (!isFrozenGroup(data, displayedColumns, group)) return null;
   return getFrozenColumnLeft(data, displayedColumns, columnWidths, defaultColWidth, group.columns[0]);
+}
+
+export function isFirstFrozenGroup(
+  data: any,
+  displayedColumns: string[],
+  group: { columns?: string[] },
+): boolean {
+  if (!isFreezeColumnEnabled(data) || !group.columns?.length) return false;
+  const firstFrozenIndex = getFrozenColumnIndexes(data, displayedColumns)[0];
+  if (firstFrozenIndex === undefined) return false;
+  return displayedColumns.indexOf(group.columns[0]) === firstFrozenIndex;
 }
 
 // ─── Index-based (for plain HTML tables like dynamic-edit-table) ────────────

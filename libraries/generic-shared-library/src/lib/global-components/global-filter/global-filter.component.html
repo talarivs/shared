@@ -1,10 +1,10 @@
 <div class="dropdown container-fluid">
   <form [formGroup]="filterForm">
-    <div class="row flex mb-3">
+    <div class="row flex mb-3 global-filter-row">
       @for(item of filters; track $index){
       <div
-        [ngClass]="item?.colClass || (item?.type === 'multiselect-toggle' ? 'col' : (item?.key === 'insights' ? 'col-auto d-flex align-items-start' : 'col-auto'))"
-        [style.margin-top]="item?.key === 'insights' ? '24px' : '0'">
+        [ngClass]="getFilterItemClass(item)"
+        [ngStyle]="getFilterItemStyle(item)">
         @switch (item?.type) {
         @case ('multiselect-toggle') {
         <multiselect-toggle [data]="item" [optionsMap]="options"></multiselect-toggle>

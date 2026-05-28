@@ -137,6 +137,7 @@
 .score-badge {
   flex-shrink: 0;
   min-width: 46px;
+  max-width: 70px;
   text-align: center;
   font-size: calc(11.5px * var(--dvm-font-scale, 1));
   font-weight: 600;
@@ -145,6 +146,26 @@
   padding: 2px 6px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   letter-spacing: 0.2px;
+}
+
+.score-input {
+  appearance: textfield;
+  background: var(--dvm-form-input-bg, #f3f4f6);
+  border-color: var(--dvm-form-input-border, #cbd5e1);
+  color: var(--dvm-form-input-text, #1f2937);
+  outline: none;
+  width: 56px;
+}
+
+.score-input::-webkit-outer-spin-button,
+.score-input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.score-input:focus {
+  border-color: var(--dvm-form-focus-border, #3a7ced);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dvm-form-focus-border, #3a7ced) 28%, transparent);
 }
 
 // Children container (animated)

@@ -65,6 +65,7 @@ export interface ConfigurableMultiSeriesScatterChartConfig {
   colors?: string[];
   symbols?: string[];
   symbolSize?: number;
+  symbolSizeMap?: Record<string, number>;
   blockSize?: string;
   showPointLabels?: boolean;
   pointLabelKey?: string;
@@ -78,11 +79,22 @@ export interface ConfigurableMultiSeriesScatterChartConfig {
   };
   yAxis2?: {
     name?: string;
+    min?: number;
+    max?: number;
+    interval?: number;
   };
   xAxis?: {
     showVerticalLines?: boolean;
     verticalLineColor?: string;
     verticalLineType?: 'solid' | 'dashed' | 'dotted';
+    axisLabel?: {
+      width?: number;
+      overflow?: 'truncate' | 'break' | 'breakAll';
+      interval?: number;
+      hideOverlap?: boolean;
+      lineHeight?: number;
+      margin?: number;
+    };
   };
   tooltip?: {
     autoCapitalizeKeys?: boolean;
@@ -211,7 +223,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         name: seriesName,
         type: 'scatter',
         symbol,
-        symbolSize: chartConfig.symbolSize ?? 12,
+        symbolSize: resolveScatterSymbolSize(symbol, chartConfig),
         data: points,
         emphasis: {
           focus: 'series',
@@ -243,7 +255,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
       grid: {
         left: '1%',
         right: normalized.benchmarkBands.length ? '5%' : '1%',
-        top: '4%',
+        top: this.resolveTopGridSpacing(chartConfig, categories),
         bottom: '2%',
         containLabel: true,
       },
@@ -254,8 +266,12 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         triggerEvent: true,
         axisTick: { alignWithLabel: true },
         axisLabel: {
-          interval: 0,
-          overflow: 'break',
+          width: chartConfig.xAxis?.axisLabel?.width ?? 90,
+          interval: chartConfig.xAxis?.axisLabel?.interval ?? 0,
+          overflow: chartConfig.xAxis?.axisLabel?.overflow ?? 'breakAll',
+          hideOverlap: chartConfig.xAxis?.axisLabel?.hideOverlap ?? false,
+          lineHeight: chartConfig.xAxis?.axisLabel?.lineHeight ?? 14,
+          margin: chartConfig.xAxis?.axisLabel?.margin ?? 12,
         },
         splitLine: this.buildXAxisVerticalLines(chartConfig),
       },
@@ -276,18 +292,30 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
 
   protected ensureChartContainerSize(chartDom: HTMLElement): void {
     const configuredBlockSize = this.data?.chartConfig?.blockSize || this.data?.blockSize;
+    const configuredHeight = this.data?.height;
+
     if (configuredBlockSize) {
       chartDom.style.blockSize = configuredBlockSize;
+      // also set inline height so global CSS !important rules don't override widget size
+      chartDom.style.setProperty('height', String(configuredBlockSize), 'important');
+    }
+
+    if (configuredHeight) {
+      // prefer explicit `height` key when provided in widget JSON
+      chartDom.style.setProperty('height', String(configuredHeight), 'important');
     }
   }
 
-  protected getChartConfig(): ConfigurableMultiSeriesScatterChartConfig {
+  private getChartConfig(): ConfigurableMultiSeriesScatterChartConfig {
     return this.data?.chartConfig ?? {};
   }
 
   protected buildXAxisVerticalLines(config: ConfigurableMultiSeriesScatterChartConfig): any {
     const xAxisConfig = config.xAxis ?? {};
-    const showVerticalLines = xAxisConfig.showVerticalLines !== false;
+
+    // By default do not render vertical grid lines below the chart.
+    // Only show them when explicitly enabled via `xAxis.showVerticalLines: true` in config.
+    const showVerticalLines = xAxisConfig.showVerticalLines === false;
 
     return {
       show: showVerticalLines,
@@ -298,7 +326,26 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     };
   }
 
-  protected buildPrimaryYAxis(config: ConfigurableMultiSeriesScatterChartConfig): any {
+  private resolveTopGridSpacing(
+    config: ConfigurableMultiSeriesScatterChartConfig,
+    categories: string[],
+  ): number {
+    const labelCfg = config.xAxis?.axisLabel;
+    const labelWidth = Math.max(40, labelCfg?.width ?? 90);
+    const estimatedCharsPerLine = Math.max(4, Math.floor(labelWidth / 7));
+    const longestCategoryLength = categories.reduce(
+      (max, category) => Math.max(max, String(category || '').length),
+      0,
+    );
+    const estimatedLines = Math.max(1, Math.ceil(longestCategoryLength / estimatedCharsPerLine));
+    const lineHeight = labelCfg?.lineHeight ?? 14;
+    const margin = labelCfg?.margin ?? 12;
+
+    // x-axis labels are rendered on top; increase top grid so wrapped labels are never clipped.
+    return 14 + estimatedLines * lineHeight + margin;
+  }
+
+  private buildPrimaryYAxis(config: ConfigurableMultiSeriesScatterChartConfig): any {
     const axisCfg = config.yAxis ?? {};
     const suffix = axisCfg.suffix ?? '%';
     const decimals = axisCfg.decimals ?? 0;
@@ -307,7 +354,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
       type: 'value',
       min: axisCfg.min,
       max: axisCfg.max,
-      interval: axisCfg.interval,
+      interval: axisCfg.interval ?? 5,
       name: axisCfg.name,
       nameLocation: 'center',
       nameGap: 42,
@@ -315,6 +362,7 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
         formatter: (value: number) => formatPercentAxisValue(value, suffix, decimals),
       },
       splitLine: {
+        show: false,
         lineStyle: { type: 'dashed' },
       },
       triggerEvent: true,
@@ -326,12 +374,14 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     bands: OemBenchmarkBand[],
   ): any {
     const axisCfg = config.yAxis2 ?? {};
+    const scale = this.resolveBenchmarkAxisScale(config, bands);
 
     return {
       type: 'value',
       position: 'right',
-      min: config.yAxis?.min,
-      max: config.yAxis?.max,
+      min: scale.min,
+      max: scale.max,
+      interval: scale.interval,
       name: axisCfg.name,
       nameLocation: 'center',
       nameGap: 34,
@@ -347,7 +397,40 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     };
   }
 
-  protected buildBenchmarkMarkArea(bands: OemBenchmarkBand[]): any {
+  private resolveBenchmarkAxisScale(
+    config: ConfigurableMultiSeriesScatterChartConfig,
+    bands: OemBenchmarkBand[],
+  ): { min: number | undefined; max: number | undefined; interval: number | undefined } {
+    const configuredMin = config.yAxis2?.min ?? config.yAxis?.min;
+    const configuredMax = config.yAxis2?.max ?? config.yAxis?.max;
+    const configuredInterval = config.yAxis2?.interval ?? config.yAxis?.interval;
+
+    if (!bands.length) {
+      return {
+        min: configuredMin,
+        max: configuredMax,
+        interval: configuredInterval,
+      };
+    }
+
+    const bandStarts = bands.map((band) => Number(band.from)).filter(Number.isFinite);
+    const bandEnds = bands.map((band) => Number(band.to)).filter(Number.isFinite);
+    const spans = bands
+      .map((band) => Number(band.to) - Number(band.from))
+      .filter((span) => Number.isFinite(span) && span > 0);
+
+    const inferredMin = bandStarts.length ? Math.min(...bandStarts) : configuredMin;
+    const inferredMax = bandEnds.length ? Math.max(...bandEnds) : configuredMax;
+    const inferredInterval = spans.length ? Math.min(...spans) : configuredInterval;
+
+    return {
+      min: configuredMin ?? inferredMin,
+      max: configuredMax ?? inferredMax,
+      interval: configuredInterval ?? inferredInterval,
+    };
+  }
+
+  private buildBenchmarkMarkArea(bands: OemBenchmarkBand[]): any {
     if (!bands.length) {
       return undefined;
     }
@@ -432,10 +515,11 @@ export class ConfigurableMultiSeriesScatterChartComponent implements AfterViewIn
     return `<div>${lines.join('')}</div>`;
   }
 
-  protected resolveBandLabel(value: number, bands: OemBenchmarkBand[]): string {
-    const matchingBand = bands.find((band) => value >= band.from && value <= band.to);
+  private resolveBandLabel(value: number, bands: OemBenchmarkBand[]): string {
+    const matchingBand = bands.find((band) => nearlyEqual(value, band.from));
     if (matchingBand) {
-      return matchingBand.label || matchingBand.name;
+      const name = matchingBand.label || matchingBand.name;
+      return name || '';
     }
     return '';
   }
@@ -546,6 +630,22 @@ export function resolveScatterSymbol(
   return config.symbolMap?.[seriesName] || symbols[index % symbols.length];
 }
 
+export function resolveScatterSymbolSize(
+  symbol: string,
+  config: ConfigurableMultiSeriesScatterChartConfig,
+): number {
+  const baseSize = Number(config.symbolSize ?? 12);
+  const safeBaseSize = Number.isFinite(baseSize) && baseSize > 0 ? baseSize : 12;
+  const configuredSize = Number(config.symbolSizeMap?.[symbol]);
+  if (Number.isFinite(configuredSize) && configuredSize > 0) {
+    return configuredSize;
+  }
+
+  // ECharts' built-in pin draws the rounded head at 3/5 of the symbol box.
+  // Scale the box so the visible pin head matches the configured point size.
+  return symbol === 'pin' ? Math.round(safeBaseSize * 5 / 3) : safeBaseSize;
+}
+
 export function resolveLegendSymbolClass(symbol: string, index: number): string {
   if (symbol.startsWith('path://')) {
     return index % 2 === 0 ? 'custom-a' : 'custom-b';
@@ -566,4 +666,8 @@ export function resolveTooltipFieldValue(point: any, params: any, key: string): 
   if (key === '_oem') return point.oem;
   if (key === '_customer') return point.customer;
   return point[key];
+}
+
+function nearlyEqual(a: number, b: number, epsilon = 0.0001): boolean {
+  return Math.abs(Number(a) - Number(b)) <= epsilon;
 }

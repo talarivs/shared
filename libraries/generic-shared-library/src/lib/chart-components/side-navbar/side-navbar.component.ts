@@ -14,6 +14,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../../projects/my-app/src/environments/environment';
 import { combineLatest, filter, Subscription } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
+import { DashboardTitleService } from '../../shared-services/dashboard-title.service';
 import { ThemeSelectorComponent } from '../theme-selector/theme-selector.component';
 import { ThemeService } from '../../shared-services/theme.service';
 import { LayoutService } from '../../shared-services/layout.service';
@@ -78,7 +79,11 @@ export class SideNavbarComponent implements OnDestroy {
   private pendingPreviewSub?: Subscription;
   private slideshowStateSub?: Subscription;
   private slideshowProgressSub?: Subscription;
+  private dashboardTitleSub?: Subscription;
   isDarkTheme = false;
+  dashboardTitle = '';
+  dashboardTitlePosition: 'top' | 'below' | 'default' = 'default';
+  dashboardTitleFontSize = '';
 
   /** Drives the toolbar "Save Theme" button visibility — true after the user
    * hits Apply & Preview in the Theme Options dialog and not yet committed. */
@@ -155,6 +160,7 @@ export class SideNavbarComponent implements OnDestroy {
     this.pendingPreviewSub?.unsubscribe();
     this.slideshowStateSub?.unsubscribe();
     this.slideshowProgressSub?.unsubscribe();
+    this.dashboardTitleSub?.unsubscribe();
     // If the user navigates away mid-drag the window listeners would leak
     // and keep firing on a destroyed component — clean them up here.
     if (this.isResizingSidebar) this.endSidebarResize(false);
@@ -284,6 +290,7 @@ export class SideNavbarComponent implements OnDestroy {
     private responsiveLayoutService: ResponsiveLayoutService,
     private breakpointObserver: BreakpointObserver,
     private dialog: MatDialog,
+    private dashboardTitleService: DashboardTitleService,
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
@@ -330,6 +337,11 @@ export class SideNavbarComponent implements OnDestroy {
     });
     this.slideshowProgressSub = this.slideshowService.progress$.subscribe((p) => {
       this.slideshowProgress = p;
+    });
+    this.dashboardTitleSub = this.dashboardTitleService.state$.subscribe((state) => {
+      this.dashboardTitle = state.title;
+      this.dashboardTitlePosition = state.position;
+      this.dashboardTitleFontSize = state.fontSize;
     });
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {

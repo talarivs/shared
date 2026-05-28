@@ -10,7 +10,11 @@
     <span>Non Impact drivers</span>
   </div>
 </div>
-<div class="card table-wrapper" [style.height]="tableHeight">
+<div class="card table-wrapper"
+  [style.height]="tableHeight"
+  [style.--dvm-table-frozen-bg]="data?.freezeColumnBg || data?.freezeColumnColor || null"
+  [style.--dvm-table-first-frozen-bg]="data?.freezeFirstColumnBg || data?.freezeColumnBg || data?.freezeColumnColor || null"
+  [style.--dvm-table-first-frozen-text]="data?.freezeFirstColumnTextColor || data?.freezeColumnTextColor || null">
   <div class="table-spinner-overlay" *ngIf="isLoading">
     <mat-spinner diameter="40"></mat-spinner>
   </div>
@@ -23,25 +27,29 @@
         <colgroup>
           <col *ngFor="let col of displayedColumns" [style.width.px]="columnWidths[col]" [style.max-width.px]="columnWidths[col]">
         </colgroup>
-        <tr>
-          <th *ngFor="let group of headerGroups" class="grouped-header-cell"
-            [attr.colspan]="group.columns.length || 1"
-            [class.selected-header]="isGroupHeaderSelected(group.label)"
-            [class.single-quarter-year-header]="isSingleQuarterYearGroup(group)"
-            [class.clickable-header]="!!group.label && !isQuarterlyIdentifierGroup(group)"
-            [class.quarterly-static-group]="isQuarterlyIdentifierGroup(group)"
-            [class.frozen-col]="isFrozenGroup(group)"
-            [class.collapsed-group]="isGroupCollapsed(group)"
-            [style.left.px]="getFrozenGroupLeft(group)"
-            (click)="isQuarterlyIdentifierGroup(group) ? null : onGroupHeaderClick(group, $event)">
-            <span class="group-label-text">{{ formatHeaderLabel(group.label) }}</span>
-            <span *ngIf="!!group.label && group.columns.length > 0" class="collapse-group-toggle"
-              (click)="toggleGroupCollapse(group, $event)"
-              [title]="isGroupCollapsed(group) ? 'Expand ' + group.label : 'Collapse ' + group.label">
-              {{ isGroupCollapsed(group) ? '&#9654;' : '&#9664;' }}
-            </span>
-          </th>
-        </tr>
+        <thead>
+          <tr *ngFor="let headerRow of headerGroupRows; let rowIndex = index">
+            <th *ngFor="let group of headerRow" class="grouped-header-cell"
+              [attr.colspan]="group.colspan"
+              [attr.rowspan]="group.rowspan"
+              [class.selected-header]="isGroupHeaderSelected(group.groupId)"
+              [class.single-quarter-year-header]="isSingleQuarterYearGroup(getHeaderGroupNode(group.groupId))"
+              [class.clickable-header]="!!group.label"
+              [class.quarterly-static-group]="isQuarterlyIdentifierGroup(getHeaderGroupNode(group.groupId))"
+              [class.frozen-col]="group.frozen"
+              [class.first-frozen-col]="isFirstFrozenGroup(getHeaderGroupNode(group.groupId))"
+              [class.collapsed-group]="isGroupCollapsed(group)"
+              [style.left.px]="getFrozenGroupLeft(getHeaderGroupNode(group.groupId))"
+              (click)="onGroupHeaderClick(group, $event)">
+              <span class="group-label-text">{{ formatHeaderLabel(group.label) }}</span>
+              <span *ngIf="!!group.label && group.columns.length > 0" class="collapse-group-toggle"
+                (click)="toggleGroupCollapse(group, $event)"
+                [title]="isGroupCollapsed(group) ? 'Expand ' + group.label : 'Collapse ' + group.label">
+                {{ isGroupCollapsed(group) ? '&#9654;' : '&#9664;' }}
+              </span>
+            </th>
+          </tr>
+        </thead>
       </table>
 
       <table mat-table [dataSource]="data?.isPagination ? pagedData : dataSource" class="custom-table resizable-table"
@@ -54,6 +62,7 @@
             [class.clickable-header]="!isQuarterlyIdentifierColumn(column) && !isColumnCollapsed(column)"
             [class.selected-header]="isColumnHeaderSelected(column)"
             [class.frozen-col]="isFrozenColumn(column)"
+            [class.first-frozen-col]="isFirstFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.no-freeze-row]="data?.freezeRow === false"
             [class.collapsed-col-header]="isColumnCollapsed(column)"
@@ -80,6 +89,7 @@
           </th>
           <td class="tablebody" mat-cell *matCellDef="let row" (click)="onCellClick(row, column, $event)"
             [class.frozen-col]="isFrozenColumn(column)"
+            [class.first-frozen-col]="isFirstFrozenColumn(column)"
             [class.frozen-col-last]="isLastFrozenColumn(column)"
             [class.collapsed-col-cell]="isColumnCollapsed(column)"
             [class.column-divider]="showDivider(column)"

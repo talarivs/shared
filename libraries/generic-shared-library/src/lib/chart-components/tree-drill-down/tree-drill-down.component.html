@@ -48,9 +48,21 @@
       </span>
 
       <!-- Score badge -->
+      <input
+        *ngIf="isScoreEditable; else readonlyScore"
+        class="score-badge score-input"
+        type="number"
+        [value]="node.score ?? ''"
+        (click)="$event.stopPropagation()"
+        (keydown)="$event.stopPropagation()"
+        (input)="onScoreInput(node, $any($event.target).value)"
+      />
+
+      <ng-template #readonlyScore>
       <span class="score-badge" [ngStyle]="getScoreColor(node.score)">
         {{ formatScore(node.score) }}
       </span>
+      </ng-template>
 
     </div>
 

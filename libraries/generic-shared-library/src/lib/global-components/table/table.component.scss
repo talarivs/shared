@@ -1,7 +1,10 @@
 .table-wrapper {
-  height: 87%;
+  height: 100%;
   width: 100%;
-  margin-bottom: 5rem;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .tableheader {
   font-size: calc(13px * var(--dvm-font-scale, 1));
@@ -49,9 +52,66 @@
 }
 
 .table-container {
-  max-height: 65vh;
-  overflow-y: scroll;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
   overflow-x: hidden;
+}
+
+.tree-table-container {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #4d4d4d;
+}
+
+.tree-table {
+  width: max-content;
+  min-width: 100%;
+  height: var(--tree-row-height, auto);
+  height: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.tree-table tr {
+  height: calc(100% / var(--tree-row-count, 1));
+}
+
+.tree-table th,
+.tree-table td {
+  border: 1px solid #6b6b6b;
+  padding: 6px 10px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-size: calc(12px * var(--dvm-font-scale, 1));
+}
+
+.tree-left-header,
+.tree-top-header,
+.tree-sub-header {
+  background: var(--dvm-table-header-bg, #000);
+  color: var(--dvm-table-header-text, #fff);
+  font-weight: 700;
+}
+
+.tree-leaf-header {
+  background: #f8f8f8;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+.tree-metric-label {
+  background: var(--dvm-table-header-bg, #000);
+  color: var(--dvm-table-header-text, #fff);
+  font-weight: 700;
+}
+
+.tree-cell {
+  background: #ffffff;
+  color: #1f1f1f;
+  font-weight: 500;
 }
 
 ::ng-deep .mat-mdc-table {

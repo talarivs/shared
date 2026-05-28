@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { tap } from 'rxjs/operators';
-import { of, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { KeycloakService } from 'keycloak-angular';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 // import { environment } from '../../../../my-app/src/environments/environment';.
@@ -24,38 +24,32 @@ export class ChatApiService {
    * @param message The message from the user.
    * @param tableData Optional table data.
    * @param jsonData Optional JSON data.
-   * @param apiUrl Optional custom API URL.
-   */
-  /**
-   * Sends a message to the agent API and processes the response.
-   * @param message The message from the user.
-   * @param tableData Optional table data.
-   * @param jsonData Optional JSON data.
-   * @param apiUrl Optional custom API URL.
    */
   async sendMessage(
-    message: string,
-    tableData?: any[],
-    jsonData?: any,
-    apiUrl?: string,
-  ): Promise<Observable<any>> {
-    const isLoggedIn = await this.keycloakService.isLoggedIn();
-    let userId = 'anonymous';
+  message: string,
+  tableData?: any[],
+  jsonData?: any,
+  apiUrl?: string
+): Promise<Observable<any>> {
 
-    if (isLoggedIn) {
-      const keycloakInstance = this.keycloakService.getKeycloakInstance();
-      userId = keycloakInstance.tokenParsed?.['sub'] || 'anonymous';
-    }
+  const isLoggedIn = await this.keycloakService.isLoggedIn();
+  let userId = 'anonymous';
 
-    // Construct simple payload
-    const requestPayload = this.getRequestPayload(userId, this._sessionId, message);
-
-    // Construct base URL: Environment URL + Configured Path
-    const baseUrl = this.getBaseUrl(apiUrl);
-
-    // Return HTTP POST observable
-    return this.http.post<any>(baseUrl, requestPayload);
+  if (isLoggedIn) {
+    const keycloakInstance = this.keycloakService.getKeycloakInstance();
+    userId = keycloakInstance.tokenParsed?.['sub'] || 'anonymous';
   }
+
+  const requestPayload = this.getRequestPayload(
+    userId,
+    this._sessionId,
+    message
+  );
+
+  const baseUrl = this.getBaseUrl(apiUrl);
+
+  return this.http.post<any>(baseUrl, requestPayload);
+}
 
   protected getRequestPayload(userId: string, sessionId: string | null, message: string): any {
     return {
@@ -65,7 +59,7 @@ export class ChatApiService {
     };
   }
 
-  async createSession(apiUrl?: string) {
+  async createSession() {
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     let userId = 'anonymous';
     const appName = 'user_workflow_agent'; // Hardcoded appName
@@ -74,7 +68,7 @@ export class ChatApiService {
       userId = this.keycloakService.getKeycloakInstance().tokenParsed?.['sub'] || 'anonymous';
     }
 
-    const baseUrl = this.getBaseUrl(apiUrl);
+    const baseUrl = this.getBaseUrl();
     const sessionApiUrl = `${baseUrl}/apps/${appName}/users/${userId}/sessions`;
 
     return this.http.post<any>(sessionApiUrl, {}).pipe(

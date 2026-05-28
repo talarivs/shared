@@ -49,6 +49,40 @@
               </option>
             </select>
 
+            <div *ngSwitchCase="'select-checkbox'" class="checkbox-select">
+              <details class="checkbox-dropdown">
+                <summary class="checkbox-select-label">
+                {{ field.placeholder || 'Select options' }}
+                </summary>
+                <input
+                  class="checkbox-search"
+                  type="search"
+                  placeholder="Search options"
+                  [value]="checkboxSearchTerms[field.key] || ''"
+                  (click)="$event.stopPropagation()"
+                  (input)="onCheckboxSearchChange(field, $any($event.target).value)"
+                />
+                <div class="checkbox-options">
+                  <label class="checkbox-option" *ngFor="let option of getFilteredCheckboxOptions(field)">
+                    <input
+                      type="checkbox"
+                      [checked]="isOptionSelected(field, option)"
+                      (change)="onCheckboxOptionChange(field, option, $any($event.target).checked)"
+                    />
+                    <span>{{ getOptionLabel(option) }}</span>
+                  </label>
+                  <div class="checkbox-empty" *ngIf="getFilteredCheckboxOptions(field).length === 0">
+                    No options found.
+                  </div>
+                </div>
+              </details>
+              <div class="selected-options" *ngIf="getSelectedOptions(field).length > 0">
+                <span class="selected-option" *ngFor="let option of getSelectedOptions(field)">
+                  {{ getOptionLabel(option) }}
+                </span>
+              </div>
+            </div>
+
             <textarea
               *ngSwitchCase="'textarea'"
               class="field-control"
@@ -73,10 +107,12 @@
       </div>
 
       <div class="form-actions">
-        <button class="submit-button" type="submit" [disabled]="form.invalid || isLoading">
+        <button class="submit-button" type="submit" [disabled]="form.invalid || isLoading || isSubmitting">
           {{ submitLabel }}
         </button>
       </div>
+      <div class="submit-message" *ngIf="submitMessage">{{ submitMessage }}</div>
+      <div class="submit-error" *ngIf="submitError">{{ submitError }}</div>
     </form>
   </div>
 </div>

@@ -47,6 +47,52 @@
   color: var(--dvm-dialog-body-text, #444);
 }
 
+.dialog-inputs {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.dialog-input-field {
+  display: grid;
+  gap: 6px;
+  font-size: calc(13px * var(--dvm-font-scale, 1));
+  font-weight: 600;
+}
+
+.dialog-input-field input,
+.dialog-input-field textarea {
+  border: 1px solid var(--dvm-form-input-border, var(--dvm-dialog-border-color, #d1d5db));
+  border-radius: var(--dvm-btn-border-radius, 8px);
+  background: var(--dvm-form-input-bg, var(--dvm-dialog-bg, #ffffff));
+  color: var(--dvm-form-input-text, var(--dvm-dialog-body-text, #111827));
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.dialog-input-field input::placeholder,
+.dialog-input-field textarea::placeholder {
+  color: var(--dvm-form-placeholder-color, #6b7280);
+}
+
+.dialog-input-field input:focus,
+.dialog-input-field textarea:focus {
+  border-color: var(--dvm-form-focus-border, var(--dvm-dialog-confirm-btn-bg, #2563eb));
+}
+
+.required,
+.dialog-input-error {
+  color: var(--dvm-form-error-color, #dc2626);
+}
+
+.dialog-input-error {
+  font-size: calc(12px * var(--dvm-font-scale, 1));
+  font-weight: 500;
+}
+
 /* Actions */
 .dialog-actions {
   padding: 12px 20px;
