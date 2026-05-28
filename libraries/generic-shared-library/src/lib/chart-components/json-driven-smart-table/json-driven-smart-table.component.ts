@@ -117,14 +117,6 @@ interface SmartTableColumn {
   popup?: SmartTablePopupConfig;
 }
 
-interface SmartTableFormulaConfig {
-  confidenceKey?: string;
-  priceLiftKey?: string;
-  riskKey?: string;
-  resourceLoadKey?: string;
-  baseValueKey?: string;
-}
-
 interface SmartTableRecalculationConfig {
   enabled?: boolean;
   triggerAfterChanges?: number | string | string[] | {
@@ -138,35 +130,7 @@ interface SmartTableRecalculationConfig {
   apiUrl?: string;
   method?: string;
   responsePath?: string;
-  formula?: SmartTableFormulaConfig;
-  inputKeys?: {
-    confidence?: string;
-    priceLift?: string;
-    risk?: string;
-    resourceLoad?: string;
-    baseRevenue?: string;
-  };
-  scoreKey?: string;
-  scoreColorKey?: string;
-  projectionKey?: string;
-  statusKey?: string;
-  statusColorKey?: string;
-  syncKey?: string;
-  syncColorKey?: string;
-  outputKeys?: {
-    score?: string;
-    scoreColor?: string;
-    projection?: string;
-    status?: string;
-    statusColor?: string;
-    syncState?: string;
-    syncColor?: string;
-  };
-  syncStateColors?: {
-    pending?: string;
-    success?: string;
-    error?: string;
-  };
+  syncMessage?: string;
 }
 
 interface SmartTableConfig {
@@ -187,21 +151,6 @@ interface SmartTableConfig {
   themeOverrides?: DeepPartial<Theme>;
   recalculation?: SmartTableRecalculationConfig;
   submitAction?: SmartTableSubmitActionConfig;
-}
-
-interface RecalculationBand {
-  min?: number;
-  label?: string;
-  color?: string;
-}
-
-interface RecalculationRules {
-  weights?: Record<string, number>;
-  projectionConfidenceBonus?: number;
-  projectionRiskPenalty?: number;
-  projectionLoadPenalty?: number;
-  syncMessage?: string;
-  statusBands?: RecalculationBand[];
 }
 
 interface SmartTableViewState {
@@ -294,9 +243,9 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
         switchMap(() => this.runRecalculationRequest()),
         takeUntil(this.destroy$),
       )
-      .subscribe((rules) => {
-        if (rules) {
-          this.applyRecalculationRules(rules);
+      .subscribe((response) => {
+        if (response) {
+          this.applyRecalculationResponse(response);
         }
       });
 
@@ -811,14 +760,13 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     const recalculation = this.widgetConfig?.recalculation;
     const apiUrl = recalculation?.apiUrl;
     if (!apiUrl || !this.widgetConfig) {
-      return of<RecalculationRules | null>(null);
+      return of<any>(null);
     }
 
     const method = this.resolveMethod(apiUrl, recalculation.method);
 
     this.apiSyncing = true;
-    this.syncMessage = 'Syncing derived columns...';
-    this.updateSyncStateColumns('Syncing...', this.getConfiguredSyncStateColor('pending'));
+    this.syncMessage = 'Running recalculation...';
     this.cdr.markForCheck();
 
     const requestPayload = {
@@ -831,10 +779,9 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
       .pipe(
         catchError(() => {
           this.apiSyncing = false;
-          this.syncMessage = 'Sync failed. JSON rule set could not be loaded.';
-          this.updateSyncStateColumns('Sync failed', this.getConfiguredSyncStateColor('error'));
+          this.syncMessage = 'Recalculation failed. API response could not be loaded.';
           this.cdr.markForCheck();
-          return of<RecalculationRules | null>(null);
+          return of<any>(null);
         }),
       );
   }
@@ -844,90 +791,21 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return !!recalculation?.apiUrl && recalculation.enabled !== false && this.editedCellCount >= this.editTriggerCount;
   }
 
-  private applyRecalculationRules(response: any): void {
+  private applyRecalculationResponse(response: any): void {
     const recalculation = this.widgetConfig?.recalculation;
     if (!recalculation) {
       return;
     }
 
-    const rules = this.extractRecalculationRules(response, recalculation.responsePath);
-    const weights = rules.weights || {};
-    const formula = this.resolveFormulaKeys(recalculation);
-    const outputs = this.resolveOutputKeys(recalculation);
-    const scoreKey = outputs.score || 'healthScore';
-    const scoreColorKey = outputs.scoreColor || 'healthColor';
-    const projectionKey = outputs.projection || 'projectedRevenue';
-    const statusKey = outputs.status || 'autoStatus';
-    const statusColorKey = outputs.statusColor || 'autoStatusColor';
-    const syncMessage = rules.syncMessage || `Synced after ${this.editedCellCount} edits`;
-
-    this.rows = this.rows.map((row) => {
-      const confidence = this.toFiniteNumber(row[formula.confidenceKey || 'confidence']);
-      const priceLift = this.toFiniteNumber(row[formula.priceLiftKey || 'priceLift']);
-      const risk = this.toFiniteNumber(row[formula.riskKey || 'risk']);
-      const resourceLoad = this.toFiniteNumber(row[formula.resourceLoadKey || 'resourceLoad']);
-      const baseValue = this.toFiniteNumber(row[formula.baseValueKey || 'baseRevenue']);
-
-      const score =
-        25
-        + (confidence * this.toFiniteNumber(weights['confidence']))
-        + (priceLift * this.toFiniteNumber(weights['priceLift']))
-        - (risk * this.toFiniteNumber(weights['riskPenalty']))
-        - (resourceLoad * this.toFiniteNumber(weights['resourceLoadPenalty']))
-        + (this.editedCellCount * this.toFiniteNumber(weights['editedCellBonus']));
-
-      const boundedScore = Math.max(0, Math.min(100, Math.round(score)));
-      const statusBand = this.resolveStatusBand(boundedScore, rules.statusBands || []);
-      const projectedRevenue =
-        (baseValue * (1 + priceLift / 100))
-        + (confidence * this.toFiniteNumber(rules.projectionConfidenceBonus))
-        - (risk * this.toFiniteNumber(rules.projectionRiskPenalty))
-        - (resourceLoad * this.toFiniteNumber(rules.projectionLoadPenalty));
-
-      return {
-        ...row,
-        [scoreKey]: boundedScore,
-        [scoreColorKey]: statusBand.color,
-        [projectionKey]: this.roundValue(projectedRevenue, 2),
-        [statusKey]: statusBand.label,
-        [statusColorKey]: statusBand.color,
-      };
-    });
+    const payload = recalculation.responsePath ? this.getValueByPath(response, recalculation.responsePath) : response;
+    const nextRows = this.extractRowsFromSource(payload, { rowsPath: undefined, dataKey: undefined });
+    if (Array.isArray(nextRows) && nextRows.length > 0) {
+      this.rows = nextRows;
+    }
 
     this.apiSyncing = false;
-    this.syncMessage = syncMessage;
-    this.updateSyncStateColumns(syncMessage, this.getConfiguredSyncStateColor('success'));
+    this.syncMessage = String(payload?.syncMessage || recalculation.syncMessage || `Synced after ${this.editedCellCount} edits`);
     this.cdr.markForCheck();
-  }
-
-  private updateSyncStateColumns(message: string, color: string): void {
-    const outputs = this.resolveOutputKeys(this.widgetConfig?.recalculation);
-    const syncKey = outputs.syncState || 'syncState';
-    const syncColorKey = outputs.syncColor || 'syncColor';
-    this.rows = this.rows.map((row) => ({
-      ...row,
-      [syncKey]: message,
-      ...(color ? { [syncColorKey]: color } : {}),
-    }));
-  }
-
-  private extractRecalculationRules(response: any, responsePath?: string): RecalculationRules {
-    const fromPath = responsePath ? this.getValueByPath(response, responsePath) : undefined;
-    const candidate = fromPath ?? response;
-    return candidate && typeof candidate === 'object' ? candidate as RecalculationRules : {};
-  }
-
-  private resolveStatusBand(score: number, bands: RecalculationBand[]): { label: string; color: string } {
-    const sortedBands = [...bands].sort((left, right) => this.toFiniteNumber(right.min) - this.toFiniteNumber(left.min));
-    const band = sortedBands.find((item) => score >= this.toFiniteNumber(item.min));
-    return {
-      label: band?.label || 'Pending',
-      color: band?.color || '',
-    };
-  }
-
-  private getConfiguredSyncStateColor(state: 'pending' | 'success' | 'error'): string {
-    return String(this.widgetConfig?.recalculation?.syncStateColors?.[state] || '');
   }
 
   private registerEdit(scope: SmartTableScope, rowIndex: number, row: any, column: SmartTableColumn): void {
@@ -994,7 +872,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
 
   private getPendingSyncMessage(): string {
     if (this.editedCellCount >= this.editTriggerCount) {
-      return this.apiSyncing ? 'Syncing derived columns...' : 'Edit threshold met. Derived columns will sync automatically.';
+      return this.apiSyncing ? 'Running recalculation...' : 'Edit threshold met. Recalculation will run automatically.';
     }
 
     const remaining = this.editTriggerCount - this.editedCellCount;
@@ -1309,11 +1187,6 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
-  private roundValue(value: number, decimals: number): number {
-    const factor = 10 ** decimals;
-    return Math.round(value * factor) / factor;
-  }
-
   private getColumnDecimals(column: SmartTableColumn, fallback = 0): number {
     const raw = Number(column.decimals);
     if (!Number.isFinite(raw) || raw < 0) {
@@ -1536,40 +1409,6 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
     }
 
     return override;
-  }
-
-  private resolveFormulaKeys(recalculation?: SmartTableRecalculationConfig): SmartTableFormulaConfig {
-    const formula = recalculation?.formula || {};
-    const inputKeys = recalculation?.inputKeys || {};
-
-    return {
-      confidenceKey: formula.confidenceKey || inputKeys.confidence,
-      priceLiftKey: formula.priceLiftKey || inputKeys.priceLift,
-      riskKey: formula.riskKey || inputKeys.risk,
-      resourceLoadKey: formula.resourceLoadKey || inputKeys.resourceLoad,
-      baseValueKey: formula.baseValueKey || inputKeys.baseRevenue,
-    };
-  }
-
-  private resolveOutputKeys(recalculation?: SmartTableRecalculationConfig): {
-    score?: string;
-    scoreColor?: string;
-    projection?: string;
-    status?: string;
-    statusColor?: string;
-    syncState?: string;
-    syncColor?: string;
-  } {
-    const outputKeys = recalculation?.outputKeys || {};
-    return {
-      score: outputKeys.score || recalculation?.scoreKey,
-      scoreColor: outputKeys.scoreColor || recalculation?.scoreColorKey,
-      projection: outputKeys.projection || recalculation?.projectionKey,
-      status: outputKeys.status || recalculation?.statusKey,
-      statusColor: outputKeys.statusColor || recalculation?.statusColorKey,
-      syncState: outputKeys.syncState || recalculation?.syncKey,
-      syncColor: outputKeys.syncColor || recalculation?.syncColorKey,
-    };
   }
 
   private createEmptyTableState(scope: SmartTableScope): SmartTableViewState {
