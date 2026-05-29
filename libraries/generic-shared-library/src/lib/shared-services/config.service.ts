@@ -42,7 +42,8 @@ export class ConfigService {
     for (const key of Object.keys(params)) {
       if (ConfigService.INTERNAL_KEYS.has(key)) continue;
       if (key.startsWith('widget-')) continue;
-      cleaned[key] = params[key];
+      const value = params[key];
+      cleaned[key] = Array.isArray(value) ? value.flat(Infinity) : value;
     }
     return cleaned;
   }

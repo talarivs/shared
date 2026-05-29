@@ -137,7 +137,7 @@ export class GlobalFilterComponent {
             filter?.isfirstOptionDefault;
 
           if (shouldApplyDefault) {
-            const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
+            const defaultValue = this.resolveConfiguredDefaultValue(filter, options);
             control?.setValue(defaultValue, { emitEvent: false });
             this.globalFilterService.updateFilterSelection(
               filter?.key,
@@ -233,7 +233,7 @@ export class GlobalFilterComponent {
 
               if (options?.length > 0 && !!filter?.isfirstOptionDefault) {
                 if (isEmptyValue || this.autoPatchedKeys.has(filter?.key)) {
-                  const defaultValue = filter.isMultiSelect ? [options[0]] : options[0];
+                  const defaultValue = this.resolveConfiguredDefaultValue(filter, options);
                   control?.setValue(defaultValue, { emitEvent: false });
 
                   this.globalFilterService.updateFilterSelection(
@@ -675,6 +675,29 @@ export class GlobalFilterComponent {
       value === '' ||
       (Array.isArray(value) && value.length === 0)
     );
+  }
+
+  private resolveConfiguredDefaultValue(filter: any, options: any[]): any {
+    if (!options?.length) {
+      return filter?.isMultiSelect ? [] : null;
+    }
+
+    const configuredDefault = filter?.defaultValue;
+    if (configuredDefault !== undefined && configuredDefault !== null && configuredDefault !== '') {
+      if (filter?.isMultiSelect) {
+        const configuredValues = Array.isArray(configuredDefault)
+          ? configuredDefault
+          : [configuredDefault];
+        const matchedValues = configuredValues.filter((value) => options.includes(value));
+        if (matchedValues.length) {
+          return matchedValues;
+        }
+      } else if (options.includes(configuredDefault)) {
+        return configuredDefault;
+      }
+    }
+
+    return filter?.isMultiSelect ? [options[0]] : options[0];
   }
   download(url: string) {
     const payload = this.globalFilterService.buildPayload(this.config, this.getWhereCondition());
