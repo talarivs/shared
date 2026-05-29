@@ -40,7 +40,7 @@
   let-emptyMessage="emptyMessage"
   let-scope="scope"
 >
-  <div class="table-scroll" [style.max-height]="tableHeight">
+  <div class="table-scroll" [style.max-height]="scope === 'main' ? null : tableHeight">
     <table class="smart-table-grid">
       <thead>
         <tr>

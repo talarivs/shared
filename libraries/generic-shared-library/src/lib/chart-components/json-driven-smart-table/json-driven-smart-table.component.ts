@@ -146,6 +146,7 @@ interface SmartTableConfig {
   columns?: SmartTableColumn[];
   headerValues?: Record<string, string>;
   tableHeight?: string | number;
+  height?: string | number;
   emptyStateMessage?: string;
   rowPopup?: SmartTableRowPopupConfig;
   themeOverrides?: DeepPartial<Theme>;
@@ -202,7 +203,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   apiSyncing = false;
   errorMessage = '';
   syncMessage = '';
-  tableHeight = '28rem';
+  tableHeight = 'var(--dvm-chart-height-lg, 58vh)';
   columns: SmartTableColumn[] = [];
   rows: any[] = [];
   widgetConfig: SmartTableConfig | null = null;
@@ -356,7 +357,7 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
   applyWidgetConfig(config: SmartTableConfig): void {
     this.widgetConfig = config;
     this.columns = this.normalizeColumns(config);
-    this.tableHeight = this.normalizeCssSize(config.tableHeight || '28rem');
+    this.tableHeight = this.resolveTableHeight(config);
     this.applyResolvedTheme();
 
     if (this.columns.length === 0) {
@@ -1198,6 +1199,15 @@ export class JsonDrivenSmartTableComponent implements OnInit, OnDestroy {
 
   private normalizeCssSize(value: string | number): string {
     return typeof value === 'number' ? `${value}px` : String(value);
+  }
+
+  private resolveTableHeight(config: SmartTableConfig): string {
+    const configured = config.tableHeight ?? config.height;
+    if (configured !== undefined && configured !== null && configured !== '') {
+      return this.normalizeCssSize(configured);
+    }
+
+    return this.responsiveLayoutService.resolveWidgetHeight(config);
   }
 
   private getValueByPath(source: any, path: string): any {
