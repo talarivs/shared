@@ -4,6 +4,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { NgxEchartsModule } from 'ngx-echarts';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
@@ -197,6 +198,8 @@ export class QuadBubbleChartComponent implements AfterViewInit, OnDestroy {
         },
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.chart.setOption(option, true);
     this.setupBubbleClickEvent();

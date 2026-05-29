@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { debounceTime, distinctUntilChanged, startWith, Subject, Subscription, switchMap, takeUntil } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ThemeService } from '../../shared-services/theme.service';
@@ -428,6 +429,7 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
         ],
       },
     };
+    applyRoleVisibilityToOption(option, this.data);
     this.myChart.setOption(option);
     setTimeout(() => {
       this.myChart.hideLoading();

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 // import { ConfigService } from '../../shared-services/config.service';
 // import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ConfigService} from '@shared-lib/shared-services/config.service';
@@ -436,6 +437,8 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
     } catch (e) {
       // ignore legend wiring errors
     }
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.chart.setOption(option, true);
     // Ensure chart is resized to current container size

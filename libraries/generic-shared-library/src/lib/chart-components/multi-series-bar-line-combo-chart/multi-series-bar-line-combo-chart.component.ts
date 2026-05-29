@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, Input, OnDestroy, inject } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
@@ -501,6 +502,8 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       yAxis: yAxisOptions as any,
       series: annotatedSeries as any,
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();

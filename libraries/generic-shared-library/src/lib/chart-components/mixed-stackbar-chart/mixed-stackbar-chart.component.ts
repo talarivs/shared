@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy, ViewChild, ElementRef, HostListener } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { ConfigService } from '@shared-lib/shared-services/config.service';
 import { GlobalFilterService } from '@shared-lib/shared-services/global-filter-service';
 import { formatStat } from '@shared-lib/utils/format.utils';
@@ -855,6 +856,7 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
 
     console.log('Chart option:', option);
     try {
+      applyRoleVisibilityToOption(option, this.data);
       this.myChart.setOption(option, true);
       this.originalOption = JSON.parse(JSON.stringify(option));
       this.myChart.hideLoading();

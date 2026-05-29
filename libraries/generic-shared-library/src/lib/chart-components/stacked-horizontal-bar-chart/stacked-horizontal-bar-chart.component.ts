@@ -10,6 +10,7 @@ import {
   inject
 } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subject, Subscription, takeUntil, switchMap, of } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
@@ -399,6 +400,11 @@ export class StackedHorizontalBarChartComponent
     const series1Reversed = series1.slice().reverse();
 
     const widgetChartConfig = (this._data && this._data.chartConfig) || (this.data && this.data.chartConfig) || {};
+    const showTooltip = widgetChartConfig?.tooltip?.show !== false;
+    const showLabels =
+      widgetChartConfig?.showLabels !== false &&
+      widgetChartConfig?.showDataLabels !== false &&
+      widgetChartConfig?.showBarLabels !== false;
     const labelThresholdPercent = (typeof widgetChartConfig.labelThresholdPercent === 'number') ? widgetChartConfig.labelThresholdPercent : 15;
     const labelMinTotal = (typeof widgetChartConfig.labelMinTotal === 'number') ? widgetChartConfig.labelMinTotal : 1;
 
@@ -417,6 +423,7 @@ export class StackedHorizontalBarChartComponent
     const option = {
       grid: gridConfig,
       tooltip: {
+        show: showTooltip,
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         backgroundColor: theme.tooltip?.bg || '#fff',
@@ -450,7 +457,7 @@ export class StackedHorizontalBarChartComponent
           type: 'bar',
           stack: 'total',
           label: {
-            show: true,
+            show: showLabels,
             position: 'inside',
             color: getContrastingTextColor(cumminsColor),
             formatter: (params: any) => {
@@ -471,7 +478,7 @@ export class StackedHorizontalBarChartComponent
           type: 'bar',
           stack: 'total',
           label: {
-            show: true,
+            show: showLabels,
             position: 'inside',
             color: getContrastingTextColor(nonCumminsColor),
             formatter: (params: any) => {
@@ -497,7 +504,7 @@ export class StackedHorizontalBarChartComponent
           tooltip: { show: false },
           silent: true,
           label: {
-            show: true,
+            show: showLabels,
             position: 'right',
             color: theme.chart?.dataLabelOutside || theme.chart?.textColor || '#0A0A0A',
             formatter: (params: any) => {
@@ -508,6 +515,7 @@ export class StackedHorizontalBarChartComponent
         }
       ]
     };
+    applyRoleVisibilityToOption(option, this.data);
     this.chartInstance.setOption(option, true);
 
     // Setup click events for cross-filtering
