@@ -11,6 +11,7 @@ import {
   inject,
 } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
@@ -325,6 +326,8 @@ export class NamedBarChartWithDivisionComponent implements AfterViewInit, OnChan
           ]
         : undefined,
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();

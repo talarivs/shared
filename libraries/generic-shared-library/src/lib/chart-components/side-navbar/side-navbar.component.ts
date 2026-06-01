@@ -83,6 +83,7 @@ export class SideNavbarComponent implements OnDestroy {
   isDarkTheme = false;
   dashboardTitle = '';
   dashboardTitlePosition: 'top' | 'below' | 'default' = 'default';
+  dashboardTitleFontSize = '';
 
   /** Drives the toolbar "Save Theme" button visibility — true after the user
    * hits Apply & Preview in the Theme Options dialog and not yet committed. */
@@ -340,6 +341,7 @@ export class SideNavbarComponent implements OnDestroy {
     this.dashboardTitleSub = this.dashboardTitleService.state$.subscribe((state) => {
       this.dashboardTitle = state.title;
       this.dashboardTitlePosition = state.position;
+      this.dashboardTitleFontSize = state.fontSize;
     });
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (isLoggedIn) {

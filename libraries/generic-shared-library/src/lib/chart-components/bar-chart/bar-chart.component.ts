@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
@@ -111,6 +112,9 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
 
     const tooltipCfg = this.data?.chartConfig?.tooltip;
     const formatter = buildConfigurableTooltipFormatter(tooltipCfg);
+    const showTooltip = tooltipCfg?.show !== false;
+    const labelsAllowed = this.data?.chartConfig?.showLabels !== false;
+    const showDataLabels = labelsAllowed && this.data?.chartConfig?.showDataLabels === true;
 
     const categories = chartData?.category || [];
     const enableDoubleXAxis = this.data?.enableDoubleXAxis === true;
@@ -121,23 +125,33 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
       type: 'category',
       data: categories,
       triggerEvent: true,
+      axisLabel: { show: labelsAllowed },
     };
     const secondaryX = buildSecondaryXAxisOption(this.data, categories);
+    if (secondaryX && !labelsAllowed) {
+      secondaryX.axis.axisLabel = { ...(secondaryX.axis.axisLabel || {}), show: false };
+    }
     const xAxisOption = secondaryX ? [primaryXAxis, secondaryX.axis] : primaryXAxis;
 
     // Build primary y-axis
+    const yAxisLabel = buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis);
     const primaryYAxis: any = {
       type: 'value',
       triggerEvent: true,
-      ...(buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis)
-        ? { axisLabel: buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis) }
-        : {}),
+      axisLabel: {
+        ...(yAxisLabel || {}),
+        show: labelsAllowed && yAxisLabel?.show !== false,
+      },
     };
     const secondaryY = buildSecondaryYAxisOption(this.data);
+    if (secondaryY && !labelsAllowed) {
+      secondaryY.axisLabel = { ...(secondaryY.axisLabel || {}), show: false };
+    }
     const yAxisOption = secondaryY ? [primaryYAxis, secondaryY] : primaryYAxis;
 
     const option = {
       tooltip: {
+        show: showTooltip,
         trigger: tooltipCfg?.trigger || 'axis',
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
@@ -161,9 +175,15 @@ export class BarChartComponent implements AfterViewInit, OnDestroy {
           type: 'bar',
           data: chartData?.value || [],
           itemStyle: { color: theme.chart?.palette?.[0] || '#5470C6' },
+          label: {
+            show: showDataLabels,
+            position: 'top',
+          },
         },
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option, true);
     setTimeout(() => {

@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
@@ -402,6 +403,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
       this.selectedDataIndex = null;
     }
 
+    applyRoleVisibilityToOption(option, this.data);
+
     this.myChart.setOption(option);
     setTimeout(() => {
       this.myChart.hideLoading();
@@ -669,6 +672,8 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
         },
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     chart.setOption(option);
   }

@@ -53,6 +53,10 @@ export class ComparisonBarChartComponent implements OnDestroy {
   }
 
   protected get comparisonBubblesEnabled(): boolean {
+    if (this.data?.chartConfig?.showLabels === false || this.data?.chartConfig?.showDataLabels === false) {
+      return false;
+    }
+
     const raw = this.data?.showComparisonBubbles;
     if (raw === undefined || raw === null) {
       return true;
@@ -70,6 +74,10 @@ export class ComparisonBarChartComponent implements OnDestroy {
   }
 
   shouldShowValues(): boolean {
+    if (this.data?.chartConfig?.showDataLabels === false) {
+      return false;
+    }
+
     const raw = this.data?.showValues;
     if (raw === undefined || raw === null) {
       return true;
@@ -83,6 +91,10 @@ export class ComparisonBarChartComponent implements OnDestroy {
   }
 
   shouldShowLabels(): boolean {
+    if (this.data?.chartConfig?.showLabels === false) {
+      return false;
+    }
+
     const raw = this.data?.showLabels;
     if (raw === undefined || raw === null) {
       return true;
@@ -96,6 +108,10 @@ export class ComparisonBarChartComponent implements OnDestroy {
   }
 
   getBottomLabel(): string {
+    if (!this.shouldShowLabels()) {
+      return '';
+    }
+
     return `${this.data?.bottomLabel ?? this.data?.xAxisLabel ?? this.data?.axisLabel ?? ''}`.trim();
   }
 

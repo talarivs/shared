@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
@@ -680,6 +681,8 @@ const barSeriesName =
     // Store labels for click handling
     this.visEngineLabels = visEngineLabels;
     this.visYearLabels = visYearLabels;
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.chart.setOption(option, true);
 

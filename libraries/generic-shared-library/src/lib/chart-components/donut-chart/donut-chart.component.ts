@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
@@ -284,6 +285,8 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
         },
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option);
     this.originalSeriesData = JSON.parse(JSON.stringify(seriesData));
