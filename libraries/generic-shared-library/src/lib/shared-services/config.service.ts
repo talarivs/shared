@@ -19,6 +19,10 @@ export class ConfigService {
    */
   private inFlightRequests = new Map<string, Observable<any>>();
 
+  private isAbsoluteUrl(url: string): boolean {
+    return /^https?:\/\//i.test(url);
+  }
+
   private resolveHeaders(data?: any, filters?: any): Record<string, string> {
     const providedHeaders = {
       ...(data?.headers || {}),
@@ -278,7 +282,7 @@ export class ConfigService {
 
     // Prepend Base URL if relative (skip for local assets)
     const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
+    if (!isLocalAssets && !this.isAbsoluteUrl(url)) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
@@ -440,7 +444,7 @@ export class ConfigService {
 
     // Prepend Base URL if relative (skip for local assets)
     const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
+    if (!isLocalAssets && !this.isAbsoluteUrl(url)) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
@@ -476,7 +480,7 @@ export class ConfigService {
     headers?: Record<string, string>,
   ): Observable<any> {
     const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
+    if (!isLocalAssets && !this.isAbsoluteUrl(url)) {
       const baseUrl = environment.URL.endsWith('/')
         ? environment.URL.slice(0, -1)
         : environment.URL;
