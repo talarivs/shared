@@ -7,6 +7,7 @@ export interface EnvironmentConfig {
   HELP_URL?: string;
   FEEDBACK_URL?: string;
   API_URL?: string;
+  USE_ALT_SIDENAV?: boolean | string;
 }
 
 export const ENVIRONMENT_CONFIG = new InjectionToken<EnvironmentConfig>('ENVIRONMENT_CONFIG');

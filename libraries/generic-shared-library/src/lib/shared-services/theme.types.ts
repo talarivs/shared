@@ -14,6 +14,7 @@ export interface SidebarTheme {
   bg: string;
   text: string;
   hoverBg: string;
+  hoverText?: string;
   activeBg: string;
   borderColor: string;
 }

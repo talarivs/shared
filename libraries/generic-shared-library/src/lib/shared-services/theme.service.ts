@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable, of } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import * as echarts from 'echarts';
 import { LayoutService } from './layout.service';
+import { ENVIRONMENT_CONFIG, EnvironmentConfig } from './environment-config.token';
 import {
   Theme,
   DeepPartial,
@@ -103,6 +104,24 @@ const FIXED_STAT_CARD = {
   valueColor: '#0A0A0A',
   borderColor: 'rgba(0, 0, 0, 0.2)',
   shadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+};
+
+const ALT_SIDENAV_NAV_THEME: DeepPartial<Theme> = {
+  layout: {
+    sidebar: {
+      bg: '#DA291C',
+      text: '#ffffff',
+      hoverBg: '#b820184a',
+      hoverText: '#000000',
+      activeBg: '#ffffff',
+      borderColor: 'transparent',
+    },
+    toolbar: {
+      bg: '#000000',
+      text: '#ffffff',
+      shadow: '0 2px 8px rgba(0, 0, 0, 0.24)',
+    },
+  },
 };
 
 /**
@@ -209,8 +228,17 @@ export class ThemeService {
    * LayoutService doesn't import ThemeService, so no cycle.
    */
   private layoutService = inject(LayoutService);
+  private environmentConfig = inject<EnvironmentConfig | null>(
+    ENVIRONMENT_CONFIG,
+    { optional: true },
+  );
 
   constructor(private http: HttpClient) {}
+
+  private getAltSidenavOverrides(): DeepPartial<Theme> | null {
+    const flag = this.environmentConfig?.USE_ALT_SIDENAV;
+    return flag === true || flag === 'true' ? ALT_SIDENAV_NAV_THEME : null;
+  }
 
   // ── User preference (light/dark toggle) ─────────────────────────
 
@@ -684,6 +712,7 @@ export class ThemeService {
       lockChartPalette(this.centralTheme)!,
       this.dashboardOverrides,
       this.customOverrides,
+      this.getAltSidenavOverrides(),
       widgetOverrides,
     );
   }
@@ -717,6 +746,7 @@ export class ThemeService {
       lockChartPalette(this.centralTheme)!,
       this.dashboardOverrides,
       this.customOverrides,
+      this.getAltSidenavOverrides(),
     );
     this.applyThemeTokensTo(theme);
     this.registerEChartsTheme(theme);
@@ -729,7 +759,11 @@ export class ThemeService {
    */
   previewMerge(customOverrides?: DeepPartial<Theme>): Theme | null {
     if (!this.centralTheme) return null;
-    return deepMerge(lockChartPalette(this.centralTheme)!, customOverrides);
+    return deepMerge(
+      lockChartPalette(this.centralTheme)!,
+      customOverrides,
+      this.getAltSidenavOverrides(),
+    );
   }
 
   /**
@@ -765,6 +799,11 @@ export class ThemeService {
     set('--dvm-sidebar-bg', theme.layout.sidebar.bg);
     set('--dvm-sidebar-text', theme.layout.sidebar.text);
     set('--dvm-sidebar-hover-bg', theme.layout.sidebar.hoverBg);
+    if (theme.layout.sidebar.hoverText) {
+      set('--dvm-sidebar-hover-text', theme.layout.sidebar.hoverText);
+    } else {
+      target.style.removeProperty('--dvm-sidebar-hover-text');
+    }
     set('--dvm-sidebar-active-bg', theme.layout.sidebar.activeBg);
     set('--dvm-sidebar-border-color', theme.layout.sidebar.borderColor);
 
