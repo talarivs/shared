@@ -61,6 +61,8 @@ import { NamedBarChartWithDivisionComponent } from '@shared-lib/chart-components
 import { JsonDrivenSmartTableComponent } from '@shared-lib/chart-components/json-driven-smart-table/json-driven-smart-table.component';
 import { AxisDriversComponent } from '@shared-lib/global-components/axis-drivers/axis-drivers.component';
 import { PricingLeverSliderComponent } from '@shared-lib/global-components/pricing-lever-slider/pricing-lever-slider.component';
+import { GroupedBarChartWithStatusTableComponent } from '@shared-lib/chart-components/grouped-bar-chart-with-status-table/grouped-bar-chart-with-status-table.component';
+import { PricePlannerComponent } from '@shared-lib/chart-components/price-planner/price-planner.component';
 
 @Injectable({
     providedIn: 'root'
@@ -272,12 +274,18 @@ export class ChartRendererService {
             case 'named-bar-chart-with-division':
                 component = NamedBarChartWithDivisionComponent;
                 break;    
+            case 'grouped-bar-chart-with-status-table':
+                component = GroupedBarChartWithStatusTableComponent;
+                break;
             case 'axis-drivers':
                 component = AxisDriversComponent;
                 break;
             case 'pricing-lever-slider':
                 component = PricingLeverSliderComponent;
                 break;    
+            case 'price-planner':
+                component = PricePlannerComponent;
+                break;
 
             default:
                 console.error(`Unknown chart type: ${type}`);

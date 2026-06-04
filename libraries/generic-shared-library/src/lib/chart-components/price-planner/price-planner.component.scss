@@ -1,0 +1,292 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.price-planner-shell {
+  width: 100%;
+  height: 100%;
+}
+
+.price-planner-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  border: 1px solid var(--dvm-card-border-color, #ebe6e1);
+  border-radius: var(--dvm-card-border-radius, 14px);
+  background: var(--dvm-card-bg, #ffffff);
+  box-shadow: var(--dvm-card-shadow, 0 12px 32px rgba(15, 23, 42, 0.06));
+  overflow: hidden;
+}
+
+.price-planner-card--loading {
+  min-height: 320px;
+  align-items: center;
+  justify-content: center;
+}
+
+.price-planner-card__loading {
+  color: #6b7280;
+  font-size: calc(14px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 600;
+}
+
+.price-planner-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dvm-card-border-color, #ebe6e1) 68%, #ffffff 32%);
+}
+
+.price-planner-card__title-block {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.price-planner-card__title {
+  margin: 0;
+  color: var(--dvm-content-heading-text, #111827);
+  font-size: calc(24px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.price-planner-card__subtitle {
+  margin: 4px 0 0;
+  color: #9ca3af;
+  font-size: calc(12px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  line-height: 1.35;
+}
+
+.price-planner-card__close {
+  flex: 0 0 auto;
+  width: calc(28px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  height: calc(28px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #9ca3af;
+  font-size: calc(24px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.price-planner-card__content {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.price-planner-card__error {
+  margin-bottom: 12px;
+  color: #dc2626;
+  font-size: calc(12px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+}
+
+.planner-sliders,
+.planner-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.planner-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.planner-slider + .planner-slider,
+.planner-field + .planner-field {
+  padding-top: 2px;
+}
+
+.planner-slider__top,
+.planner-results__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.planner-slider__label,
+.planner-field__label,
+.planner-results__label {
+  color: #374151;
+  font-size: calc(14px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.planner-slider__value {
+  color: #16a34a;
+  font-size: calc(14px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.planner-slider__control {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.planner-slider__control ::ng-deep .mdc-slider__track--inactive {
+  background-color: #dbe3ef;
+  opacity: 1;
+}
+
+.planner-slider__control ::ng-deep .mdc-slider__track--active_fill,
+.planner-slider__control ::ng-deep .mdc-slider__thumb-knob {
+  border-color: #16a34a;
+  background-color: #16a34a;
+}
+
+.planner-slider__limits {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -2px;
+  color: #9ca3af;
+  font-size: calc(11px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+}
+
+.planner-slider__helper,
+.planner-field__helper {
+  margin: 0;
+  color: #b5bcc7;
+  font-size: calc(11px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  line-height: 1.35;
+}
+
+.planner-field__control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(44px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--dvm-card-border-color, #ebe6e1) 85%, #ffffff 15%);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.planner-field__control.readonly {
+  background: color-mix(in srgb, var(--dvm-card-body-bg, #ffffff) 88%, #f3f4f6 12%);
+}
+
+.planner-field__input,
+.planner-field__readonly {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #111827;
+  font-size: calc(15px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 700;
+}
+
+.planner-field__input {
+  border: 0;
+  padding: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.planner-field__readonly {
+  display: flex;
+  align-items: center;
+  min-height: calc(42px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+}
+
+.planner-field__prefix,
+.planner-field__suffix {
+  color: #6b7280;
+  font-size: calc(14px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 700;
+}
+
+.planner-results {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed color-mix(in srgb, var(--dvm-card-border-color, #ebe6e1) 72%, #ffffff 28%);
+}
+
+.planner-results__title {
+  margin: 0 0 14px;
+  color: #9ca3af;
+  font-size: calc(12px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.planner-results__row + .planner-results__row {
+  margin-top: 10px;
+}
+
+.planner-results__value {
+  color: #111827;
+  font-size: calc(14px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 800;
+  text-align: right;
+}
+
+.planner-messages {
+  margin-top: 14px;
+}
+
+.planner-messages__success,
+.planner-messages__error {
+  font-size: calc(12px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 600;
+}
+
+.planner-messages__success {
+  color: #16a34a;
+}
+
+.planner-messages__error {
+  color: #dc2626;
+}
+
+.planner-actions {
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.planner-actions__button {
+  width: 100%;
+  min-height: calc(44px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  border: 0;
+  border-radius: 8px;
+  font-size: calc(14px * var(--price-planner-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(220, 38, 38, 0.18);
+}
+
+.planner-actions__button:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+
+@media (max-width: 767.98px) {
+  .price-planner-card__header,
+  .price-planner-card__content {
+    padding: 14px;
+  }
+
+  .planner-slider__top,
+  .planner-results__row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .planner-slider__value,
+  .planner-results__value {
+    text-align: left;
+  }
+}
