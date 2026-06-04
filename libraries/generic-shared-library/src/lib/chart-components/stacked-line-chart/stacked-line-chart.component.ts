@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, HostListener, Input, OnDestroy, inject } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
@@ -215,6 +216,8 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
       yAxis: yAxisOption,
       series: coloredSeries as any,
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();

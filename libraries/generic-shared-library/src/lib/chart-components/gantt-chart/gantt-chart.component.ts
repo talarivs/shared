@@ -10,6 +10,7 @@ import {
   inject,
 } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperInstance, ChartWrapperService } from '../../shared-services/chart-wrapper.service';
@@ -1147,7 +1148,9 @@ export class GanttChartComponent implements AfterViewInit, OnDestroy {
     this.resolvedCardHeight = this.resolveCardHeight(this.resolvedHeight);
     this.chartHost.nativeElement.style.height = this.resolvedHeight;
 
-    this.myChart.setOption(this.buildOption(visibleTasks, this.currentMode, this.currentDomain), true);
+    const option = this.buildOption(visibleTasks, this.currentMode, this.currentDomain);
+    applyRoleVisibilityToOption(option, this.data);
+    this.myChart.setOption(option, true);
     this.myChart.hideLoading();
     this.wrapper.afterRender();
     setTimeout(() => this.myChart?.resize(), 0);

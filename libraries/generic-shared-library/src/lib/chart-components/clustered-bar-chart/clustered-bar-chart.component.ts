@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
@@ -374,9 +375,12 @@ const startIdx = page * this.maxVisibleCategories;
       return n.toLocaleString('en-US');
     };
     const fmtNumber = (v: any) => (typeof v === 'number' ? formatCompact(v) : v);
+    const showLabels = this.data?.chartConfig?.showLabels !== false && this.data?.chartConfig?.showDataLabels !== false;
+    const showTooltip = this.data?.chartConfig?.tooltip?.show !== false;
 
     const option: echarts.EChartsOption = {
       tooltip: {
+        show: showTooltip,
         // show all series values for the hovered category, stacked vertically
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
@@ -388,6 +392,7 @@ const startIdx = page * this.maxVisibleCategories;
         },
         position: (pos: any) => [pos[0], Math.max(pos[1] - 12, 8)],
         formatter: (params: any) => {
+          if (!showTooltip) return '';
           if (!params) return '';
           const items = Array.isArray(params) ? params : [params];
           const idx = items[0]?.dataIndex ?? 0;
@@ -449,7 +454,7 @@ const startIdx = page * this.maxVisibleCategories;
         splitLine: { show: false },
         axisLine: { show: true },
         axisLabel: {
-          show: true,
+          show: showLabels,
           formatter: (value: number) => {
             return `${value}%`;
           }
@@ -479,7 +484,7 @@ const startIdx = page * this.maxVisibleCategories;
         type: 'bar',
         barGap: '20%',
         label: {
-          show: true,
+          show: showLabels,
           position: 'right',
           fontSize: sc(10),
           color: theme.chart?.textColor || '#333',
@@ -503,6 +508,7 @@ const startIdx = page * this.maxVisibleCategories;
     (option as any).legend = legendObj;
 
     console.log('ClusteredBar: Setting chart option with', this.visibleCategories.length, 'visible categories');
+    applyRoleVisibilityToOption(option, this.data);
     this.chart.setOption(option, true);
     // Ensure chart is resized to current container size
     setTimeout(() => this.chart?.resize(), 0);

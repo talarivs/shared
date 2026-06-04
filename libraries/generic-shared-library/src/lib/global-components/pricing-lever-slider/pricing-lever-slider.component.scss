@@ -1,0 +1,145 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.pricing-lever-slider {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: clamp(14px, 2.5%, 28px);
+  background: var(--dvm-card-bg, var(--dvm-card-body-bg, #ffffff));
+  color: var(--dvm-content-text, #0a0a0a);
+  overflow: auto;
+}
+
+.pricing-lever-slider__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pricing-lever-slider__title {
+  margin: 0;
+  min-width: 0;
+  color: var(--dvm-content-heading-text, var(--dvm-content-text, #0a0a0a));
+  font-size: calc(20px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 700;
+  line-height: calc(28px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+  overflow-wrap: anywhere;
+}
+
+.pricing-lever-slider__highlight {
+  display: inline;
+  padding: 0 4px;
+  background: var(--dvm-legend-active-bg, #dff1e4);
+  color: var(--dvm-content-heading-text, #0a0a0a);
+}
+
+.pricing-lever-slider__input-wrap {
+  display: inline-grid;
+  grid-template-columns: auto minmax(70px, 90px) auto;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  color: var(--dvm-content-text, #0a0a0a);
+  font-size: calc(13px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+}
+
+.pricing-lever-slider__input-label {
+  color: var(--dvm-muted-text, var(--dvm-content-text, #505050));
+  font-weight: 500;
+}
+
+.pricing-lever-slider__input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--dvm-card-border-color, rgba(3, 0, 0, 0.2));
+  border-radius: var(--dvm-card-border-radius, 8px);
+  padding: 6px 8px;
+  background: var(--dvm-card-body-bg, #ffffff);
+  color: var(--dvm-form-input-text, var(--dvm-content-text, #0a0a0a));
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pricing-lever-slider__input:focus {
+  border-color: var(--dvm-btn-primary-bg, #2563eb);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dvm-btn-primary-bg, #2563eb) 20%, transparent);
+}
+
+.pricing-lever-slider__track-row {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-top: clamp(20px, 4vh, 34px);
+}
+
+.pricing-lever-slider__range-label {
+  color: var(--dvm-content-text, #0a0a0a);
+  font-size: calc(14px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 500;
+  line-height: calc(20px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+  white-space: nowrap;
+}
+
+.pricing-lever-slider__slider {
+  width: 100%;
+}
+
+.pricing-lever-slider__slider ::ng-deep .mdc-slider__track--inactive {
+  background-color: var(--dvm-card-border-color, #c9c9b8);
+  opacity: 1;
+}
+
+.pricing-lever-slider__slider ::ng-deep .mdc-slider__track--active_fill,
+.pricing-lever-slider__slider ::ng-deep .mdc-slider__thumb-knob {
+  border-color: var(--dvm-btn-primary-bg, #4472c4);
+  background-color: var(--dvm-btn-primary-bg, #4472c4);
+}
+
+.pricing-lever-slider__value {
+  align-self: flex-end;
+  margin-top: clamp(12px, 2.5vh, 22px);
+  color: var(--dvm-content-text, #222222);
+  font-size: calc(32px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+  font-weight: 800;
+  line-height: calc(40px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+}
+
+.pricing-lever-slider__error {
+  margin-top: 8px;
+  color: var(--dvm-error-text, #b91c1c);
+  font-size: calc(13px * var(--pricing-slider-font-scale, var(--dvm-font-scale, 1)));
+}
+
+@media (max-width: 767.98px) {
+  .pricing-lever-slider__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pricing-lever-slider__input-wrap {
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .pricing-lever-slider__track-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .pricing-lever-slider__value {
+    align-self: flex-start;
+  }
+}

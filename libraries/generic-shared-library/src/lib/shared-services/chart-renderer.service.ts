@@ -22,7 +22,7 @@ import { EditableTableComponent } from '../chart-components/editable-table/edita
 import { StackBarChartComponent } from '../chart-components/stack-bar-chart/stack-bar-chart.component';
 import { DynamicEditTableComponent } from '../chart-components/dynamic-edit-table/dynamic-edit-table.component';
 import { UploadFileComponent } from '../chart-components/upload-file/upload-file.component';
-import { NumberStatsComponent } from '../../../../../../../projects/my-app/src/app/number-stats/number-stats.component';
+import { NumberStatsComponent } from '../global-components/number-stats/number-stats.component';
 import { GenericStackbarChart } from '@shared-lib/chart-components/generic-stackbar-chart/generic-stackbar-chart';
 import { GenericTableComponent } from '@shared-lib/chart-components/generic-table/generic-table';
 import { Notes } from '../global-components/notes/notes';
@@ -58,6 +58,9 @@ import { LandingModuleCardComponent } from '../global-components/landing-module-
 import { TextWidgetComponent } from '../global-components/text-widget/text-widget.component';
 import { ChatComponent } from '../global-components/chat/chat.component';
 import { NamedBarChartWithDivisionComponent } from '@shared-lib/chart-components/named-bar-chart-with-division/named-bar-chart-with-division.component';
+import { JsonDrivenSmartTableComponent } from '@shared-lib/chart-components/json-driven-smart-table/json-driven-smart-table.component';
+import { AxisDriversComponent } from '@shared-lib/global-components/axis-drivers/axis-drivers.component';
+import { PricingLeverSliderComponent } from '@shared-lib/global-components/pricing-lever-slider/pricing-lever-slider.component';
 
 @Injectable({
     providedIn: 'root'
@@ -132,8 +135,12 @@ export class ChartRendererService {
              case 'multi-series-bar-line-combo-chart':
                 component = MultiSeriesBarLineComboChartComponent;
                 break;
-             case 'config-driven-super-table':
+            case 'config-driven-super-table':
                 component = ConfigDrivenSuperTableComponent;
+                break;
+            case 'json-driven-smart-table':
+            case 'scenario-planner-table':
+                component = JsonDrivenSmartTableComponent;
                 break;
              case 'range-bidirectional-slider':
                 component = RangeBidirectionalSliderComponent;
@@ -264,6 +271,12 @@ export class ChartRendererService {
                 break;
             case 'named-bar-chart-with-division':
                 component = NamedBarChartWithDivisionComponent;
+                break;    
+            case 'axis-drivers':
+                component = AxisDriversComponent;
+                break;
+            case 'pricing-lever-slider':
+                component = PricingLeverSliderComponent;
                 break;    
 
             default:

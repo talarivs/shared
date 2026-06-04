@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
@@ -451,6 +452,7 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
 
     if (this.myChart) {
       this.wrapper.currentlySelectedIndices = [];
+      applyRoleVisibilityToOption(option, this.data);
       this.myChart.setOption(option, true);
       this.myChart.hideLoading();
 

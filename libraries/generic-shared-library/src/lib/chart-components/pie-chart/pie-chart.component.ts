@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartWrapperService, ChartWrapperInstance } from '../../shared-services/chart-wrapper.service';
@@ -128,6 +129,8 @@ export class PieChartComponent implements AfterViewInit, OnDestroy {
         },
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option);
     setTimeout(() => {

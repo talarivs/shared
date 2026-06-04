@@ -8,6 +8,8 @@ interface NotesData {
   notes?: NoteItem[];
   notesApiUrl?: string;
   marginTop?: string;
+  marginBottom?: string;
+  border?: boolean;
 }
 
 @Component({
@@ -24,7 +26,6 @@ export class Notes implements OnInit {
   constructor(private http: HttpClient) { }
 
   ngOnInit(): void {
-    console.log('Notes component initialized with data:', this.data?.marginTop);
     if (Array.isArray(this.data?.notes) && this.data.notes.length > 0) {
       this.notes = this.data.notes;
       return;
