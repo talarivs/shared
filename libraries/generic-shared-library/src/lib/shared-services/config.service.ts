@@ -3,6 +3,11 @@ import { inject, Injectable } from '@angular/core';
 import { Observable, map, shareReplay, finalize, of } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
+import {
+  computeSelfServiceData,
+  SelfServiceFilters,
+  SelfServiceWidgetMeta,
+} from '../utils/self-service-data.utils';
 
 @Injectable({
   providedIn: 'root',
@@ -205,6 +210,20 @@ export class ConfigService {
     method?: string,
     isTable = false,
   ): Observable<any> {
+
+    // Self-service published-dashboard short-circuit: filter raw rows by the
+    // current global / cross-filter selections, re-aggregate, and reshape per
+    // chart type. This is what makes the published view actually reactive to
+    // filter changes without a backend roundtrip.
+    if (data?.selfService) {
+      const meta = data.selfService as SelfServiceWidgetMeta;
+      const ssFilters: SelfServiceFilters = {
+        requestParams: filters?.requestParams,
+        queryParams: filters?.queryParams,
+        sourceWidgetId: filters?.sourceWidgetId ?? null,
+      };
+      return of(computeSelfServiceData(meta, ssFilters));
+    }
 
     if (!url) {
       return of(this.unwrapResponse(data?.data ?? data?.widgetData ?? data ?? {}));
