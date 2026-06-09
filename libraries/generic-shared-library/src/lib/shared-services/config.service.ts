@@ -3,6 +3,11 @@ import { inject, Injectable } from '@angular/core';
 import { Observable, map, shareReplay, finalize, of } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
+import {
+  computeSelfServiceData,
+  SelfServiceFilters,
+  SelfServiceWidgetMeta,
+} from '../utils/self-service-data.utils';
 
 @Injectable({
   providedIn: 'root',
@@ -30,6 +35,21 @@ export class ConfigService {
     }
 
     return providedHeaders;
+  }
+
+  private resolveRequestUrl(url: string): string {
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    const isAbsoluteUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(url);
+
+    if (isLocalAssets || isAbsoluteUrl) {
+      return url;
+    }
+
+    const baseUrl = environment.URL.endsWith('/')
+      ? environment.URL.slice(0, -1)
+      : environment.URL;
+    const path = url.startsWith('/') ? url : `/${url}`;
+    return `${baseUrl}${path}`;
   }
 
   constructor(protected http: HttpClient) { }
@@ -191,6 +211,20 @@ export class ConfigService {
     isTable = false,
   ): Observable<any> {
 
+    // Self-service published-dashboard short-circuit: filter raw rows by the
+    // current global / cross-filter selections, re-aggregate, and reshape per
+    // chart type. This is what makes the published view actually reactive to
+    // filter changes without a backend roundtrip.
+    if (data?.selfService) {
+      const meta = data.selfService as SelfServiceWidgetMeta;
+      const ssFilters: SelfServiceFilters = {
+        requestParams: filters?.requestParams,
+        queryParams: filters?.queryParams,
+        sourceWidgetId: filters?.sourceWidgetId ?? null,
+      };
+      return of(computeSelfServiceData(meta, ssFilters));
+    }
+
     if (!url) {
       return of(this.unwrapResponse(data?.data ?? data?.widgetData ?? data ?? {}));
     }
@@ -275,15 +309,8 @@ export class ConfigService {
       // Table specific logic if needed in future
     }
 
-    // Prepend Base URL if relative (skip for local assets)
-    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
-      const baseUrl = environment.URL.endsWith('/')
-        ? environment.URL.slice(0, -1)
-        : environment.URL;
-      const path = url.startsWith('/') ? url : `/${url}`;
-      url = `${baseUrl}${path}`;
-    }
+    // Prepend Base URL only for relative API paths.
+    url = this.resolveRequestUrl(url);
 
     // Determine HTTP Method
     const requestMethod = method || data?.method || 'post';
@@ -437,15 +464,8 @@ export class ConfigService {
       }
     }
 
-    // Prepend Base URL if relative (skip for local assets)
-    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
-      const baseUrl = environment.URL.endsWith('/')
-        ? environment.URL.slice(0, -1)
-        : environment.URL;
-      const path = url.startsWith('/') ? url : `/${url}`;
-      url = `${baseUrl}${path}`;
-    }
+    // Prepend Base URL only for relative API paths.
+    url = this.resolveRequestUrl(url);
 
     // API Call
     const cacheKey = `${method}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
@@ -474,14 +494,7 @@ export class ConfigService {
     method: string = 'post',
     headers?: Record<string, string>,
   ): Observable<any> {
-    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
-    if (!isLocalAssets) {
-      const baseUrl = environment.URL.endsWith('/')
-        ? environment.URL.slice(0, -1)
-        : environment.URL;
-      const path = url.startsWith('/') ? url : `/${url}`;
-      url = `${baseUrl}${path}`;
-    }
+    url = this.resolveRequestUrl(url);
     const normalizedMethod = (method || 'post').toLowerCase();
     const requestHeaders = this.resolveHeaders({ headers });
     const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}|${JSON.stringify(requestHeaders)}`;
