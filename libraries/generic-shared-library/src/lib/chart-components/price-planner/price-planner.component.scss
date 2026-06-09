@@ -1,0 +1,183 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.price-planner {
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96)),
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.08), transparent 36%);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+}
+
+.price-planner__header {
+  margin-bottom: 1rem;
+
+  h3 {
+    margin: 0.15rem 0 0.1rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  small {
+    color: #64748b;
+  }
+}
+
+.price-planner__eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.price-planner__state {
+  padding: 1rem;
+  border-radius: 14px;
+  background: rgba(241, 245, 249, 0.9);
+  color: #475569;
+}
+
+.price-planner__state--error,
+.is-error {
+  color: #b91c1c;
+}
+
+.is-success {
+  color: #166534;
+}
+
+.price-planner__content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.price-planner__card {
+  padding: 1rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  margin-bottom: 1rem;
+
+  h4 {
+    margin: 0 0 0.9rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+}
+
+.planner-slider {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.planner-slider + .planner-slider {
+  margin-top: 1rem;
+}
+
+.planner-slider__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+
+  strong {
+    color: #0f172a;
+  }
+
+  small,
+  span {
+    color: #64748b;
+  }
+}
+
+.planner-field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.planner-field + .planner-field {
+  margin-top: 0.85rem;
+}
+
+.planner-field span {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.planner-field input {
+  width: 100%;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+}
+
+.planner-field small {
+  color: #64748b;
+}
+
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+
+  span {
+    color: #475569;
+  }
+
+  strong {
+    color: #0f172a;
+  }
+}
+
+.result-row:last-child {
+  border-bottom: 0;
+}
+
+.is-positive {
+  color: #166534;
+}
+
+.is-negative {
+  color: #b91c1c;
+}
+
+.is-neutral {
+  color: #0f172a;
+}
+
+.price-planner__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+
+.price-planner__messages {
+  display: grid;
+  gap: 0.2rem;
+}
+
+@media (max-width: 960px) {
+  .price-planner__content {
+    grid-template-columns: 1fr;
+  }
+
+  .price-planner__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
