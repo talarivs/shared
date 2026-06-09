@@ -137,9 +137,13 @@ export class DonutChartComponent implements AfterViewInit, OnDestroy {
       next: (res) => {
         let chartData: DonutSegment[] = [];
 
-        if (Array.isArray(res?.bar)) {
-          this.wrapper.setSourceData(res.bar, this.data.categoryKey);
-          chartData = this.transformDonutData(res.bar, this.data.categoryKey, this.data.valueKey);
+        const barSource = Array.isArray(res?.bar) ? res.bar
+          : Array.isArray(res) ? res
+          : Array.isArray(res?.data) ? res.data
+          : null;
+        if (barSource) {
+          this.wrapper.setSourceData(barSource, this.data.categoryKey);
+          chartData = this.transformDonutData(barSource, this.data.categoryKey, this.data.valueKey);
         }
 
         this.chartData = chartData;

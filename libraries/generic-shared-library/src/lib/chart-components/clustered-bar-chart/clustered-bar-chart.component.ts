@@ -226,6 +226,8 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
           this.chartTitle = payload.title;
         }
         
+        // Handle flat array response (standard /spriced/platform/ format)
+        const flatRows = this.extractFlatRows(res);
         // Handle response with bar property (raw data array)
         if (payload?.bar && Array.isArray(payload.bar)) {
           console.log('ClusteredBar: transforming bar data...');
@@ -250,6 +252,18 @@ export class ClusteredBarComponent implements AfterViewInit, OnChanges, OnDestro
           // use provided secondaryLabels if present in payload, otherwise reset
           if (Array.isArray(payload.secondaryLabels)) {
             this.secondaryLabels = payload.secondaryLabels;
+          } else {
+            this.secondaryLabels = [];
+          }
+          this.scrollOffset = 0;
+          this.maxVisibleCategories = this.data?.chartConfig?.maxVisibleCategories || 5;
+        } else if (flatRows.length > 0 && this.data?.categoryKey && this.data?.seriesKey && this.data?.valueKey) {
+          this.lastRawBar = flatRows;
+          const transformed = this.transformData(flatRows, this.data.categoryKey, this.data.seriesKey, this.data.valueKey);
+          this.categories = transformed.category;
+          this.series = transformed.series;
+          if (this.data?.secondaryLabelKey) {
+            this.secondaryLabels = this.buildSecondaryLabels(flatRows, this.categories, this.data.categoryKey, this.data.secondaryLabelKey);
           } else {
             this.secondaryLabels = [];
           }
@@ -932,6 +946,18 @@ const newOffset = rowsScrolled;
       document.removeEventListener('mouseup', this.upHandler);
       this.upHandler = null;
     }
+  }
+
+  private extractFlatRows(response: any): any[] {
+    const candidates = [
+      Array.isArray(response) ? response : null,
+      response?.responseList?.[0]?.data,
+      response?.data,
+    ];
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate) && candidate.length > 0) return candidate;
+    }
+    return [];
   }
 
   protected transformData(

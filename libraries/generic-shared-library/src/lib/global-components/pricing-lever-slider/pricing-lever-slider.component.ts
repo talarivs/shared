@@ -156,15 +156,17 @@ export class PricingLeverSliderComponent implements OnInit, OnChanges, OnDestroy
   }
 
   private resolveConfigRecord(source: unknown): Record<string, unknown> | null {
+    // If response is a flat array, use the first element as the config object
+    const normalizedSource = Array.isArray(source) && source.length > 0 ? source[0] : source;
     const configuredPath = this.data?.dataPath;
     const candidates = [
-      configuredPath ? this.resolvePath(source, configuredPath) : undefined,
-      this.resolvePath(source, 'responseList.0.data.0.pricingLever'),
-      this.resolvePath(source, 'responseList.0.data.0'),
-      this.resolvePath(source, 'data.0.pricingLever'),
-      this.resolvePath(source, 'data.0'),
+      configuredPath ? this.resolvePath(normalizedSource, configuredPath) : undefined,
+      this.resolvePath(normalizedSource, 'responseList.0.data.0.pricingLever'),
+      this.resolvePath(normalizedSource, 'responseList.0.data.0'),
+      this.resolvePath(normalizedSource, 'data.0.pricingLever'),
+      this.resolvePath(normalizedSource, 'data.0'),
       this.data?.data,
-      source,
+      normalizedSource,
     ];
 
     for (const candidate of candidates) {

@@ -178,6 +178,7 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
         }
         
         // Handle response with bar property (raw data array)
+        const flatRows = this.extractFlatRows(res);
         if (payload?.bar && Array.isArray(payload.bar)) {
           console.log('Stacked100Bar: transforming bar data...');
           // preserve raw rows for tooltip quantity values
@@ -200,6 +201,17 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
           this.syncVisibleHeightFromConfig();
           try { if (this.chart) this.chart.resize(); } catch (e) {}
           this.updateSlicedData();
+        } else if (flatRows.length > 0 && this.data?.categoryKey && this.data?.seriesKey && this.data?.valueKey) {
+          // Handle flat array response (standard /spriced/platform/ format)
+          this.lastRawBar = flatRows;
+          const transformed = this.transformData(flatRows, this.data.categoryKey, this.data.seriesKey, this.data.valueKey);
+          this.allCategories = transformed.category;
+          this.allSeries = transformed.series;
+          this.sliderIndex = 0;
+          this.maxVisibleCategories = this.data?.chartConfig?.maxVisibleCategories || this.maxVisibleCategories;
+          this.syncVisibleHeightFromConfig();
+          try { if (this.chart) this.chart.resize(); } catch (e) {}
+          this.updateSlicedData();
         } else {
           this.allCategories = [];
           this.allSeries = [];
@@ -215,6 +227,20 @@ export class Stacked100BarComponent implements AfterViewInit, OnChanges, OnDestr
         this.chart.hideLoading();
       }
     });
+  }
+
+  private extractFlatRows(response: any): any[] {
+    const candidates = [
+      Array.isArray(response) ? response : null,
+      response?.responseList?.[0]?.data,
+      response?.data,
+    ];
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate) && candidate.length > 0) {
+        return candidate;
+      }
+    }
+    return [];
   }
 
   protected updateChart(): void {

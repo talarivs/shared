@@ -206,6 +206,7 @@ export class GlobalFilterComponent {
         this.configService
           .getDropdownOptions(apiUrl, payload, this.config?.method, this.config?.headers)
           .subscribe((res) => {
+          const resolvedOptions = this.extractOptionsMap(res);
           let hasAutoSelection = false;
 
           this.filters = this.filters.map((filter: any) => {
@@ -221,8 +222,8 @@ export class GlobalFilterComponent {
                 disabledPlaceholder: this.getDisabledPlaceholder(filter),
               };
             }
-            if (res.hasOwnProperty(filter.key)) {
-              const options = res[filter.key];
+            if (resolvedOptions.hasOwnProperty(filter.key)) {
+              const options = resolvedOptions[filter.key];
 
               const control = this.filterForm.get(filter.key);
               const hasQueryParam = !!queryParams?.[filter.key];
@@ -331,8 +332,8 @@ export class GlobalFilterComponent {
           if (hasAutoSelection) {
             this.globalFilterService.emitCurrentFilters();
           }
-          if (!!res) {
-            Object.entries(res)?.map(([key, value]) => {
+          if (!!resolvedOptions) {
+            Object.entries(resolvedOptions)?.map(([key, value]) => {
               if (this.globalFilterService.activeFilter !== key) {
                 this.options[key] = value;
               }
@@ -484,18 +485,70 @@ export class GlobalFilterComponent {
     this.configService
       .getDropdownOptions(this.config.apiUrl, payload, this.config?.method, this.config?.headers)
       .subscribe((res) => {
+      const resolvedOptions = this.extractOptionsMap(res);
       this.filters = this.filters.map((filter: any) => {
-        if (res.hasOwnProperty(filter.key)) {
+        if (resolvedOptions.hasOwnProperty(filter.key)) {
           return {
             ...filter,
-            optionsList: res[filter.key], //refresh UI dropdown list
+            optionsList: resolvedOptions[filter.key], //refresh UI dropdown list
           };
         }
         return filter;
       });
-      this.options = { ...this.options, ...res };
+      this.options = { ...this.options, ...resolvedOptions };
       this.globalFilterService.dropdownOptions = this.options;
     });
+  }
+
+  private extractOptionsMap(response: any): Record<string, any[]> {
+    if (Array.isArray(response)) {
+      return this.buildOptionsMapFromRows(response);
+    }
+
+    if (response && typeof response === 'object') {
+      const normalized: Record<string, any[]> = {};
+      Object.entries(response).forEach(([key, value]) => {
+        normalized[key] = Array.isArray(value) ? value : [];
+      });
+      return normalized;
+    }
+
+    return {};
+  }
+
+  private buildOptionsMapFromRows(rows: any[]): Record<string, any[]> {
+    const optionsMap: Record<string, any[]> = {};
+
+    this.filters.forEach((filter: any) => {
+      if (!filter?.key) {
+        return;
+      }
+
+      const configuredSourceKey =
+        typeof filter?.options === 'string' && filter.options.trim() ? filter.options.trim() : '';
+      const candidateKeys = [configuredSourceKey, filter.key].filter(
+        (value, index, values) => !!value && values.indexOf(value) === index,
+      );
+
+      let options: any[] = [];
+      for (const candidateKey of candidateKeys) {
+        const values = rows
+          .map((row) => row?.[candidateKey])
+          .filter((value) => value !== null && value !== undefined && String(value).trim() !== '');
+
+        if (values.length > 0) {
+          options = Array.from(new Set(values.map((value) => String(value).trim())));
+          break;
+        }
+      }
+
+      optionsMap[filter.key] = options;
+      if (configuredSourceKey && configuredSourceKey !== filter.key) {
+        optionsMap[configuredSourceKey] = options;
+      }
+    });
+
+    return optionsMap;
   }
 
   onSearch(searchTerm: string, key: string): void {

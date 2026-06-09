@@ -52,8 +52,85 @@ export class ConfigService {
     return cleaned;
   }
 
+  private clonePayloadObject(value: any): any {
+    if (!value || value === true || typeof value !== 'object' || Array.isArray(value)) {
+      return {};
+    }
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  private stripEmptyRootValues(payload: any, preserveNulls: boolean = false): any {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return payload;
+    }
+
+    return Object.entries(payload).reduce((acc: any, [key, value]) => {
+      const isEmptyArray = Array.isArray(value) && value.length === 0;
+      if (value === undefined || isEmptyArray) {
+        return acc;
+      }
+      if (!preserveNulls && value === null) {
+        return acc;
+      }
+      acc[key] = value;
+      return acc;
+    }, {});
+  }
+
+  private shouldMergeRequestParamsAtRoot(data?: any): boolean {
+    const mode = String(data?.requestBodyMode || data?.requestPayloadMode || '').trim().toLowerCase();
+    if (mode === 'root' || mode === 'raw-root' || data?.mergeRequestParamsAtRoot === true) {
+      return true;
+    }
+
+    const apiUrl = String(data?.apiUrl || data?.url || '').trim().toLowerCase();
+    return apiUrl.includes('/spriced/platform/');
+  }
+
+  private buildRawPayload(data: any, defaultRequestData: any, filteredRequestParams: any): any {
+    const basePayload =
+      data?.customPayload !== undefined && data?.customPayload !== true
+        ? data.customPayload
+        : defaultRequestData;
+    const payload = this.clonePayloadObject(basePayload);
+
+    if (this.shouldMergeRequestParamsAtRoot(data)) {
+      const requestDataPayload =
+        payload.requestData && typeof payload.requestData === 'object' && !Array.isArray(payload.requestData)
+          ? payload.requestData
+          : {};
+
+      if ('requestData' in payload) {
+        delete payload.requestData;
+      }
+
+      const mergedPayload = {
+        ...payload,
+        ...requestDataPayload,
+        ...filteredRequestParams,
+      };
+
+      const preserveNulls = Object.keys(filteredRequestParams || {}).length === 0;
+      return this.stripEmptyRootValues(mergedPayload, preserveNulls);
+    }
+
+    if (Object.keys(filteredRequestParams).length > 0 && payload.requestData) {
+      payload.requestData = {
+        ...payload.requestData,
+        ...filteredRequestParams,
+      };
+    }
+
+    return payload;
+  }
+
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
+  }
+
+  getGeneratedDashboardConfig(dashboardSlug: string): Observable<any> {
+    const baseUrl = ((environment as any).KAVERI_DASHBOARD_CONFIG_BASE_URL || environment.URL || '').replace(/\/$/, '');
+    return this.http.get(`${baseUrl}/spriced/platform/ppt-dashboard/generated/${encodeURIComponent(dashboardSlug)}`);
   }
 
   protected buildPayload(requestParamFilters: any): any {
@@ -229,16 +306,7 @@ export class ConfigService {
     const hasFilteredRequestParams = Object.keys(filteredRequestParams).length > 0;
 
     if (data?.skipDefaultPayload) {
-      // When skipDefaultPayload is true, still merge filters into customPayload
-      payload = JSON.parse(JSON.stringify(data?.customPayload || {}));
-
-      // Merge request params into the payload's requestData
-      if (hasFilteredRequestParams && payload.requestData) {
-        payload.requestData = {
-          ...payload.requestData,
-          ...filteredRequestParams,
-        };
-      }
+      payload = this.buildRawPayload(data, defaultRequestData, filteredRequestParams);
     } else {
       payload = {
         requestData: {
@@ -405,9 +473,7 @@ export class ConfigService {
       data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
 
     if (data?.skipDefaultPayload) {
-      //  Do NOT use base payload
-      // Send only custom payload or empty object
-      payload = data?.customPayload || {};
+      payload = this.buildRawPayload(data, defaultRequestData, filteredReqParams);
     } else {
       //  USE BASE PAYLOAD
       payload = {

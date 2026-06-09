@@ -85,7 +85,7 @@ export class CombinedChartComponent implements AfterViewInit, OnDestroy {
       .pipe(takeUntil(this.unSubscribe$))
       .subscribe({
         next: (res: any) => {
-          this.renderChart(res?.data ?? '', filters?.queryParams?.button?.[0] ?? '');
+          this.renderChart(res?.data ?? res, filters?.queryParams?.button?.[0] ?? '');
           this.addResizeListener();
         },
         error: () => {

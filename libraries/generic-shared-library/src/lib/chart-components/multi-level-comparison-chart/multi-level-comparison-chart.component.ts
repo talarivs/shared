@@ -284,9 +284,9 @@ export class MultiLevelComparisonChartComponent
     const changeField   = this.key('changeKey');
 
     // Locate bar / compute arrays in (possibly unwrapped) response
-    const barData: any[] = this.tryPaths(this.response, [
-      'bar', 'responseList.0.data.0.bar', 'data.0.bar'
-    ]) || [];
+    const barData: any[] = (Array.isArray(this.response) ? this.response : null)
+      || this.tryPaths(this.response, ['bar', 'responseList.0.data.0.bar', 'data.0.bar'])
+      || [];
 
     const computeData: any[] = this.tryPaths(this.response, [
       'compute', 'responseList.0.data.0.compute', 'data.0.compute'

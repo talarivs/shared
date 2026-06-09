@@ -215,9 +215,45 @@ export class GlobalFilterService {
 
   buildPayload(config: any, filters: any[]): any {
     if (config?.skipDefaultPayload) {
-      // If customPayload is explicitly true, or missing/null/undefined, return empty object.
-      // Otherwise, return the customPayload object itself.
-      return config?.customPayload === true ? {} : config?.customPayload || {};
+      const basePayload =
+        config?.customPayload === true
+          ? {}
+          : config?.customPayload || config?.defaultRequestData || config?.defaultRequesData || {};
+
+      const requestPayload = Array.isArray(filters)
+        ? filters.reduce((acc: any, filter: any) => {
+            const key = filter?.attributeName;
+            const values = filter?.attributeValues ?? filter?.attributeValue;
+            if (!key || values === undefined || values === null) {
+              return acc;
+            }
+
+            if (Array.isArray(values) && values.length === 0) {
+              return acc;
+            }
+
+            acc[key] = values;
+            return acc;
+          }, {})
+        : {};
+
+      const mergedPayload = {
+        ...(basePayload && typeof basePayload === 'object' ? basePayload : {}),
+        ...requestPayload,
+      };
+
+      const preserveNulls = Object.keys(requestPayload).length === 0;
+      return Object.entries(mergedPayload).reduce((acc: any, [key, value]) => {
+        const isEmptyArray = Array.isArray(value) && value.length === 0;
+        if (value === undefined || isEmptyArray) {
+          return acc;
+        }
+        if (!preserveNulls && value === null) {
+          return acc;
+        }
+        acc[key] = value;
+        return acc;
+      }, {});
     }
 
     const defaultRequestData =

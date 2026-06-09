@@ -187,6 +187,19 @@ export class GenericStackbarChart implements AfterViewInit, OnDestroy {
         return { name, type: 'bar', stack: 'total', emphasis: { focus: 'series' }, data: seriesPoints };
       });
     }
+    // 1b. Direct flat array response (no dataKey wrapper)
+    else if (Array.isArray(chartData)) {
+      this.wrapper.setSourceData(chartData, categoryFields[0], this.data?.seriesKey || 'series');
+      categories = Array.from(new Set(chartData.map((d: any) => buildCategoryString(d))));
+      const uniqueSeriesNames = Array.from(new Set(chartData.map((d: any) => d[seriesKey] || 'Unknown')));
+      seriesData = uniqueSeriesNames.map((name: any) => {
+        const seriesPoints = categories.map((cat) => {
+          const point = chartData.find((d: any) => d[seriesKey] === name && buildCategoryString(d) === cat);
+          return point ? { ...point, value: point[valueField] ?? 0 } : { value: 0 };
+        });
+        return { name, type: 'bar', stack: 'total', emphasis: { focus: 'series' }, data: seriesPoints };
+      });
+    }
     // 2. Dictionary Format
     else if (!chartData.category && !chartData.series) {
       const seriesNames = Object.keys(chartData);

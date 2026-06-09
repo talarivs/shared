@@ -78,7 +78,18 @@ export class BubbleChartComponent implements AfterViewInit, OnDestroy {
         if (!res) return;
         const dataKey = this.data?.dataKey;
         const raw = dataKey ? res?.[dataKey] : (res?.data || res);
-        const chartData = Array.isArray(raw) ? { points: raw } : raw;
+        let chartData: { points: any[] };
+        if (Array.isArray(raw)) {
+          const xKey = this.data?.xKey;
+          const yKey = this.data?.yKey;
+          const sizeKey = this.data?.sizeKey;
+          const nameKey = this.data?.nameKey;
+          chartData = { points: (xKey && yKey && sizeKey)
+            ? raw.map((r: any) => [r[xKey], r[yKey], r[sizeKey], r[nameKey] || ''])
+            : raw };
+        } else {
+          chartData = raw;
+        }
         this.renderChart(chartData);
         this.addResizeListener();
       },
