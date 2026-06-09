@@ -8,6 +8,7 @@ import {
   buildLegendSelectedState,
   applyOpacityToSeries,
   resetSeriesOpacity,
+  formatValueLabel,
 } from '../utils/chart.utils';
 import {
   buildLegendSyncData,
@@ -1061,22 +1062,34 @@ export class ChartWrapperInstance {
   }
 
   private handleNavigationAction(params: any): boolean {
-    return executeNavigationFromConfig(this.router, this.data, params);
+    return executeNavigationFromConfig(this.router, this.data, params, this.buildNavigationContext(params));
   }
 
   private buildNavigationContext(params: any): Record<string, any> {
+    const filters = this.globalFilterService.getCurrentFilters() || {};
+    const numericValue = Array.isArray(params?.value)
+      ? Number(params?.value?.[1] ?? params?.value?.[0])
+      : Number(params?.value);
+    const formattedValue = Number.isFinite(numericValue)
+      ? (Math.abs(numericValue) >= 1000 ? formatValueLabel(numericValue) : String(Math.round(numericValue)))
+      : params?.value;
+
     return {
       event: {
         name: params?.name,
         value: params?.value,
+        formattedValue,
+        raw: params?.data?.raw ?? params?.data ?? null,
         seriesName: params?.seriesName,
         dataIndex: params?.dataIndex,
         componentType: params?.componentType,
         axisValue: params?.value,
       },
       data: this.data || {},
+      filters,
       context: {
         widgetId: this.data?.widgetId,
+        filters,
       },
       widgetId: this.data?.widgetId,
     };
@@ -1128,17 +1141,31 @@ export class ChartWrapperInstance {
   }
 }
 
-export function executeNavigationFromConfig(router: Router, data: any, params: any): boolean {
+export function executeNavigationFromConfig(
+  router: Router,
+  data: any,
+  params: any,
+  providedContext?: Record<string, any>,
+): boolean {
   const action = data?.navigateAction || (data?.navigateTo ? { route: data.navigateTo } : null);
   if (!action) return false;
 
   const rawPath = action.route || action.path || action.url || data?.navigateTo;
   if (!rawPath) return false;
 
-  const context: Record<string, any> = {
+  const baseContext: Record<string, any> = {
     event: {
       name: params?.name,
       value: params?.value,
+      formattedValue:
+        Number.isFinite(Number(Array.isArray(params?.value) ? (params?.value?.[1] ?? params?.value?.[0]) : params?.value))
+          ? (
+              Math.abs(Number(Array.isArray(params?.value) ? (params?.value?.[1] ?? params?.value?.[0]) : params?.value)) >= 1000
+                ? formatValueLabel(Number(Array.isArray(params?.value) ? (params?.value?.[1] ?? params?.value?.[0]) : params?.value))
+                : String(Math.round(Number(Array.isArray(params?.value) ? (params?.value?.[1] ?? params?.value?.[0]) : params?.value)))
+            )
+          : params?.value,
+      raw: params?.data?.raw ?? params?.data ?? null,
       seriesName: params?.seriesName,
       dataIndex: params?.dataIndex,
       componentType: params?.componentType,
@@ -1149,6 +1176,19 @@ export function executeNavigationFromConfig(router: Router, data: any, params: a
       widgetId: data?.widgetId,
     },
     widgetId: data?.widgetId,
+  };
+  const context: Record<string, any> = {
+    ...baseContext,
+    ...(providedContext || {}),
+    ['event']: {
+      ...(baseContext['event'] || {}),
+      ...(providedContext?.['event'] || {}),
+    },
+    ['data']: providedContext?.['data'] || baseContext['data'],
+    ['context']: {
+      ...(baseContext['context'] || {}),
+      ...((providedContext?.['context'] as Record<string, any>) || {}),
+    },
   };
 
   const replaceTokens = (template: string): string =>

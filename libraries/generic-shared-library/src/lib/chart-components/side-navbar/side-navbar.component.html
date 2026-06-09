@@ -333,11 +333,11 @@
            [class.collapsed]="isCollapsed">
 
         <!-- Need Help / Get Support card — shown in both Use Case 1 and Use Case 2 -->
-        <div *ngIf="!isCollapsed" class="help-card">
+        <!-- <div *ngIf="!isCollapsed" class="help-card">
           <div class="help-title">Need Help?</div>
           <div class="help-subtitle">Contact support for assistance</div>
           <button class="get-support-btn" (click)="goToHelp()">Get Support</button>
-        </div>
+        </div> -->
 
         <!-- SIM Advisory logo + text — only Use Case 2 (client logo in toolbar means SIMA moves here) -->
         <div *ngIf="hasClientLogo" class="sim-branding" [class.collapsed]="isCollapsed">

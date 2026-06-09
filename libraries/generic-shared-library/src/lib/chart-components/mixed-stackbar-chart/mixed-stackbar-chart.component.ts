@@ -267,6 +267,9 @@ export class MixedStackbarChartComponent implements AfterViewInit, OnDestroy {
               this.data.lineValueKey,
             );
             console.log('lineChartData from res.computed:', lineChartData);
+          } else if (Array.isArray(res) && this.data?.categoryKey && this.data?.seriesKey && this.data?.valueKey) {
+            barChartData = this.transformBarData(res, this.data.categoryKey, this.data.seriesKey, this.data.valueKey);
+            this.lastRawBarRows = res;
           } else if (res?.data) {
             barChartData = res.data;
           } else {

@@ -191,7 +191,8 @@ export class NumberStatsComponent implements AfterViewInit, OnDestroy {
   }
 
   private updateStat(res: any): void {
-    const normalized = res?.responseList?.[0]?.data?.[0] ?? res?.data?.[0] ?? res;
+    const rawNormalized = res?.responseList?.[0]?.data?.[0] ?? res?.data?.[0] ?? res;
+    const normalized = Array.isArray(rawNormalized) ? rawNormalized[0] : rawNormalized;
     const parent = this.data?.parentKey
       ? normalized?.[this.data?.parentKey] ?? res?.[this.data?.parentKey]
       : normalized;

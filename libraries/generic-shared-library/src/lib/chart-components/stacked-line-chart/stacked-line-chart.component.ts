@@ -295,6 +295,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
       source?.responseList?.[0]?.responseData?.[0]?.[dataKey],
       source?.bar,
       source?.line,
+      Array.isArray(source) ? source : null,
     ];
 
     for (const candidate of candidates) {

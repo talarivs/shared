@@ -24,6 +24,10 @@ export class ConfigService {
    */
   private inFlightRequests = new Map<string, Observable<any>>();
 
+  private isAbsoluteUrl(url: string): boolean {
+    return /^https?:\/\//i.test(url);
+  }
+
   private resolveHeaders(data?: any, filters?: any): Record<string, string> {
     const providedHeaders = {
       ...(data?.headers || {}),
@@ -62,13 +66,91 @@ export class ConfigService {
     for (const key of Object.keys(params)) {
       if (ConfigService.INTERNAL_KEYS.has(key)) continue;
       if (key.startsWith('widget-')) continue;
-      cleaned[key] = params[key];
+      const value = params[key];
+      cleaned[key] = Array.isArray(value) ? value.flat(Infinity) : value;
     }
     return cleaned;
   }
 
+  private clonePayloadObject(value: any): any {
+    if (!value || value === true || typeof value !== 'object' || Array.isArray(value)) {
+      return {};
+    }
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  private stripEmptyRootValues(payload: any, preserveNulls: boolean = false): any {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return payload;
+    }
+
+    return Object.entries(payload).reduce((acc: any, [key, value]) => {
+      const isEmptyArray = Array.isArray(value) && value.length === 0;
+      if (value === undefined || isEmptyArray) {
+        return acc;
+      }
+      if (!preserveNulls && value === null) {
+        return acc;
+      }
+      acc[key] = value;
+      return acc;
+    }, {});
+  }
+
+  private shouldMergeRequestParamsAtRoot(data?: any): boolean {
+    const mode = String(data?.requestBodyMode || data?.requestPayloadMode || '').trim().toLowerCase();
+    if (mode === 'root' || mode === 'raw-root' || data?.mergeRequestParamsAtRoot === true) {
+      return true;
+    }
+
+    const apiUrl = String(data?.apiUrl || data?.url || '').trim().toLowerCase();
+    return apiUrl.includes('/spriced/platform/');
+  }
+
+  private buildRawPayload(data: any, defaultRequestData: any, filteredRequestParams: any): any {
+    const basePayload =
+      data?.customPayload !== undefined && data?.customPayload !== true
+        ? data.customPayload
+        : defaultRequestData;
+    const payload = this.clonePayloadObject(basePayload);
+
+    if (this.shouldMergeRequestParamsAtRoot(data)) {
+      const requestDataPayload =
+        payload.requestData && typeof payload.requestData === 'object' && !Array.isArray(payload.requestData)
+          ? payload.requestData
+          : {};
+
+      if ('requestData' in payload) {
+        delete payload.requestData;
+      }
+
+      const mergedPayload = {
+        ...payload,
+        ...requestDataPayload,
+        ...filteredRequestParams,
+      };
+
+      const preserveNulls = Object.keys(filteredRequestParams || {}).length === 0;
+      return this.stripEmptyRootValues(mergedPayload, preserveNulls);
+    }
+
+    if (Object.keys(filteredRequestParams).length > 0 && payload.requestData) {
+      payload.requestData = {
+        ...payload.requestData,
+        ...filteredRequestParams,
+      };
+    }
+
+    return payload;
+  }
+
   getDashboardConfig(configFileName: string): Observable<any> {
     return this.http.get(`/assets/dashboard-config/${configFileName}`);
+  }
+
+  getGeneratedDashboardConfig(dashboardSlug: string): Observable<any> {
+    const baseUrl = ((environment as any).KAVERI_DASHBOARD_CONFIG_BASE_URL || environment.URL || '').replace(/\/$/, '');
+    return this.http.get(`${baseUrl}/spriced/platform/ppt-dashboard/generated/${encodeURIComponent(dashboardSlug)}`);
   }
 
   protected buildPayload(requestParamFilters: any): any {
@@ -258,16 +340,7 @@ export class ConfigService {
     const hasFilteredRequestParams = Object.keys(filteredRequestParams).length > 0;
 
     if (data?.skipDefaultPayload) {
-      // When skipDefaultPayload is true, still merge filters into customPayload
-      payload = JSON.parse(JSON.stringify(data?.customPayload || {}));
-
-      // Merge request params into the payload's requestData
-      if (hasFilteredRequestParams && payload.requestData) {
-        payload.requestData = {
-          ...payload.requestData,
-          ...filteredRequestParams,
-        };
-      }
+      payload = this.buildRawPayload(data, defaultRequestData, filteredRequestParams);
     } else {
       payload = {
         requestData: {
@@ -309,8 +382,15 @@ export class ConfigService {
       // Table specific logic if needed in future
     }
 
-    // Prepend Base URL only for relative API paths.
-    url = this.resolveRequestUrl(url);
+    // Prepend Base URL if relative (skip for local assets)
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets && !this.isAbsoluteUrl(url)) {
+      const baseUrl = environment.URL.endsWith('/')
+        ? environment.URL.slice(0, -1)
+        : environment.URL;
+      const path = url.startsWith('/') ? url : `/${url}`;
+      url = `${baseUrl}${path}`;
+    }
 
     // Determine HTTP Method
     const requestMethod = method || data?.method || 'post';
@@ -427,9 +507,7 @@ export class ConfigService {
       data?.defaultRequestData || data?.defaultRequesData || data?.defaultPayload || {};
 
     if (data?.skipDefaultPayload) {
-      //  Do NOT use base payload
-      // Send only custom payload or empty object
-      payload = data?.customPayload || {};
+      payload = this.buildRawPayload(data, defaultRequestData, filteredReqParams);
     } else {
       //  USE BASE PAYLOAD
       payload = {
@@ -464,8 +542,15 @@ export class ConfigService {
       }
     }
 
-    // Prepend Base URL only for relative API paths.
-    url = this.resolveRequestUrl(url);
+    // Prepend Base URL if relative (skip for local assets)
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets && !this.isAbsoluteUrl(url)) {
+      const baseUrl = environment.URL.endsWith('/')
+        ? environment.URL.slice(0, -1)
+        : environment.URL;
+      const path = url.startsWith('/') ? url : `/${url}`;
+      url = `${baseUrl}${path}`;
+    }
 
     // API Call
     const cacheKey = `${method}|${url}|${JSON.stringify(payload)}|${queryParams.toString()}`;
@@ -494,7 +579,14 @@ export class ConfigService {
     method: string = 'post',
     headers?: Record<string, string>,
   ): Observable<any> {
-    url = this.resolveRequestUrl(url);
+    const isLocalAssets = url.startsWith('assets') || url.startsWith('/assets');
+    if (!isLocalAssets && !this.isAbsoluteUrl(url)) {
+      const baseUrl = environment.URL.endsWith('/')
+        ? environment.URL.slice(0, -1)
+        : environment.URL;
+      const path = url.startsWith('/') ? url : `/${url}`;
+      url = `${baseUrl}${path}`;
+    }
     const normalizedMethod = (method || 'post').toLowerCase();
     const requestHeaders = this.resolveHeaders({ headers });
     const dedupKey = `DROPDOWN|${normalizedMethod.toUpperCase()}|${url}|${JSON.stringify(payload)}|${JSON.stringify(requestHeaders)}`;

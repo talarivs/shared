@@ -118,7 +118,45 @@ export class WaterfallChartComponent implements AfterViewInit, OnDestroy {
       return res;
     }
 
+    // Flat array format: transform using categoryKey/valueKey
+    const flatRows = Array.isArray(res) ? res
+      : Array.isArray(res?.data) ? res.data
+      : null;
+    if (flatRows?.length && this.data?.categoryKey && this.data?.valueKey) {
+      return this.flatRowsToWaterfall(flatRows, this.data.categoryKey, this.data.valueKey);
+    }
+
     return undefined;
+  }
+
+  private flatRowsToWaterfall(rows: any[], categoryKey: string, valueKey: string): { category: string[]; series: any[] } {
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+      const cat = String(row[categoryKey] ?? '');
+      totals.set(cat, (totals.get(cat) ?? 0) + (Number(row[valueKey]) || 0));
+    }
+    const category = Array.from(totals.keys());
+    const values = category.map(c => totals.get(c) ?? 0);
+    return {
+      category,
+      series: [
+        {
+          name: 'Placeholder',
+          type: 'bar',
+          stack: 'total',
+          itemStyle: { borderColor: 'transparent', color: 'transparent' },
+          emphasis: { itemStyle: { borderColor: 'transparent', color: 'transparent' } },
+          data: values.map(() => 0),
+        },
+        {
+          name: this.data?.valueKey || 'Value',
+          type: 'bar',
+          stack: 'total',
+          label: { show: true, position: 'top' },
+          data: values,
+        },
+      ],
+    };
   }
 
   protected renderChart(chartData?: { category: string[]; series: any[] }): void {

@@ -216,7 +216,9 @@ export class StackedHorizontalBarChartComponent
     let barArray: any[] | undefined;
     try {
       const dk = this._data?.dataKey || this.data?.dataKey;
-      barArray = (dk && Array.isArray(data?.[dk])) ? data[dk] : data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar;
+      barArray = (dk && Array.isArray(data?.[dk])) ? data[dk]
+        : data?.responseList?.[0]?.data?.[0]?.bar || data?.bar || data?.data?.[0]?.bar
+        || (Array.isArray(data) ? data : undefined);
     } catch (e) {
       barArray = undefined;
     }
