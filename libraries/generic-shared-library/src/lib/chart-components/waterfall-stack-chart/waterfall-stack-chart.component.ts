@@ -90,6 +90,17 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     const theme = this.themeService.resolve(this.data?.themeOverrides);
     const apiResponse: any = chartData;
 
+    // Generic mode: self-service published dashboards feed a plain
+    // { category: string[], series: [{ name, data }] } payload, NOT the bespoke
+    // pricing structure (base.pid / dbu_prices / series.aco) this component was
+    // originally built for. Detect that shape and render a normal stacked
+    // waterfall (a transparent running-total placeholder + stacked series),
+    // mirroring the self-service preview's buildWaterfallStackOption.
+    if (this.isGenericWaterfallStackData(apiResponse)) {
+      this.renderGenericStackedWaterfall(apiResponse, theme);
+      return;
+    }
+
     const categories = [
       'PID',
       'TO',
@@ -434,6 +445,95 @@ export class WaterfallStackChartComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => {
       this.myChart.hideLoading();
     }, 1000);
+  }
+
+  /** True when the payload is the generic self-service { category, series:[{name,data}] }
+   *  shape rather than the bespoke pricing structure (which carries a `base` object). */
+  protected isGenericWaterfallStackData(res: any): boolean {
+    return !!res
+      && !res.base
+      && Array.isArray(res.category)
+      && Array.isArray(res.series)
+      && res.series.length > 0
+      && res.series.every((s: any) => s && typeof s === 'object' && Array.isArray(s.data));
+  }
+
+  /** Render a standard stacked waterfall from generic { category, series } data:
+   *  a transparent placeholder bar carrying the running cumulative total per
+   *  category, with each series stacked on top. Mirrors the self-service
+   *  preview's buildWaterfallStackOption. */
+  protected renderGenericStackedWaterfall(
+    res: { category: string[]; series: Array<{ name: string; data: number[] }> },
+    theme: any,
+  ): void {
+    const categories = res.category || [];
+    const inputSeries = res.series || [];
+    const palette = theme?.chart?.palette
+      || ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'];
+
+    // Per-category total across all series, then the running offset before it.
+    const categoryTotals = categories.map((_, ci) =>
+      inputSeries.reduce((sum, s) => sum + (Number(s.data?.[ci]) || 0), 0),
+    );
+    const placeholderData: number[] = [];
+    let running = 0;
+    for (const total of categoryTotals) {
+      placeholderData.push(running);
+      running += total;
+    }
+
+    const series: any[] = [
+      {
+        name: '__placeholder__',
+        type: 'bar',
+        stack: 'wf',
+        silent: true,
+        itemStyle: { color: 'transparent', borderColor: 'transparent' },
+        emphasis: { itemStyle: { color: 'transparent', borderColor: 'transparent' } },
+        data: placeholderData,
+      },
+      ...inputSeries.map((s, idx) => ({
+        name: s.name,
+        type: 'bar',
+        stack: 'wf',
+        itemStyle: { color: palette[idx % palette.length] },
+        data: categories.map((_, ci) => Number(s.data?.[ci]) || 0),
+      })),
+    ];
+
+    const yAxisCfg = buildConfigurableAxisLabel(this.data?.chartConfig?.yAxis);
+    const option: any = {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: theme.tooltip?.bg || '#fff',
+        borderColor: theme.tooltip?.borderColor || '#ccc',
+        textStyle: { color: theme.tooltip?.textColor || '#333', fontSize: theme.tooltip?.fontSize || 13 },
+        formatter: (params: any) => {
+          const list = (Array.isArray(params) ? params : [params])
+            .filter((p: any) => p?.seriesName !== '__placeholder__' && p?.value != null);
+          if (!list.length) return '';
+          const head = `<b>${list[0].axisValueLabel ?? list[0].name}</b>`;
+          const lines = list.map((p: any) => `${p.marker} ${p.seriesName}: ${oneDecimalWithCommas(Number(p.value) || 0)}`);
+          return `<div style="text-align:left;">${head}<br/>${lines.join('<br/>')}</div>`;
+        },
+      },
+      legend: {
+        data: inputSeries.map((s) => s.name),
+        textStyle: { color: theme.chart?.textColor || '#333' },
+      },
+      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+      xAxis: { type: 'category', data: categories, axisLabel: { color: theme.chart?.textColor || '#333' } },
+      yAxis: {
+        type: 'value',
+        ...(yAxisCfg ? { axisLabel: yAxisCfg } : { axisLabel: { color: theme.chart?.textColor || '#333' } }),
+      },
+      series,
+    };
+
+    applyRoleVisibilityToOption(option, this.data);
+    this.myChart.setOption(option, true);
+    setTimeout(() => this.myChart.hideLoading(), 0);
   }
 
 

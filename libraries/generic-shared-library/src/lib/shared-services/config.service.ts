@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, map, shareReplay, finalize, of } from 'rxjs';
+import { Observable, map, shareReplay, finalize, of, observeOn, asyncScheduler } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../../../../../projects/my-app/src/environments/environment';
 import {
@@ -304,7 +304,11 @@ export class ConfigService {
         queryParams: filters?.queryParams,
         sourceWidgetId: filters?.sourceWidgetId ?? null,
       };
-      return of(computeSelfServiceData(meta, ssFilters));
+      // Emit asynchronously (like a real HTTP response) so chart components
+      // render AFTER the grid item has been laid out. A synchronous emit can
+      // fire while the widget container is still collapsed/sizing, leaving
+      // ECharts drawing into a zero/short box (compressed or blank charts).
+      return of(computeSelfServiceData(meta, ssFilters)).pipe(observeOn(asyncScheduler));
     }
 
     if (!url) {

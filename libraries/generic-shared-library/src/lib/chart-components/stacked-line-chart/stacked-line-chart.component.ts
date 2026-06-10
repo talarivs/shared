@@ -222,6 +222,28 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();
     this.wrapper.afterRender();
+    // The widget container is often still growing to its final height when
+    // getConfig resolves synchronously (self-service path) — ECharts then draws
+    // into a collapsed/short box. Resize across a few settling points (next
+    // frame + short timeouts) and observe the container so it expands to fill.
+    this.scheduleResizeToContainer();
+  }
+
+  /** Re-measure and resize the chart to its container across several settling
+   *  ticks, and keep it correct via a one-shot ResizeObserver. Guards against the
+   *  synchronous self-service render happening before the grid item is sized. */
+  private resizeObserver?: ResizeObserver;
+  protected scheduleResizeToContainer(): void {
+    const resize = () => this.myChart?.resize();
+    requestAnimationFrame(resize);
+    setTimeout(resize, 60);
+    setTimeout(resize, 300);
+
+    const dom = document.getElementById(this.data?.widgetId);
+    if (dom && typeof ResizeObserver !== 'undefined' && !this.resizeObserver) {
+      this.resizeObserver = new ResizeObserver(() => this.myChart?.resize());
+      this.resizeObserver.observe(dom);
+    }
   }
 
   protected extractChartData(
@@ -338,6 +360,7 @@ export class StackedLineChartComponent implements AfterViewInit, OnDestroy {
     this.wrapper.detach();
     this.reflowSub?.unsubscribe();
     this.themeSub?.unsubscribe();
+    this.resizeObserver?.disconnect();
     this.myChart?.dispose();
   }
 }
