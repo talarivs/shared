@@ -413,7 +413,8 @@ export class MultiSeriesBarLineComboChartComponent implements AfterViewInit, OnD
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: tooltipAxisPointer },
-        confine: chartConfig?.tooltip?.confine ?? true,
+        appendToBody: chartConfig?.tooltip?.appendToBody ?? true,
+        confine: chartConfig?.tooltip?.confine ?? false,
         backgroundColor:
           this.resolveThemeManagedColor(
             chartConfig?.tooltip?.backgroundColor,

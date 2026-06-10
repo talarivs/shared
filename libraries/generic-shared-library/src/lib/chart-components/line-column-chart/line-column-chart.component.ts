@@ -238,6 +238,8 @@ export class LineColumnChartComponent implements AfterViewInit, OnDestroy {
       },
       tooltip: {
         trigger: 'axis',
+        appendToBody: this.data?.chartConfig?.tooltip?.appendToBody ?? true,
+        confine: this.data?.chartConfig?.tooltip?.confine ?? false,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {

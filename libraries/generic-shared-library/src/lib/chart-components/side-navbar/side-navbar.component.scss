@@ -149,6 +149,14 @@ button {
 
 .menuItems.active-item {
   background-color: var(--dvm-sidebar-active-bg, rgba(255, 255, 255, 0.15)) !important;
+  color: var(--dvm-sidebar-active-text, var(--dvm-sidebar-hover-text, var(--dvm-sidebar-text, #ffffff))) !important;
+
+  mat-icon,
+  .mat-icon,
+  span,
+  .mdc-list-item__primary-text {
+    color: var(--dvm-sidebar-active-text, var(--dvm-sidebar-hover-text, var(--dvm-sidebar-text, #ffffff))) !important;
+  }
 }
 
 .mdc-list-item:hover::before,

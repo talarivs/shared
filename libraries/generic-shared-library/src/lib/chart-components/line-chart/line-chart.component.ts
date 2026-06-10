@@ -145,6 +145,8 @@ export class LineChartComponent implements AfterViewInit, OnDestroy {
       tooltip: {
         show: showTooltip,
         trigger: tooltipCfg?.trigger || 'axis',
+        appendToBody: tooltipCfg?.appendToBody ?? true,
+        confine: tooltipCfg?.confine ?? false,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {

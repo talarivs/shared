@@ -114,6 +114,7 @@ const ALT_SIDENAV_NAV_THEME: DeepPartial<Theme> = {
       hoverBg: '#b820184a',
       hoverText: '#000000',
       activeBg: '#ffffff',
+      activeText: '#000000',
       borderColor: 'transparent',
     },
     toolbar: {
@@ -805,6 +806,11 @@ export class ThemeService {
       target.style.removeProperty('--dvm-sidebar-hover-text');
     }
     set('--dvm-sidebar-active-bg', theme.layout.sidebar.activeBg);
+    if (theme.layout.sidebar.activeText) {
+      set('--dvm-sidebar-active-text', theme.layout.sidebar.activeText);
+    } else {
+      target.style.removeProperty('--dvm-sidebar-active-text');
+    }
     set('--dvm-sidebar-border-color', theme.layout.sidebar.borderColor);
 
     // Layout — Toolbar
@@ -988,6 +994,8 @@ export class ThemeService {
         formatter: (name: string) => formatValueSafely(name, 'capital'),
       },
       tooltip: {
+        appendToBody: true,
+        confine: false,
         backgroundColor: theme.tooltip.bg,
         borderColor: theme.tooltip.borderColor,
         textStyle: {
