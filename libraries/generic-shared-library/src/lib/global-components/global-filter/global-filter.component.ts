@@ -91,6 +91,14 @@ export class GlobalFilterComponent {
 
     this.syncDependentFilters();
 
+    // Inline option lists — used by self-service published dashboards that
+    // ship pre-computed dropdown values inside the filter config (no API).
+    this.filters.forEach((filter: any) => {
+      if (filter?.key && Array.isArray(filter?.optionsList) && filter.optionsList.length) {
+        this.options[filter.key] = filter.optionsList;
+      }
+    });
+
     // Clear auto-patched flags when user manually changes any filter
     this.filters.forEach((filter: any) => {
       if (!filter?.key) {

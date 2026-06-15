@@ -85,6 +85,10 @@ export interface TooltipConfig {
   };
   /** Trigger type: 'item' or 'axis' */
   trigger?: 'item' | 'axis';
+  /** Render tooltip under document.body so it is not clipped by card overflow. */
+  appendToBody?: boolean;
+  /** Keep tooltip inside the chart container. Defaults to false for dashboard charts. */
+  confine?: boolean;
   /** Fields to display in tooltip, in order */
   fields?: TooltipFieldConfig[];
   /** Title template. Supports {param.name}, {param.seriesName} placeholders */
@@ -255,6 +259,8 @@ export function buildTooltipConfig(
 ): any {
   const defaultConfig = {
     trigger: customConfig?.trigger || 'item',
+    appendToBody: customConfig?.appendToBody ?? true,
+    confine: customConfig?.confine ?? false,
     backgroundColor: themeTooltip?.bg || '#fff',
     borderColor: themeTooltip?.borderColor || '#ccc',
     borderWidth: 1,
@@ -273,6 +279,8 @@ export function buildTooltipConfig(
     ...(customConfig.borderColor && { borderColor: customConfig.borderColor }),
     ...(customConfig.borderWidth !== undefined && { borderWidth: customConfig.borderWidth }),
     ...(customConfig.padding && { padding: customConfig.padding }),
+    ...(customConfig.appendToBody !== undefined && { appendToBody: customConfig.appendToBody }),
+    ...(customConfig.confine !== undefined && { confine: customConfig.confine }),
     ...(customConfig.textStyle && {
       textStyle: { ...defaultConfig.textStyle, ...customConfig.textStyle },
     }),

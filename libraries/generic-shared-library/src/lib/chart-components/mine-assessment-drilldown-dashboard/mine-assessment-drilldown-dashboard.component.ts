@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subject, Subscription, auditTime, filter, takeUntil } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
@@ -969,6 +970,8 @@ export class MineAssessmentDrilldownDashboardComponent implements AfterViewInit,
         } as any,
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.chart.setOption(option, true);
     this.chart.off('click');

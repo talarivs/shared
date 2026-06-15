@@ -53,7 +53,8 @@
            class="secondary-logo">
       <div style="font-weight: 500; color: var(--dvm-toolbar-text, inherit);">Welcome {{ username }}</div>
 
-      <button mat-icon-button (click)="openThemeSelector()"
+      <button *ngIf="showThemeOptions"
+              mat-icon-button (click)="openThemeSelector()"
               matTooltip="Theme Options" matTooltipPosition="below"
               matTooltipClass="dvm-theme-tooltip"
               aria-label="Theme Options"
@@ -62,7 +63,7 @@
       </button>
 
       <!-- Save Theme — only visible when a previewed theme is pending save. -->
-      <button *ngIf="hasPendingThemePreview"
+      <button *ngIf="showThemeOptions && hasPendingThemePreview"
               mat-stroked-button
               (click)="saveThemePreview()"
               matTooltip="Save the previewed theme"
@@ -75,7 +76,8 @@
       </button>
 
       <!-- Light/Dark theme toggle -->
-      <button mat-icon-button
+      <button *ngIf="showThemeToggle"
+              mat-icon-button
               (click)="toggleTheme()"
               [matTooltip]="isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'"
               matTooltipClass="theme-toggle-tooltip"
@@ -324,16 +326,6 @@
 
         </ng-container>
       </mat-nav-list>
-
-      <!-- Alternate secondary logo pinned to bottom-left when alt sidenav is enabled -->
-      <img *ngIf="useAltSidenav"
-           [src]="secondaryLogo"
-           alt="Secondary Logo"
-           [style.position]="'absolute'"
-           style="left: 2px; object-fit: contain; z-index: 1002; pointer-events: none;"
-           [style.bottom.px]="isCollapsed ? 20 : 12"
-           [style.width]="isCollapsed ? '90px' : '180px'"
-           />
 
       <!-- Sidebar bottom branding block (shown in both use cases when alt sidenav is off) -->
       <div *ngIf="!useAltSidenav"

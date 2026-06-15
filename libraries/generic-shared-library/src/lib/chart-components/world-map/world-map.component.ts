@@ -10,6 +10,7 @@ import { CommonModule } from '@angular/common';
 import { GlobalFilterComponent } from '../../global-components/global-filter/global-filter.component';
 import { HttpClient } from '@angular/common/http';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { ConfigService } from '../../shared-services/config.service';
 import { GlobalFilterService } from '../../shared-services/global-filter-service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
@@ -454,6 +455,8 @@ export class WorldMapComponent implements AfterViewInit, OnDestroy, OnInit {
       },
       series: series
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.chart.setOption(option, true);
     this.chart.hideLoading();

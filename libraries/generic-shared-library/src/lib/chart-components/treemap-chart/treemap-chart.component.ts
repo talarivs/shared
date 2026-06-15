@@ -10,6 +10,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subject, Subscription, switchMap, takeUntil, of } from 'rxjs';
 import { ResponsiveLayoutService } from '../../shared-services/responsive-layout.service';
 import { ThemeService } from '../../shared-services/theme.service';
@@ -393,6 +394,8 @@ export class TreemapChartComponent implements AfterViewInit, OnDestroy {
         },
       ],
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option);
     this.myChart.resize();

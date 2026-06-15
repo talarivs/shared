@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, inject, Input, OnDestroy } from '@angular/core';
 import * as echarts from 'echarts';
+import { applyRoleVisibilityToOption } from '../../utils/chart-role-visibility.utils';
 import { Subscription } from 'rxjs';
 import { ConfigService } from '../../shared-services/config.service';
 import { ChartFilterHandlerService } from '../../shared-services/chart-filter-handler.service';
@@ -159,6 +160,8 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
     const option = {
       tooltip: {
         trigger: tooltipCfg?.trigger || 'axis',
+        appendToBody: tooltipCfg?.appendToBody ?? true,
+        confine: tooltipCfg?.confine ?? false,
         backgroundColor: theme.tooltip?.bg || '#fff',
         borderColor: theme.tooltip?.borderColor || '#ccc',
         textStyle: {
@@ -182,6 +185,8 @@ export class StackedAreaChartComponent implements AfterViewInit, OnDestroy {
       yAxis: yAxisOption,
       series: coloredSeries,
     };
+
+    applyRoleVisibilityToOption(option, this.data);
 
     this.myChart.setOption(option, true);
     this.myChart.hideLoading();

@@ -84,6 +84,8 @@ export class SideNavbarComponent implements OnDestroy {
   dashboardTitle = '';
   dashboardTitlePosition: 'top' | 'below' | 'default' = 'default';
   dashboardTitleFontSize = '';
+  showThemeOptions = true;
+  showThemeToggle = true;
 
   /** Drives the toolbar "Save Theme" button visibility — true after the user
    * hits Apply & Preview in the Theme Options dialog and not yet committed. */
@@ -251,6 +253,8 @@ export class SideNavbarComponent implements OnDestroy {
     const env = environment as any;
     const useAlt = env.USE_ALT_SIDENAV === true || env.USE_ALT_SIDENAV === 'true';
     this.useAltSidenav = useAlt;
+    this.showThemeOptions = this.isEnabled(env.THEME_OPTIONS_ENABLED);
+    this.showThemeToggle = this.isEnabled(env.THEME_TOGGLE_ENABLED);
 
     const clientSrc = (env.CLIENT_LOGO_SRC || '').trim();
     const clientIcon = (env.CLIENT_LOGO_ICON || '').trim();
@@ -271,6 +275,13 @@ export class SideNavbarComponent implements OnDestroy {
       const defaultMakeIndia = (env.DEFAULT_MAKE_INDIA_LOGO || '').trim();
       this.secondaryLogo = defaultMakeIndia || environment.SECONDARY_LOGO_SRC;
     }
+  }
+
+  private isEnabled(value: boolean | string | undefined): boolean {
+    if (value === undefined || value === null || value === '') {
+      return true;
+    }
+    return value === true || String(value).trim().toLowerCase() === 'true';
   }
 
   menuItems: any[] = [];

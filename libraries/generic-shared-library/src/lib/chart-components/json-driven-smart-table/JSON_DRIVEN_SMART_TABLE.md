@@ -13,7 +13,7 @@ The current contract is fully config-driven:
 - popup table behavior comes from `columnBindings[*].popup`
 - row-level popup behavior comes from `rowPopup`
 - submit behavior comes from `submitAction`
-- progress/status/sync colors come from JSON only
+- progress/status colors come from JSON only
 
 ## Dashboard Widget Keys
 
@@ -36,7 +36,7 @@ These keys live in a dashboard file such as `projects/my-app/public/assets/dashb
 | `columns` | `array` | Visible columns in final order. Header text, width, and alignment are defined here. |
 | `columnBindings` | `object` | Per-column behavior keyed by `bindingKey`. |
 | `rowPopup` | `object` | Optional popup config triggered by row click. |
-| `recalculation` | `object` | Derived-column rule config. |
+| `recalculation` | `object` | Recalculation trigger and API sync config. |
 | `submitAction` | `object` | Footer submit button config. |
 | `themeOverrides` | `object` | Widget theme overrides. |
 
@@ -324,57 +324,18 @@ The component supports both the older direct keys and the newer grouped alias fo
 | `enabled` | `boolean` | Enables recalculation. |
 | `triggerAfterChanges` | `number \| string \| string[] \| object` | Original trigger format. |
 | `watchColumns` | `string[]` | New alias for watched editable column keys. |
-| `apiUrl` | `string` | Rules URL. |
-| `method` | `string` | Rules request method. |
-| `responsePath` | `string` | Path used to extract the rules object. |
+| `apiUrl` | `string` | Recalculation API URL. |
+| `method` | `string` | Recalculation request method. |
+| `responsePath` | `string` | Optional path used to unwrap the recalculation response. |
+| `syncMessage` | `string` | Fallback footer message after a successful recalculation call. |
 
-### Input mapping
+Recalculation behavior:
 
-Use either:
-
-- `formula`
-- `inputKeys`
-
-`inputKeys` example:
-
-```json
-"inputKeys": {
-  "confidence": "confidence",
-  "priceLift": "priceLift",
-  "risk": "risk",
-  "resourceLoad": "resourceLoad",
-  "baseRevenue": "baseRevenue"
-}
-```
-
-### Output mapping
-
-Use either:
-
-- `scoreKey`, `statusKey`, `syncKey`, etc.
-- or grouped `outputKeys`
-
-`outputKeys` example:
-
-```json
-"outputKeys": {
-  "score": "healthScore",
-  "scoreColor": "healthColor",
-  "projection": "projectedRevenue",
-  "status": "autoStatus",
-  "statusColor": "autoStatusColor",
-  "syncState": "syncState",
-  "syncColor": "syncColor"
-}
-```
-
-### Sync colors
-
-| Key | Type | What it does |
-| --- | --- | --- |
-| `syncStateColors.pending` | `string` | Color used during sync. |
-| `syncStateColors.success` | `string` | Color used after success. |
-| `syncStateColors.error` | `string` | Color used after failure. |
+- the component sends `editedCellCount` and the current `rows` to `recalculation.apiUrl`
+- the component does not calculate derived values locally
+- if the API response contains `tableRows`, `rows`, `data`, or `tableData`, the table rows are replaced from that response
+- if the API response contains `syncMessage`, that message is shown in the footer
+- there is no `inputKeys`, `outputKeys`, or local formula mapping in the component anymore
 
 Recalculation trigger behavior:
 
@@ -485,21 +446,11 @@ Popup table responses should follow the same structure as the main table respons
 2. `column.statusColor`
 3. no TypeScript fallback
 
-### Sync-state color
-
-1. `recalculation.syncStateColors.*`
-2. no TypeScript fallback
-
-### Recalculated status/progress band color
-
-1. `statusBands[].color`
-2. no TypeScript fallback
-
 ## Current Demo Files
 
 - Widget config: `projects/my-app/public/assets/dashboard-config/all-chart-1.json`
 - Main table rows: `projects/my-app/public/assets/chart-mock-data/json-driven-smart-table-data.json`
 - Dynamic dropdown options: `projects/my-app/public/assets/chart-mock-data/json-driven-smart-table-planning-status-options.json`
-- Recalculation rules: `projects/my-app/public/assets/chart-mock-data/json-driven-smart-table-recalc.json`
+- Recalculation response mock: `projects/my-app/public/assets/chart-mock-data/json-driven-smart-table-recalc.json`
 - Submit response: `projects/my-app/public/assets/chart-mock-data/json-driven-smart-table-submit.json`
 - Popup row files: `projects/my-app/public/assets/chart-mock-data/json-driven-smart-table-popup-*.json`

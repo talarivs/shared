@@ -134,9 +134,35 @@ button {
   background: transparent;
   border: none;
 }
-.mdc-list-item:hover::before  {
-  background-color: transparent ;
-  color: white;
+.menuItems:hover,
+.menuItems.active-item {
+  background-color: var(--dvm-sidebar-hover-bg, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--dvm-sidebar-hover-text, var(--dvm-sidebar-text, #ffffff)) !important;
+
+  mat-icon,
+  .mat-icon,
+  span,
+  .mdc-list-item__primary-text {
+    color: var(--dvm-sidebar-hover-text, var(--dvm-sidebar-text, #ffffff)) !important;
+  }
+}
+
+.menuItems.active-item {
+  background-color: var(--dvm-sidebar-active-bg, rgba(255, 255, 255, 0.15)) !important;
+  color: var(--dvm-sidebar-active-text, var(--dvm-sidebar-hover-text, var(--dvm-sidebar-text, #ffffff))) !important;
+
+  mat-icon,
+  .mat-icon,
+  span,
+  .mdc-list-item__primary-text {
+    color: var(--dvm-sidebar-active-text, var(--dvm-sidebar-hover-text, var(--dvm-sidebar-text, #ffffff))) !important;
+  }
+}
+
+.mdc-list-item:hover::before,
+.mdc-list-item.mdc-list-item--activated::before {
+  background-color: var(--dvm-sidebar-hover-bg, rgba(255, 255, 255, 0.1)) !important;
+  opacity: 1;
 }
 
 // .mdc-list-item:hover::after  {
